@@ -31,11 +31,24 @@ jobs:
 
   wasm:
     name: WASM component
+    # The same build (toolchain from .github/wasm-toolchain, vela optimizer)
+    # as release.yml. Keep the SHA equal to the one there.
+    uses: carina-rs/provider-release/.github/workflows/build.yml@23f693069e0481ce3d49a6d55d1a0658ea113917
+    with:
+      provider: carina-provider-sakura
+      name: sakura
+      namespace: tokuhirom
+      wasm-only: true
+      wasm-artifact-name: provider-wasm
+      wasm-file-name: carina-provider-sakura.wasm
+
+  release-check:
+    name: Release inputs are consistent
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-      - run: mise run wasm
+      - run: ./scripts/check-release.sh
+      - run: python3 scripts/docs-bundle.py check
 
   codegen:
     name: Generated clients are current

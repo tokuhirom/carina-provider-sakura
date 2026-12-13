@@ -23,10 +23,16 @@ mise run wasm     # wasm32-wasip2 release build
 mise run ci       # all of the above
 mise run lock     # refresh mise.lock after changing a tool version
 mise run codegen  # regenerate API clients from openapi/
+mise run release-check  # toolchain files agree, docs bundle is valid
+mise run smoke file <wasm>  # drive a component through the carina CLI
 ```
 
 Add new developer commands as mise tasks. Keep the Rust version in
-`mise.toml` and `rust-toolchain.toml` equal.
+`mise.toml`, `rust-toolchain.toml` and `.github/wasm-toolchain` equal.
+
+Releases: push a `v<version>` tag matching `[workspace.package] version`
+(ADR 0004). Never push a release tag or create a GitHub release without
+the maintainer's explicit go-ahead.
 
 ## Rules
 

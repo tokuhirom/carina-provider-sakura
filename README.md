@@ -45,8 +45,9 @@ mise run ci           # everything CI runs
 mise tasks            # list all tasks
 ```
 
-`rust-toolchain.toml` pins the same Rust version for plain `rustup` users;
-keep the two in sync.
+`rust-toolchain.toml` pins the same Rust version for plain `rustup` users,
+and `.github/wasm-toolchain` pins it for release builds; keep all three in
+sync (`mise run release-check` fails otherwise).
 
 ### Testing against sakumock
 
@@ -55,6 +56,25 @@ Tests under `carina-provider-sakura/tests/` start
 `SAKUMOCK_BIN`, or `sakumock` on `PATH` (mise provides it), and are skipped
 when neither is available. `mise run test` sets `SAKUMOCK_REQUIRED=1`, which
 makes a missing binary a failure.
+
+### Releasing
+
+Releases are built by `.github/workflows/release.yml` on top of
+[carina-rs/provider-release](https://github.com/carina-rs/provider-release)
+([ADR 0004](docs/adr/0004-release-with-provider-release.md)):
+
+1. Bump `version` under `[workspace.package]` in `Cargo.toml` and merge.
+2. Push a tag `v<version>`, for example `git tag v0.1.0 && git push origin v0.1.0`.
+
+The workflow checks that the tag matches the crate version, builds and
+optimizes the component, attaches `carina-provider-sakura-v<version>.wasm`
+and the docs bundle to a GitHub release, then installs that release with
+the Carina CLI and runs `scripts/smoke-carina.sh` against it. A tag's
+assets are never replaced; fix a bad release with a new version.
+
+`mise run release-check` runs the pre-release checks locally, and
+`mise run smoke file <path.wasm>` (or `github <version>`) runs the smoke
+test with a `carina` binary on `PATH`.
 
 ### Updating tools
 
