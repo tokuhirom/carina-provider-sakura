@@ -56,6 +56,9 @@ fn resource_schemas_validate() {
             "monitoring_suite.AlertNotificationTarget",
             "monitoring_suite.AlertNotificationRouting",
             "monitoring_suite.Dashboard",
+            "networking_suite.SubnetGroup",
+            "networking_suite.Subnet",
+            "networking_suite.Address",
         ]
     );
 }
