@@ -23,6 +23,7 @@ mise run wasm     # wasm32-wasip2 release build
 mise run ci       # all of the above
 mise run lock     # refresh mise.lock after changing a tool version
 mise run codegen  # regenerate API clients from openapi/
+mise run e2e      # component in Carina's host and CLI (see e2e/README.md)
 mise run release-check  # toolchain files agree, docs bundle is valid
 mise run smoke file <wasm>  # drive a component through the carina CLI
 ```

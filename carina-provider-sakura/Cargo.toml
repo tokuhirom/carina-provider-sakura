@@ -13,6 +13,12 @@ doctest = false
 name = "carina-provider-sakura"
 path = "src/main.rs"
 
+[features]
+# Builds a test-only component for tests/e2e_carina_host.rs. It talks to
+# sakumock through Carina's integration-test HTTP route with a dummy token.
+# Never enable it for a release build.
+sakumock-e2e = []
+
 [dependencies]
 carina-plugin-sdk = { workspace = true }
 chrono = { version = "0.4", default-features = false, features = ["serde", "std"] }

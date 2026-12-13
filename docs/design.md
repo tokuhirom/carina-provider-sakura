@@ -69,8 +69,10 @@ under `carina` the provider always uses the default endpoint. The
 same applies to the service principal settings above, which is one
 more reason credentials have to be resolved by the host. The component declares `secure.sakura.ad.jp` as its only egress
 host. The Carina host also denies loopback destinations, so a component
-cannot reach a local sakumock through `carina` itself; the native tests
-cover that path instead.
+cannot reach a local sakumock through `carina` itself. The native tests
+cover the provider logic, and the end-to-end tests in [e2e/](../e2e/README.md)
+load the component into Carina's host library, whose integration-test
+route can reach sakumock.
 
 ## Resources
 

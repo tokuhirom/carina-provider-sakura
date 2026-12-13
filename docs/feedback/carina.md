@@ -144,6 +144,32 @@ and nothing tells the author: `std::env::var` simply returns nothing.
 The provider-writing guide could say so, and point to provider block
 attributes as the supported way to configure a provider.
 
+### End-to-end testing a third-party component (2026-12-13)
+
+To check that the built component works in Carina (not just as native
+Rust), `e2e/tests/carina_host.rs` loads it with `carina-plugin-host` and
+drives create/read/update/delete against sakumock. That works, but only
+by copying glue from `carina-plugin-host/tests/wasm_integration_test.rs`:
+`VerifiedLoad::for_test`, a hand-written `carina-providers.lock` for
+egress consent, `prepare_provider_ready_config`, `ProviderPreparationContext::for_test`,
+`create_permit_with_schemas_for_test`, `update_permit_with_schemas_for_test`,
+`delete_permit_for_test` and `with_http_test_route`, several of them
+`#[doc(hidden)]`. Each Carina upgrade may break this. Two things would
+make it a supported workflow:
+
+1. A small public test harness ("load this component, give it this
+   config and route, run these `.crn` files through plan/apply") in
+   `carina-plugin-host` or the SDK.
+2. A CLI-level escape hatch for trusted local providers, such as
+   mapping a declared egress host to a loopback address, so
+   `carina apply` itself can run against an emulator (see "Local
+   emulators cannot be reached through the CLI" above).
+
+`carina validate` and `carina plan` with no state need no credentials,
+which made checking every documentation snippet with the real CLI easy
+(`e2e/tests/docs_examples.rs`); that check found that our first
+EvaluationRule docs used a spelling Carina rejects.
+
 ### API discoverability papercuts (2026-12-13)
 
 - Two `Value` types: protocol `types::Value` for attributes, but

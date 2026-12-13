@@ -165,7 +165,13 @@ the `Transport` sends them.
   gap to [the SAKURA Cloud feedback](feedback/sakura-cloud.md) under a
   sakumock heading.
 
-Run `mise run ci` before opening a PR.
+- **End-to-end tests** in `e2e/` load the built component into Carina's
+  real host and CLI (see [e2e/README.md](../e2e/README.md)). Add the new
+  resource's create/read/update/delete to `e2e/tests/carina_host.rs`,
+  using DSL values as users write them (enum identifiers, blocks).
+  `e2e/tests/docs_examples.rs` checks every `crn` snippet automatically.
+
+Run `mise run ci` and `mise run e2e` before opening a PR.
 
 ### Check the `.crn` with the Carina CLI
 
