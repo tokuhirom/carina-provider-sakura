@@ -1,0 +1,52 @@
+# AGENTS.md
+
+Guidance for coding agents (Claude Code, Codex, and others) working in
+this repository.
+
+## Overview
+
+SAKURA Cloud provider for [Carina](https://github.com/carina-rs/carina),
+written in Rust (see `docs/adr/0001-implement-in-rust.md`) and shipped as
+a `wasm32-wasip2` component. Read `docs/design.md` before changing a
+resource.
+
+## Commands
+
+Tools and tasks live in `mise.toml`; versions are pinned in `mise.lock`.
+
+```bash
+mise install      # Rust toolchain + sakumock
+mise run test     # unit + sakumock tests (SAKUMOCK_REQUIRED=1)
+mise run lint     # fmt --check + clippy -D warnings
+mise run wasm     # wasm32-wasip2 release build
+mise run ci       # all of the above
+mise run lock     # refresh mise.lock after changing a tool version
+```
+
+Add new developer commands as mise tasks. Keep the Rust version in
+`mise.toml` and `rust-toolchain.toml` equal.
+
+## Rules
+
+- Docs, code comments, commit messages and PR text are written in English.
+- Verify API behaviour with sakumock (`sacloud/sakumock`). Every new API
+  call gets a test in `carina-provider-sakura/tests/` that runs against it.
+- API clients build unsigned requests only. Credentials are handled
+  exclusively by a `Transport`. Never read or hold SAKURA Cloud secrets in
+  request-building or resource code.
+- Wire types follow the vendored specs in `openapi/`. Do not edit those
+  files; refresh them from <https://manual.sakura.ad.jp/api/cloud/portal/>.
+- `carina-plugin-sdk` and `carina-core` are pinned to the same carina
+  revision in the workspace `Cargo.toml`. `carina-core` with `test-utils`
+  / `provider-host` is a native dev-dependency only and must never enter
+  the component's normal dependency graph.
+- Do not add `wit-bindgen` or a copy of the Carina WIT; the SDK owns the
+  bindings.
+- For local development against a carina checkout, override the git
+  dependency in `.cargo/config.toml` (ignored by git):
+
+  ```toml
+  [patch."https://github.com/carina-rs/carina"]
+  carina-plugin-sdk = { path = "../carina/carina-plugin-sdk" }
+  carina-core = { path = "../carina/carina-core" }
+  ```
