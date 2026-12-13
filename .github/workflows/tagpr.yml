@@ -1,0 +1,50 @@
+name: tagpr
+
+# Keeps a release pull request open for unreleased changes on main
+# (version bump in Cargo.toml/Cargo.lock and CHANGELOG.md). Merging it makes
+# tagpr tag the merge commit; this workflow then starts release.yml on that
+# tag. See ADR 0005.
+#
+# Requires "Allow GitHub Actions to create and approve pull requests"
+# (Settings > Actions > General > Workflow permissions).
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: tagpr-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tagpr:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: read
+      # gh workflow run release.yml
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - id: tagpr
+        uses: Songmu/tagpr@047aec4b6c0ce166f52958b5a97f5a3d927fd65b # v1.22.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      # A tag pushed with GITHUB_TOKEN does not trigger `on: push: tags`, but
+      # workflow_dispatch from GITHUB_TOKEN does start a run. Dispatching on
+      # the tag ref keeps github.ref = refs/tags/vX.Y.Z, which provider-release
+      # uses for asset names and the release.
+      - name: Start the release workflow
+        if: steps.tagpr.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tagpr.outputs.tag }}
+        run: gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"

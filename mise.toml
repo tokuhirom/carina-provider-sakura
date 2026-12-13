@@ -46,9 +46,24 @@ if [ -n "$status" ]; then
 fi
 """
 
+[tasks.release-check]
+description = "Check release inputs: toolchain files agree and the docs bundle is valid"
+run = [
+  "./scripts/check-release.sh",
+  "python3 scripts/docs-bundle.py check",
+]
+
+[tasks.docs-bundle]
+description = "Build the release docs bundle into target/docs-bundle.tar.gz"
+run = "python3 scripts/docs-bundle.py build target/docs-bundle.tar.gz"
+
+[tasks.smoke]
+description = "Load a provider into the Carina CLI (carina on PATH): `mise run smoke file <wasm>` or `mise run smoke github <version>`"
+run = "./scripts/smoke-carina.sh"
+
 [tasks.ci]
 description = "Run every check CI runs"
-depends = ["lint", "test", "wasm", "codegen-check"]
+depends = ["lint", "test", "wasm", "codegen-check", "release-check"]
 
 [tasks.lock]
 description = "Refresh mise.lock (all platforms)"

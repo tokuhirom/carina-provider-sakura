@@ -1,0 +1,53 @@
+name: Smoke test a release
+
+# Installs a published release the way users do
+# (`source = 'github.com/tokuhirom/carina-provider-sakura'`) with the Carina
+# CLI and runs scripts/smoke-carina.sh against it. release.yml calls this
+# after creating a release; run it by hand to re-check an existing one.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Release to test, such as v0.1.0
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release to test, such as v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  # The Carina release the SDK in Cargo.toml is pinned to.
+  CARINA_VERSION: 0.18.0
+
+jobs:
+  smoke:
+    name: Install and run with Carina
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install Carina
+        run: |
+          set -euo pipefail
+          archive="carina-${CARINA_VERSION}-linux-x86_64.tar.gz"
+          base="https://github.com/carina-rs/carina/releases/download/v${CARINA_VERSION}"
+          cd "$RUNNER_TEMP"
+          curl -sSfLO "$base/$archive"
+          curl -sSfLO "$base/$archive.sha256"
+          sha256sum -c "$archive.sha256"
+          tar xzf "$archive"
+          echo "$RUNNER_TEMP/carina-${CARINA_VERSION}-linux-x86_64" >> "$GITHUB_PATH"
+
+      - name: Smoke test
+        env:
+          VERSION: ${{ inputs.version }}
+          # Lifts the anonymous GitHub API rate limit for release lookups.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./scripts/smoke-carina.sh github "$VERSION"

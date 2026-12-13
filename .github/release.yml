@@ -1,0 +1,15 @@
+# Categories for GitHub-generated release notes, used by tagpr for
+# CHANGELOG.md and the release pull request, and by the GitHub release.
+changelog:
+  exclude:
+    labels:
+      - tagpr
+  categories:
+    - title: Breaking changes
+      labels: [breaking-change, tagpr:major]
+    - title: New features
+      labels: [enhancement, tagpr:minor]
+    - title: Fixes
+      labels: [bug]
+    - title: Other changes
+      labels: ["*"]

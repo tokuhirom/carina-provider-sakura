@@ -1,0 +1,15 @@
+# tagpr keeps a release pull request open for unreleased changes on main.
+# Merging it tags the merge commit; .github/workflows/tagpr.yml then
+# dispatches release.yml on that tag (ADR 0005).
+[tagpr]
+	releaseBranch = main
+	vPrefix = true
+	# tagpr replaces the first occurrence of the current version, so keep
+	# [workspace.package] version above anything else that could match.
+	versionFile = Cargo.toml
+	# Cargo.lock records the crate version; builds use --locked.
+	postVersionCommand = python3 scripts/sync-cargo-lock.py
+	changelog = true
+	# release.yml (carina-rs/provider-release) creates the GitHub release
+	# with its assets.
+	release = false

@@ -134,6 +134,45 @@ revision. The SDK is consumed by git `rev` (not crates.io) and brings in
 lockstep, but a stated compatibility policy (how long a protocol stays
 supported) would help third parties plan.
 
+### Releasing and installing a third-party provider (2026-12-13)
+
+Observed while setting up `release.yml` on
+`carina-rs/provider-release@23f693069e0481ce3d49a6d55d1a0658ea113917` and
+loading the result with the `carina` v0.18.0 release binary.
+
+- **A second toolchain file.** provider-release reads only
+  `.github/wasm-toolchain` and ignores `rust-toolchain.toml`, so the Rust
+  version lives in one more place (we also have `mise.toml`). We added a
+  consistency check. Reading `rust-toolchain.toml`'s `channel` when it is
+  an exact version would remove the duplicate.
+- **`docs-bundle.py` is copy-and-adapt.** The caller contract says to copy
+  carina-provider-aws's script, which assumes generated
+  `generated-docs/<provider>/<service>/<name>.md` pages with YAML
+  frontmatter. A provider with hand-written pages already in bundle layout
+  has to write its own packager. A packager inside provider-release (or
+  `carina-docs-bundle build <dir>`) would help.
+- **No way to smoke-test the GitHub source before a release exists.** The
+  `github.com/...` resolver only talks to `api.github.com`, so the
+  install path can only be exercised after a real release. We test the
+  identical optimized component through `file://` first, then the
+  release itself in a post-release job.
+- **Egress consent keys for `file://` sources are relativized.** With
+  `source = 'file:///tmp/rel/x.wasm'` run from `/tmp/work`, `carina init`
+  asks for `--accept-egress file://../rel/x.wasm`; the absolute spelling
+  from the configuration is not accepted. `carina plan` then reports "no
+  consented egress record" with a hint to run `carina init`, which looks
+  like it already succeeded.
+- **The resolver ignores the system trust store.** Behind a TLS-inspecting
+  proxy, `carina init` fails with `invalid peer certificate:
+  UnknownIssuer` even when `SSL_CERT_FILE` points at the proxy CA. Corporate
+  networks will hit this.
+- **Unusable enum spellings give misleading errors.** For the kebab-case
+  enum above: a quoted `'server-no-public-ip'` is rejected with "expects an
+  enum identifier", `EvaluationRuleId.server-no-public-ip` is parsed as
+  integer subtraction ("right operand must be Int"), and
+  `EvaluationRuleId.server_no_public_ip` reports "Undefined identifier
+  `sakura`". None of them points at the schema.
+
 ### Minor (2026-12-13)
 
 - `carina-provider-github` README still says it "requires Carina protocol

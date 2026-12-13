@@ -22,7 +22,25 @@ project and can act on them.
 
 ## Installing
 
-Build the component from source and point a `provider` block at it:
+Install a release from
+[GitHub releases](https://github.com/tokuhirom/carina-provider-sakura/releases):
+
+```crn
+provider sakura {
+  source  = 'github.com/tokuhirom/carina-provider-sakura'
+  version = '~0.1'
+}
+```
+
+Then run `carina init`. It asks you to allow the provider's network
+access (`secure.sakura.ad.jp`); in CI, pass
+`--accept-egress github.com/tokuhirom/carina-provider-sakura` instead.
+`carina-providers.lock` records the exact release and checksum, and
+`carina init --upgrade` moves to the newest release that matches
+`version`. Releases require Carina v0.18.0.
+
+To use an unreleased build, build the component from source and point
+`source` at it:
 
 ```bash
 mise install
@@ -34,10 +52,6 @@ provider sakura {
   source = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
 }
 ```
-
-Then run `carina init`. Once releases are published, use
-`source = 'github.com/tokuhirom/carina-provider-sakura'` with a `version`
-constraint instead.
 
 ## Authentication
 
