@@ -1,0 +1,51 @@
+# IAM: a folder with a project in it, a group, and a service principal
+# for CI with a key whose private half stays with you.
+#
+# Create the key pair first and paste deployer.pub below:
+#
+#   openssl genrsa -out deployer.pem 2048
+#   openssl rsa -in deployer.pem -pubout -out deployer.pub
+#
+# Build the provider with `mise run wasm` and fix the `source` path.
+
+provider sakura {
+  source       = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
+  # Run carina through `carina-sakura` to set this from your SAKURA profile.
+  bearer_token = env('SAKURA_BEARER_TOKEN')
+}
+
+let platform = sakura.iam.Folder {
+  name        = 'platform'
+  description = 'Projects of the platform team'
+}
+
+let app = sakura.iam.Project {
+  code             = 'example-app'
+  name             = 'app'
+  parent_folder_id = platform.folder_id
+}
+
+let ops = sakura.iam.Group {
+  name        = 'ops'
+  description = 'On-call engineers'
+}
+
+let deployer = sakura.iam.ServicePrincipal {
+  name        = 'deployer'
+  description = 'CI deployments'
+  project_id  = app.project_id
+}
+
+let deployer_key = sakura.iam.ServicePrincipalKey {
+  service_principal_id = deployer.service_principal_id
+  public_key           = '-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA55TLmKrkQEMbUu8Rlyx+
+Kw8DcwF6JoRaG+allI7kCpXcUlcmqmqTiPTmvwy4g3mUI2IrKjPj2qmlBXUYuF9E
+XGYYNFLNFQh8QbuHshnb/TUmiNuD906P+nqmElv6qVWy4HLyFo858qvoR7NNmKza
+aUgqqa1NCMSSGUhHFJNiwUz+81W7QoNO+k1UfSJTFmm69FpCgbyS5dQuSqCbOV+c
+AqXr8br3yVUBf9HbFqsXQkTKJ6SfeYpzsbTK46sH3GAO2XfX4gdOqRPV7GAIqH2f
+eqCwmfeo7N/qDcZQsPDxs8dkL/LFh6GyyTWbdnwTTFhfVOBKiIu5PofkDKv4D1RI
+BQIDAQAB
+-----END PUBLIC KEY-----
+'
+}

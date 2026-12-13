@@ -13,6 +13,8 @@ mod evaluation_rule;
 pub mod eventbus;
 mod eventbus_resource;
 mod generated;
+pub mod iam;
+mod iam_resource;
 pub mod kms;
 mod kms_key;
 pub mod openapi_runtime;
@@ -58,6 +60,11 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
         schema::eventbus_process_configuration(),
         schema::eventbus_schedule(),
         schema::eventbus_trigger(),
+        schema::iam_project(),
+        schema::iam_folder(),
+        schema::iam_group(),
+        schema::iam_service_principal(),
+        schema::iam_service_principal_key(),
     ]
 }
 
@@ -70,6 +77,7 @@ pub struct SakuraProvider<T = HostTransport> {
     secretmanager_endpoint: String,
     simple_notification_endpoint: String,
     eventbus_endpoint: String,
+    iam_endpoint: String,
 }
 
 impl Default for SakuraProvider<HostTransport> {
@@ -92,6 +100,7 @@ impl Default for SakumockE2eProvider {
             .with_secretmanager_endpoint(transport::SAKUMOCK_E2E_SECRETMANAGER_ENDPOINT)
             .with_simple_notification_endpoint(transport::SAKUMOCK_E2E_SIMPLE_NOTIFICATION_ENDPOINT)
             .with_eventbus_endpoint(transport::SAKUMOCK_E2E_EVENTBUS_ENDPOINT)
+            .with_iam_endpoint(transport::SAKUMOCK_E2E_IAM_ENDPOINT)
     }
 }
 
@@ -107,6 +116,7 @@ impl<T> std::fmt::Debug for SakuraProvider<T> {
                 &self.simple_notification_endpoint,
             )
             .field("eventbus_endpoint", &self.eventbus_endpoint)
+            .field("iam_endpoint", &self.iam_endpoint)
             .finish_non_exhaustive()
     }
 }
@@ -122,6 +132,7 @@ impl<T: Transport> SakuraProvider<T> {
             secretmanager_endpoint: secretmanager::DEFAULT_ENDPOINT.into(),
             simple_notification_endpoint: simple_notification::DEFAULT_ENDPOINT.into(),
             eventbus_endpoint: eventbus::DEFAULT_ENDPOINT.into(),
+            iam_endpoint: iam::DEFAULT_ENDPOINT.into(),
         }
     }
 
@@ -160,6 +171,16 @@ impl<T: Transport> SakuraProvider<T> {
     }
 
     /// Override the Simple Notification endpoint.
+    /// Override the IAM endpoint.
+    pub fn with_iam_endpoint(mut self, endpoint: impl Into<String>) -> Self {
+        self.iam_endpoint = endpoint.into();
+        self
+    }
+
+    pub(crate) fn iam(&self) -> iam::Client<'_, T> {
+        iam::Client::new(&self.transport, &self.iam_endpoint)
+    }
+
     pub fn with_simple_notification_endpoint(mut self, endpoint: impl Into<String>) -> Self {
         self.simple_notification_endpoint = endpoint.into();
         self
@@ -268,6 +289,7 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
                 &mut self.simple_notification_endpoint,
             ),
             (eventbus::ENDPOINT_ENV, &mut self.eventbus_endpoint),
+            (iam::ENDPOINT_ENV, &mut self.iam_endpoint),
         ] {
             if let Ok(value) = std::env::var(variable)
                 && !value.is_empty()
@@ -289,6 +311,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = eventbus_resource::Kind::of(&id.resource_type) {
             return eventbus_resource::read(self, kind, id, identifier);
+        }
+        if let Some(kind) = iam_resource::Kind::of(&id.resource_type) {
+            return iam_resource::read(self, kind, id, identifier);
         }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::read(self, id, identifier),
@@ -320,6 +345,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = eventbus_resource::Kind::of(&id.resource_type) {
             return eventbus_resource::create(self, kind, id, request, attempt);
+        }
+        if let Some(kind) = iam_resource::Kind::of(&id.resource_type) {
+            return iam_resource::create(self, kind, id, request, attempt);
         }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::create(self, id, request, attempt),
@@ -373,6 +401,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         if let Some(kind) = eventbus_resource::Kind::of(&id.resource_type) {
             return eventbus_resource::update(self, kind, id, identifier, request);
         }
+        if let Some(kind) = iam_resource::Kind::of(&id.resource_type) {
+            return iam_resource::update(self, kind, id, identifier, request);
+        }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::update(self, id, identifier, request),
             schema::EVALUATION_RULE => evaluation_rule::update(self, id, identifier, request),
@@ -413,6 +444,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = eventbus_resource::Kind::of(&id.resource_type) {
             return eventbus_resource::delete(self, kind, identifier);
+        }
+        if let Some(kind) = iam_resource::Kind::of(&id.resource_type) {
+            return iam_resource::delete(self, kind, identifier);
         }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::delete(self, id, identifier, request),

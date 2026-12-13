@@ -25,6 +25,11 @@ fn resource_schemas_validate() {
             "eventbus.ProcessConfiguration",
             "eventbus.Schedule",
             "eventbus.Trigger",
+            "iam.Project",
+            "iam.Folder",
+            "iam.Group",
+            "iam.ServicePrincipal",
+            "iam.ServicePrincipalKey",
         ]
     );
 }
