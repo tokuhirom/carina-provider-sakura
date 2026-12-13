@@ -273,7 +273,7 @@ pub(crate) fn create<T: Transport>(
             Ok(Some(output)) => output,
             // Without an identifier the only verdict available is
             // NotCreated. The message tells the operator to check for a
-            // stray action. See docs/feedback/sakura-cloud.md.
+            // stray action. See docs/feedback/sakura-cloud/security-control.md.
             _ => {
                 return Err(attempt.not_created(
                     ProviderError::api_error(format!(
