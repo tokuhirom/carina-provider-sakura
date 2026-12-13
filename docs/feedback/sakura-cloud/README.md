@@ -13,6 +13,7 @@
 | [eventbus.md](eventbus.md) | イベントバス |
 | [iam.md](iam.md) | IAM |
 | [object-storage.md](object-storage.md) | オブジェクトストレージ |
+| [apigw.md](apigw.md) | API ゲートウェイ |
 | [tooling.md](tooling.md) | sakumock、sacloud/guide、sacloud-sdk-go |
 
 各ファイルは 2 部構成です。
@@ -30,12 +31,13 @@
 | ---- | --- | ------ |
 | [すべての仕様にサービスプリンシパル（Bearer）認証を記載する](#bearer-auth) | すべて | P1 |
 | [作成を冪等にする](#idempotent-create) | セキュリティコントロール、`/commonserviceitem`、IAM | P1 |
+| [契約作成のレスポンスで作成した契約を返す](apigw.md#apigw-subscription-response) | API ゲートウェイ | P1 |
 | [シークレットの「新規作成のみ」の書き込み](kms-secret-manager.md#secret-create-only) | シークレットマネージャ | P1 |
 | [IAM ポリシーのバインディング単位の更新、または同時更新の制御](iam.md#iam-policy-bindings) | IAM | P1 |
 | [イベントバスでサービスプリンシパルの認証情報を使えるようにする](eventbus.md#eventbus-sp-credentials) | イベントバス | P1 |
 | [書き込み専用の認証情報を、有無の確認と削除ができるようにする](eventbus.md#eventbus-secret-state) | イベントバス | P2 |
 | [作成リクエストでリソースの状態をすべて指定できるようにする](#full-state-on-create) | シンプル MQ、IAM | P2 |
-| [`PUT` で省略したフィールドの扱いを定める](#put-omitted-fields) | `/commonserviceitem` | P2 |
+| [`PUT` で省略したフィールドの扱いを定める](#put-omitted-fields) | `/commonserviceitem`、API ゲートウェイ | P2 |
 | [読み取り専用・管理対象外のフィールドをリクエストで必須にしない](simple-notification.md#no-readonly-in-requests) | シンプル通知 | P2 |
 | [削除の意味と 404 を明示する](security-control.md#delete-semantics) | セキュリティコントロール、KMS | P2 |
 | [KMS の鍵破棄を設定可能にする、または仕様を明記する](kms-secret-manager.md#kms-destruction) | KMS | P2 |
@@ -46,7 +48,7 @@
 | [フィールドの型を 1 つにし、送受信で揃える](#one-type-per-field) | イベントバス、`/commonserviceitem`、IAM | P2 |
 | [「すべて」の表現を 1 つに決める](security-control.md#canonical-all) | セキュリティコントロール | P2 |
 | [判別子付きの union にする](#discriminated-unions) | セキュリティコントロール、シンプル通知 | P3 |
-| [妥当で一貫したスキーマにする](#valid-schemas) | IAM、KMS、シークレットマネージャ、エラー | P3 |
+| [妥当で一貫したスキーマにする](#valid-schemas) | IAM、KMS、シークレットマネージャ、API ゲートウェイ、エラー | P3 |
 | [バージョン管理された、OpenAPI のバージョンを揃えた仕様の配布](#spec-distribution) | すべて | P3 |
 | [フェデレーション API とサイト API の使い分けを機械可読にする](object-storage.md#object-storage-bases) | オブジェクトストレージ | P3 |
 | [sakumock で Bearer トークンを受け付ける](tooling.md#sakumock-bearer) | sakumock | P3 |
@@ -168,6 +170,7 @@
 - セキュリティコントロールで RFC 7807 の `title` と `detail` の役割が逆になっている。
 - `/cloud/1.1` だけ別のエラー形式を使っている。
 - `page_size` の上限が書かれていない。
+- API ゲートウェイで `$ref` の横に `type` や空の `properties` が書かれ、JSON Schema のツールが読めない。
 - プロジェクト作成のリクエストは `parent_folder_id: null` を受け付けないのに、移動のリクエストでは最上位を `null` で表す。
 
 **IaC への影響**：生成器ごとに手元でのパッチが必要になり（このリポジトリの `xtask/src/codegen.rs` にもいくつかあります）、レスポンスが検証に通らないこともあります。

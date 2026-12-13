@@ -74,6 +74,14 @@ S3-compatible tools.
 | [sakura.object_storage.BucketReplicationConfig](resources/object_storage_bucket_replication_config.md) | Replication of a bucket to another site |
 | [sakura.object_storage.Permission](resources/object_storage_permission.md) | Which buckets a permission's access keys can use |
 
+API Gateway publishes backends as managed HTTP APIs.
+
+| Resource | What it manages |
+| -------- | --------------- |
+| [sakura.apigw.Subscription](resources/apigw_subscription.md) | A subscription to a plan |
+| [sakura.apigw.Service](resources/apigw_service.md) | A backend and its CORS settings |
+| [sakura.apigw.Route](resources/apigw_route.md) | Which requests reach a service |
+
 ## Installing
 
 Install a release from
@@ -198,6 +206,7 @@ Things to know:
 | EventBus | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_EVENTBUS` |
 | IAM | `https://secure.sakura.ad.jp/cloud/api/iam/1.0` | `SAKURA_ENDPOINTS_IAM` |
 | Object Storage | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/objectstorage/1.0` (plus `/fed/v1` or `/<site>/v2`) | `SAKURA_ENDPOINTS_OBJECT_STORAGE` |
+| API Gateway | `https://secure.sakura.ad.jp/cloud/api/apigw/1.0` | `SAKURA_ENDPOINTS_APIGW` |
 
 The override variables are honoured only when the provider runs
 outside Carina (its tests). Carina passes no environment variables to
