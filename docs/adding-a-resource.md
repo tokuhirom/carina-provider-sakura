@@ -69,7 +69,7 @@ the module's doc comment:
 | What does delete do? | `DELETE`. When the API cannot delete, the closest "off" state (disable, deactivate), documented on the resource page. |
 | Which attributes force replacement? | Everything the update API cannot change. Mark them `create_only()`. |
 | Is the operation asynchronous? | If the API returns before the object is ready, use the SDK's pending/poll tokens instead of `Never`. None of the Security Control resources needs this yet. |
-| Is destroying it dangerous? | If deleting loses data or protection, call `default_prevent_destroy()`. |
+| Is destroying it dangerous? | If deleting loses data or access that cannot be restored, or turns protection off, call `default_prevent_destroy()` ([ADR 0009](adr/0009-prevent-destroy-by-default.md)). |
 | Is it zoned? | Many IaaS APIs are per zone. Model the zone as a required, create-only attribute and put it in the identifier, so two zones never collide. |
 
 ## Write the schema
