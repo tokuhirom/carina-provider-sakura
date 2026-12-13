@@ -10,9 +10,10 @@
 	# Cargo.lock records the crate version; builds use --locked.
 	postVersionCommand = python3 scripts/sync-cargo-lock.py
 	changelog = true
-	# A merged pull request labelled `minor` (one that adds support for a
-	# new SAKURA Cloud service) makes the release a minor bump (ADR 0005).
-	minorLabels = minor
+	# A merged pull request labelled `minor` (support for a new SAKURA Cloud
+	# service) or `breaking-change` (pre-1.0, breaking changes bump the
+	# minor version) makes the release a minor bump (ADR 0005).
+	minorLabels = minor,breaking-change
 	# release.yml (carina-rs/provider-release) creates the GitHub release
 	# with its assets.
 	release = false

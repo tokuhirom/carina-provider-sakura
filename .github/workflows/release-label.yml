@@ -1,0 +1,29 @@
+name: Release notes label
+
+# Release notes are generated from pull request titles grouped by label
+# (.github/release.yml), so every pull request needs one of the labels
+# below. tagpr's own release pull requests are exempt.
+
+on:
+  pull_request:
+    types: [opened, reopened, labeled, unlabeled, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  label:
+    name: Has a release notes label
+    runs-on: ubuntu-latest
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'tagpr') }}
+    steps:
+      - env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          allowed='["breaking-change","minor","enhancement","bug","documentation","internal"]'
+          if jq -e --argjson allowed "$allowed" 'any(.[]; IN($allowed[]))' <<< "$LABELS" > /dev/null; then
+            echo "Labels: $LABELS"
+          else
+            echo "::error::Add one of these labels: breaking-change, minor (new service), enhancement, bug, documentation, internal. See AGENTS.md."
+            exit 1
+          fi
