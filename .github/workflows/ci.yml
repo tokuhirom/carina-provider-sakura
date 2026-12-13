@@ -77,3 +77,25 @@ jobs:
             cat mise.lock
             exit 1
           fi
+
+  e2e:
+    name: E2E (Carina host and CLI)
+    runs-on: ubuntu-latest
+    env:
+      # The Carina release the SDK in Cargo.toml is pinned to.
+      CARINA_VERSION: 0.18.0
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - name: Install Carina
+        run: |
+          set -euo pipefail
+          archive="carina-${CARINA_VERSION}-linux-x86_64.tar.gz"
+          base="https://github.com/carina-rs/carina/releases/download/v${CARINA_VERSION}"
+          cd "$RUNNER_TEMP"
+          curl -sSfLO "$base/$archive"
+          curl -sSfLO "$base/$archive.sha256"
+          sha256sum -c "$archive.sha256"
+          tar xzf "$archive"
+          echo "CARINA_BIN=$RUNNER_TEMP/carina-${CARINA_VERSION}-linux-x86_64/carina" >> "$GITHUB_ENV"
+      - run: mise run e2e

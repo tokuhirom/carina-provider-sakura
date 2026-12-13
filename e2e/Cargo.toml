@@ -1,0 +1,22 @@
+# End-to-end tests: the built component in Carina's real plugin host and
+# CLI. A separate workspace, because it builds wasmtime and the Carina host.
+# Run with `mise run e2e`.
+[workspace]
+
+[package]
+name = "carina-provider-sakura-e2e"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+
+# Keep the revision equal to the one in the root Cargo.toml.
+[dev-dependencies]
+carina-core = { git = "https://github.com/carina-rs/carina", rev = "eabef884e1930c70041b9140c5ea9a7d3346fde0", features = ["test-utils", "provider-host"] }
+carina-plugin-host = { git = "https://github.com/carina-rs/carina", rev = "eabef884e1930c70041b9140c5ea9a7d3346fde0", features = ["test-utils"] }
+carina-provider-resolver = { git = "https://github.com/carina-rs/carina", rev = "eabef884e1930c70041b9140c5ea9a7d3346fde0", features = ["test-utils"] }
+indexmap = "2"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

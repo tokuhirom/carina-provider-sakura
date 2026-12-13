@@ -68,3 +68,44 @@ impl Transport for HostTransport {
         ))
     }
 }
+
+/// The Security Control endpoint the `sakumock-e2e` component talks to.
+///
+/// The host's integration-test route maps this host and port to a local
+/// sakumock (plain HTTP, loopback). The host is the component's only
+/// declared egress host, so no egress change is needed.
+#[cfg(feature = "sakumock-e2e")]
+pub const SAKUMOCK_E2E_ENDPOINT: &str = "http://secure.sakura.ad.jp:18951";
+
+/// Test-only transport for end-to-end tests of the built component.
+///
+/// **Never ship this.** It exists only with the `sakumock-e2e` feature,
+/// which builds a separate component for `tests/e2e_carina_host.rs`.
+/// sakumock does not check credentials, but the SDK only transmits
+/// requests authorized by registered material, so this registers a fixed
+/// dummy bearer token (GitHub-token material is the only bearer kind the
+/// SDK offers) and sends through the real wasi:http path. No SAKURA Cloud
+/// secret is involved.
+#[cfg(all(feature = "sakumock-e2e", target_arch = "wasm32"))]
+#[derive(Debug, Default)]
+pub struct SakumockE2eTransport;
+
+#[cfg(all(feature = "sakumock-e2e", target_arch = "wasm32"))]
+impl Transport for SakumockE2eTransport {
+    fn send(&self, request: Request<Vec<u8>>) -> Result<Response<Vec<u8>>, TransportError> {
+        use carina_plugin_sdk::ProviderDiagnostics;
+        use carina_plugin_sdk::protected_material::GithubTokenMaterial;
+        use carina_plugin_sdk::wasi_http::{SendPhase, send_request};
+
+        let token = ProviderDiagnostics::guest()
+            .register_github_token(GithubTokenMaterial::new("sakumock-e2e".into()))
+            .map_err(|error| TransportError::NotSent(format!("{error:?}")))?;
+        let registered = token
+            .authorize(request)
+            .map_err(|error| TransportError::NotSent(error.to_string()))?;
+        send_request(registered).map_err(|failure| match failure.phase() {
+            SendPhase::NotSent => TransportError::NotSent(format!("{failure:?}")),
+            SendPhase::MaybeSent => TransportError::MaybeSent(format!("{failure:?}")),
+        })
+    }
+}

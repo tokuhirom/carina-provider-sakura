@@ -52,6 +52,18 @@ impl Default for SakuraProvider<HostTransport> {
     }
 }
 
+/// The provider over the test-only sakumock transport (`sakumock-e2e`).
+#[cfg(all(feature = "sakumock-e2e", target_arch = "wasm32"))]
+pub type SakumockE2eProvider = SakuraProvider<transport::SakumockE2eTransport>;
+
+#[cfg(all(feature = "sakumock-e2e", target_arch = "wasm32"))]
+impl Default for SakumockE2eProvider {
+    fn default() -> Self {
+        Self::with_transport(transport::SakumockE2eTransport)
+            .with_security_control_endpoint(transport::SAKUMOCK_E2E_ENDPOINT)
+    }
+}
+
 impl<T> std::fmt::Debug for SakuraProvider<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SakuraProvider")

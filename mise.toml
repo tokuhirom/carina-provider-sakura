@@ -72,3 +72,8 @@ run = "mise lock"
 [tasks.codegen]
 description = "Regenerate API clients in carina-provider-sakura/src/generated from openapi/"
 run = "cargo run --locked -p xtask -- codegen"
+
+[tasks.e2e]
+description = "Run the component in Carina's real host and CLI against sakumock (builds the Carina CLI once)"
+run = "scripts/e2e.sh"
+
