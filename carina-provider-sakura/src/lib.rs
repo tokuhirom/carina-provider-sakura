@@ -1,7 +1,7 @@
 //! SAKURA Cloud provider for Carina.
 //!
 //! The resources wrap the Security Control, SimpleMQ queue, KMS, Secret
-//! Manager and Simple Notification APIs. See `docs/design.md`.
+//! Manager, Simple Notification and EventBus APIs. See `docs/design.md`.
 
 #![allow(clippy::result_large_err)]
 
@@ -10,6 +10,8 @@ mod attrs;
 mod automated_action;
 mod errors;
 mod evaluation_rule;
+pub mod eventbus;
+mod eventbus_resource;
 mod generated;
 pub mod kms;
 mod kms_key;
@@ -53,6 +55,9 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
         schema::simple_notification_destination(),
         schema::simple_notification_group(),
         schema::simple_notification_routing(),
+        schema::eventbus_process_configuration(),
+        schema::eventbus_schedule(),
+        schema::eventbus_trigger(),
     ]
 }
 
@@ -64,6 +69,7 @@ pub struct SakuraProvider<T = HostTransport> {
     kms_endpoint: String,
     secretmanager_endpoint: String,
     simple_notification_endpoint: String,
+    eventbus_endpoint: String,
 }
 
 impl Default for SakuraProvider<HostTransport> {
@@ -85,6 +91,7 @@ impl Default for SakumockE2eProvider {
             .with_kms_endpoint(transport::SAKUMOCK_E2E_KMS_ENDPOINT)
             .with_secretmanager_endpoint(transport::SAKUMOCK_E2E_SECRETMANAGER_ENDPOINT)
             .with_simple_notification_endpoint(transport::SAKUMOCK_E2E_SIMPLE_NOTIFICATION_ENDPOINT)
+            .with_eventbus_endpoint(transport::SAKUMOCK_E2E_EVENTBUS_ENDPOINT)
     }
 }
 
@@ -99,6 +106,7 @@ impl<T> std::fmt::Debug for SakuraProvider<T> {
                 "simple_notification_endpoint",
                 &self.simple_notification_endpoint,
             )
+            .field("eventbus_endpoint", &self.eventbus_endpoint)
             .finish_non_exhaustive()
     }
 }
@@ -113,6 +121,7 @@ impl<T: Transport> SakuraProvider<T> {
             kms_endpoint: kms::DEFAULT_ENDPOINT.into(),
             secretmanager_endpoint: secretmanager::DEFAULT_ENDPOINT.into(),
             simple_notification_endpoint: simple_notification::DEFAULT_ENDPOINT.into(),
+            eventbus_endpoint: eventbus::DEFAULT_ENDPOINT.into(),
         }
     }
 
@@ -138,6 +147,16 @@ impl<T: Transport> SakuraProvider<T> {
     pub fn with_secretmanager_endpoint(mut self, endpoint: impl Into<String>) -> Self {
         self.secretmanager_endpoint = endpoint.into();
         self
+    }
+
+    /// Override the EventBus endpoint.
+    pub fn with_eventbus_endpoint(mut self, endpoint: impl Into<String>) -> Self {
+        self.eventbus_endpoint = endpoint.into();
+        self
+    }
+
+    pub(crate) fn eventbus(&self) -> eventbus::Client<'_, T> {
+        eventbus::Client::new(&self.transport, &self.eventbus_endpoint)
     }
 
     /// Override the Simple Notification endpoint.
@@ -228,6 +247,7 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
                 simple_notification::ENDPOINT_ENV,
                 &mut self.simple_notification_endpoint,
             ),
+            (eventbus::ENDPOINT_ENV, &mut self.eventbus_endpoint),
         ] {
             if let Ok(value) = std::env::var(variable)
                 && !value.is_empty()
@@ -246,6 +266,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
     ) -> Result<ReadOutcome, ProviderError> {
         if let Some(kind) = simple_notification_resource::Kind::of(&id.resource_type) {
             return simple_notification_resource::read(self, kind, id, identifier);
+        }
+        if let Some(kind) = eventbus_resource::Kind::of(&id.resource_type) {
+            return eventbus_resource::read(self, kind, id, identifier);
         }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::read(self, id, identifier),
@@ -274,6 +297,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
     ) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
         if let Some(kind) = simple_notification_resource::Kind::of(&id.resource_type) {
             return simple_notification_resource::create(self, kind, request, attempt);
+        }
+        if let Some(kind) = eventbus_resource::Kind::of(&id.resource_type) {
+            return eventbus_resource::create(self, kind, id, request, attempt);
         }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::create(self, id, request, attempt),
@@ -324,6 +350,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         if let Some(kind) = simple_notification_resource::Kind::of(&id.resource_type) {
             return simple_notification_resource::update(self, kind, id, identifier, request);
         }
+        if let Some(kind) = eventbus_resource::Kind::of(&id.resource_type) {
+            return eventbus_resource::update(self, kind, id, identifier, request);
+        }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::update(self, id, identifier, request),
             schema::EVALUATION_RULE => evaluation_rule::update(self, id, identifier, request),
@@ -361,6 +390,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
     ) -> Result<DeleteOutcome<Never>, ProviderError> {
         if let Some(kind) = simple_notification_resource::Kind::of(&id.resource_type) {
             return simple_notification_resource::delete(self, kind, identifier);
+        }
+        if let Some(kind) = eventbus_resource::Kind::of(&id.resource_type) {
+            return eventbus_resource::delete(self, kind, identifier);
         }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::delete(self, id, identifier, request),

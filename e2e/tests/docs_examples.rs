@@ -120,9 +120,11 @@ fn run(carina: &Path, dir: &Path, args: &[&str]) -> Result<String, String> {
         .current_dir(dir)
         .env("CARINA_ACCEPT_EGRESS", "file://provider.wasm")
         .env("NO_COLOR", "1")
-        // Snippets read secrets with `secret(env('DB_PASSWORD'))`; Carina
+        // Snippets read secrets with `secret(env('...'))`; Carina
         // rejects an unset variable at validate time.
         .env("DB_PASSWORD", "example-password")
+        .env("EVENTBUS_ACCESS_TOKEN", "example-token")
+        .env("EVENTBUS_ACCESS_TOKEN_SECRET", "example-token-secret")
         .output()
         .expect("run carina");
     let text = format!(

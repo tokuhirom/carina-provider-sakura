@@ -631,3 +631,209 @@ pub(crate) fn simple_notification_routing() -> ValidatedResourceSchema {
             .map_err(ProviderDiagnostic::new),
     )
 }
+
+/// `sakura.eventbus.ProcessConfiguration`.
+pub(crate) const EVENTBUS_PROCESS_CONFIGURATION: &str = "eventbus.ProcessConfiguration";
+/// `sakura.eventbus.Schedule`.
+pub(crate) const EVENTBUS_SCHEDULE: &str = "eventbus.Schedule";
+/// `sakura.eventbus.Trigger`.
+pub(crate) const EVENTBUS_TRIGGER: &str = "eventbus.Trigger";
+
+fn eventbus_enum(noun: &str, name: &str, values: &[&str]) -> AttributeType {
+    AttributeType::enum_(
+        TypeIdentity::new(Some("sakura"), ["eventbus", noun], name),
+        Some(values.iter().map(|value| value.to_string()).collect()),
+        Vec::new(),
+        None,
+        None,
+    )
+}
+
+/// Attributes every EventBus resource has.
+fn eventbus_common(schema: ResourceSchema, noun: &str, id_attribute: &str) -> ResourceSchema {
+    schema
+        .attribute(
+            AttributeSchema::required("name", AttributeType::string())
+                .with_description(format!(
+                    "Name of the {noun}. Names do not have to be unique"
+                ))
+                .build(),
+        )
+        .attribute(
+            AttributeSchema::optional("description", AttributeType::string())
+                .with_description(format!("Description of the {noun}"))
+                .build(),
+        )
+        .attribute(
+            AttributeSchema::optional("tags", string_list())
+                .with_description(format!("Tags of the {noun}"))
+                .build(),
+        )
+        .attribute(
+            AttributeSchema::provider_populated(id_attribute, AttributeType::string())
+                .with_description("Resource ID assigned by SAKURA Cloud")
+                .build(),
+        )
+        .attribute(
+            AttributeSchema::provider_populated("created_at", AttributeType::string())
+                .with_description("Creation time (RFC 3339)")
+                .build(),
+        )
+}
+
+fn credential(name: &str, description: &str) -> AttributeSchema {
+    AttributeSchema::optional(name, AttributeType::string())
+        .write_only()
+        .with_description(format!(
+            "{description}. Never read back; write it with secret(...)"
+        ))
+        .build()
+}
+
+pub(crate) fn eventbus_process_configuration() -> ValidatedResourceSchema {
+    use crate::eventbus_resource::{
+        DESTINATIONS, SAKURA_ACCESS_TOKEN, SAKURA_ACCESS_TOKEN_SECRET, SIMPLEMQ_API_KEY,
+    };
+    let schema = ResourceSchema::new(EVENTBUS_PROCESS_CONFIGURATION)
+        .with_def(JSON_VALUE, json_value())
+        .with_description(
+            "EventBus process configuration: what to do when a schedule or trigger fires \
+             (send a simple notification, put a SimpleMQ message, or run an autoscale \
+             action).",
+        );
+    expect_diagnostic(
+        eventbus_common(schema, "process configuration", "process_configuration_id")
+            .attribute(
+                AttributeSchema::required(
+                    "destination",
+                    eventbus_enum("ProcessConfiguration", "Destination", &DESTINATIONS),
+                )
+                .with_description("Where the job goes: simplenotification, simplemq or autoscale")
+                .build(),
+            )
+            .attribute(
+                AttributeSchema::required(
+                    "parameters",
+                    AttributeType::map(AttributeType::ref_(JSON_VALUE)),
+                )
+                .with_description(
+                    "Parameters of the destination, written as a map; the provider sends \
+                     them as a JSON string. For example group_id and message for \
+                     simplenotification, queue_name and content for simplemq",
+                )
+                .build(),
+            )
+            .attribute(credential(
+                SIMPLEMQ_API_KEY,
+                "API key of the SimpleMQ queue, for the simplemq destination",
+            ))
+            .attribute(credential(
+                SAKURA_ACCESS_TOKEN,
+                "SAKURA Cloud access token, for the simplenotification and autoscale \
+                 destinations",
+            ))
+            .attribute(credential(
+                SAKURA_ACCESS_TOKEN_SECRET,
+                "SAKURA Cloud access token secret, for the simplenotification and autoscale \
+                 destinations",
+            ))
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn eventbus_schedule() -> ValidatedResourceSchema {
+    use crate::eventbus_resource::RECURRING_UNITS;
+    let schema = ResourceSchema::new(EVENTBUS_SCHEDULE).with_description(
+        "EventBus schedule: runs a process configuration periodically, by crontab or every \
+         recurring_step recurring_unit.",
+    );
+    expect_diagnostic(
+        eventbus_common(schema, "schedule", "schedule_id")
+            .attribute(
+                AttributeSchema::required("process_configuration_id", AttributeType::string())
+                    .with_description("ID of the process configuration to run")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("starts_at", AttributeType::int())
+                    .with_description("Start time, in milliseconds since the Unix epoch")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("crontab", AttributeType::string())
+                    .with_description(
+                        "Five-field crontab, interpreted in JST. Instead of recurring_step",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("recurring_step", AttributeType::int())
+                    .with_description("Run every recurring_step recurring_unit. Instead of crontab")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional(
+                    "recurring_unit",
+                    eventbus_enum("Schedule", "RecurringUnit", &RECURRING_UNITS),
+                )
+                .with_description("Unit of recurring_step: min, hour or day")
+                .build(),
+            )
+            .field_group(
+                FieldGroup::new(FieldGroupKind::ExactlyOne, ["crontab", "recurring_step"])
+                    .expect("two distinct fields"),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn eventbus_trigger() -> ValidatedResourceSchema {
+    use crate::eventbus_resource::CONDITION_OPS;
+    let condition = AttributeType::struct_(
+        "Condition",
+        vec![
+            StructField::required("key", AttributeType::string())
+                .with_description("Event field: 1 to 20 lowercase letters and digits, not data")
+                .build(),
+            StructField::required(
+                "op",
+                eventbus_enum("Trigger", "ConditionOp", &CONDITION_OPS),
+            )
+            .with_description("eq (exactly one value) or in (one or more values)")
+            .build(),
+            StructField::required("values", string_list())
+                .with_description("Values the field is compared with")
+                .build(),
+        ],
+    );
+    let schema = ResourceSchema::new(EVENTBUS_TRIGGER).with_description(
+        "EventBus trigger: runs a process configuration when an event from a source matches.",
+    );
+    expect_diagnostic(
+        eventbus_common(schema, "trigger", "trigger_id")
+            .attribute(
+                AttributeSchema::required("process_configuration_id", AttributeType::string())
+                    .with_description("ID of the process configuration to run")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("source", AttributeType::string())
+                    .with_description("Source of the events")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("types", string_list())
+                    .with_description("Event types to match. Omit to match every type")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("conditions", AttributeType::list(condition))
+                    .with_description("Conditions every matching event satisfies")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}

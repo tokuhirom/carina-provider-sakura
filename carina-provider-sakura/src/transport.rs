@@ -101,6 +101,10 @@ pub const SAKUMOCK_E2E_SECRETMANAGER_ENDPOINT: &str =
 pub const SAKUMOCK_E2E_SIMPLE_NOTIFICATION_ENDPOINT: &str =
     "http://secure.sakura.ad.jp:18951/simplenotification";
 
+/// The EventBus endpoint of the `sakumock-e2e` component.
+#[cfg(feature = "sakumock-e2e")]
+pub const SAKUMOCK_E2E_EVENTBUS_ENDPOINT: &str = "http://secure.sakura.ad.jp:18951/eventbus";
+
 /// Test-only transport for end-to-end tests of the built component.
 ///
 /// **Never ship this.** It exists only with the `sakumock-e2e` feature,

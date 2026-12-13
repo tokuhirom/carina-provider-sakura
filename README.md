@@ -31,13 +31,17 @@ the Carina plugin SDK (Carina v0.18.0, protocol 28). See
 | [`sakura.simple_notification.Destination`](docs/registry/resources/simple_notification_destination.md) | A Simple Notification email address or webhook URL |
 | [`sakura.simple_notification.Group`](docs/registry/resources/simple_notification_group.md) | The destinations a Simple Notification is sent to |
 | [`sakura.simple_notification.Routing`](docs/registry/resources/simple_notification_routing.md) | Which notifications of a service reach a group |
+| [`sakura.eventbus.ProcessConfiguration`](docs/registry/resources/eventbus_process_configuration.md) | What an EventBus schedule or trigger runs |
+| [`sakura.eventbus.Schedule`](docs/registry/resources/eventbus_schedule.md) | When an EventBus process runs periodically |
+| [`sakura.eventbus.Trigger`](docs/registry/resources/eventbus_trigger.md) | Which events run an EventBus process |
 
 Start with the [provider overview](docs/registry/index.md) (installing,
 authentication, endpoints) and the
 examples for [Security Control](examples/security-control/main.crn),
 [SimpleMQ](examples/simple-mq/main.crn),
-[KMS and Secret Manager](examples/secret-manager/main.crn) and
-[Simple Notification](examples/simple-notification/main.crn).
+[KMS and Secret Manager](examples/secret-manager/main.crn),
+[Simple Notification](examples/simple-notification/main.crn) and
+[EventBus](examples/eventbus/main.crn).
 Contributors adding resources should read
 [docs/adding-a-resource.md](docs/adding-a-resource.md).
 

@@ -1,0 +1,53 @@
+# EventBus: notify a Simple Notification group every night at 03:00 JST
+# and whenever Monitoring Suite reports an error.
+#
+# Set EVENTBUS_ACCESS_TOKEN and EVENTBUS_ACCESS_TOKEN_SECRET before
+# running `carina apply`. Build the provider with `mise run wasm` and fix
+# the `source` path.
+
+provider sakura {
+  source = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
+}
+
+let ops_mail = sakura.simple_notification.Destination {
+  name  = 'ops mail'
+  type  = email
+  value = 'ops@example.com'
+}
+
+let ops = sakura.simple_notification.Group {
+  name         = 'ops'
+  destinations = [ops_mail.destination_id]
+}
+
+let notify = sakura.eventbus.ProcessConfiguration {
+  name        = 'notify ops'
+  destination = simplenotification
+  parameters  = {
+    group_id = ops.group_id
+    message  = 'EventBus fired'
+  }
+
+  sakura_access_token        = secret(env('EVENTBUS_ACCESS_TOKEN'))
+  sakura_access_token_secret = secret(env('EVENTBUS_ACCESS_TOKEN_SECRET'))
+}
+
+let nightly = sakura.eventbus.Schedule {
+  name                     = 'nightly'
+  process_configuration_id = notify.process_configuration_id
+  starts_at                = 1767193200000
+  crontab                  = '0 3 * * *'
+}
+
+let errors = sakura.eventbus.Trigger {
+  name                     = 'errors'
+  process_configuration_id = notify.process_configuration_id
+  source                   = 'monitoring'
+  conditions               = [
+    {
+      key    = 'level'
+      op     = eq
+      values = ['error']
+    },
+  ]
+}

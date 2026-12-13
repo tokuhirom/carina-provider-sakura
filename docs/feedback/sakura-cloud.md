@@ -216,6 +216,32 @@ Entries are dated (JST).
   for SimpleMQ, `?{"Filter":{"Provider.Class":"saknoticegroup"}}` is
   documented only in prose.
 
+## EventBus (`/commonserviceitem`)
+
+- **`StartsAt` changes type between request and response
+  (2026-12-13).** `ScheduleSettings.StartsAt` in
+  `openapi/eventbus-api.yaml` is `oneOf: [integer, string]`, and the
+  description says requests must send an integer while responses return
+  a string. One type (an integer, or an RFC 3339 string) in both
+  directions would avoid per-client conversions.
+- **`Parameters` is JSON inside a string (2026-12-13).**
+  `ProcessConfigurationSettings.Parameters` holds a JSON document as a
+  string, and its keys per destination (`group_id`/`message`,
+  `queue_name`/`content`, `action`/`resource_id`) appear only in the
+  description and the Terraform docs. A per-destination object schema
+  would document and validate them.
+- **`set-secret` takes API keys only (2026-12-13).** `SetSecretRequest`
+  accepts `SacloudAPISecret` (access token and secret) or a SimpleMQ API
+  key. Organisations that use service principal keys everywhere have no
+  way to give EventBus one.
+- **Credentials cannot be unset or read (2026-12-13).** There is no
+  call to clear a process configuration's secret, or to tell whether one
+  is set, so a declarative tool cannot converge "no credentials".
+- **`PUT` with empty `Tags` (2026-12-13).** The update request marks
+  `Tags` optional, and generated clients omit an empty list, so whether
+  omitting `Tags` keeps or clears them matters. The spec does not say;
+  the provider always sends the list (`[]` to clear).
+
 ## sakumock coverage
 
 - **The SimpleMQ control plane accepts only HTTP Basic (2026-12-13).**
