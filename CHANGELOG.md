@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.1.2](https://github.com/tokuhirom/carina-provider-sakura/compare/v0.1.1...v0.1.2) - 2026-12-13
+
+### Other changes
+- Add KMS key and Secret Manager vault; name resources after Terraform by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/17
+- Add sakura.secret_manager.Secret by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/19
+- Add Simple Notification destinations, groups and routings by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/21
+- Authenticate with service principal keys via a Go wrapper by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/20
+
 ## [v0.1.1](https://github.com/tokuhirom/carina-provider-sakura/compare/v0.1.0...v0.1.1) - 2026-12-13
 
 ### Other changes
