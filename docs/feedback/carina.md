@@ -239,6 +239,21 @@ loading the result with the `carina` v0.18.0 release binary.
   `EvaluationRuleId.server_no_public_ip` reports "Undefined identifier
   `sakura`". None of them points at the schema.
 
+### Server-generated secrets end up in state as plain text (2026-12-13)
+
+Some SAKURA Cloud APIs create a secret on the server and return it once:
+`PUT /commonserviceitem/{id}/simplemq/rotate-apikey` returns a SimpleMQ
+queue's API key. Carina protects only values the *user* writes with
+`secret()` (stored as an Argon2id hash); provider-populated attributes
+cannot be `write_only` (`site/.../providers/writing/schemas.md`, "Write-only
+values") and are stored in plain text
+(`site/.../guides/state-management.md`, "State contains the following"),
+and the GitHub backend keeps every state version in Git history. So
+`sakura.simplemq.Queue` does not manage the key; users run
+`skr simplemq-api rotate-api-key` instead. A sensitive provider-populated
+mode, kept out of state or encrypted and readable only through an
+explicit output, would let providers manage these keys.
+
 ### Minor (2026-12-13)
 
 - `carina-provider-github` README still says it "requires Carina protocol

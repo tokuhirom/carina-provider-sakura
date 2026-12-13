@@ -253,6 +253,7 @@ dependencies = [
  "chrono",
  "http",
  "json-serde",
+ "regress",
  "serde",
  "serde_json",
  "ureq",

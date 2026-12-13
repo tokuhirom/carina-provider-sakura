@@ -20,6 +20,12 @@ project and can act on them.
 | [sakura.security_control.EvaluationRule](resources/security_control_evaluation_rule.md) | Which checks run, and on what |
 | [sakura.security_control.AutomatedAction](resources/security_control_automated_action.md) | Notifications or workflow runs triggered by findings |
 
+SimpleMQ (シンプルMQ) is a managed message queue.
+
+| Resource | What it manages |
+| -------- | --------------- |
+| [sakura.simplemq.Queue](resources/simplemq_queue.md) | A message queue and its delivery settings |
+
 ## Installing
 
 Install a release from
@@ -98,6 +104,7 @@ them has no effect yet.
 | API | Default endpoint | Override variable |
 | --- | ---------------- | ----------------- |
 | Security Control | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/securitycontrol/1.0` | `SAKURA_ENDPOINTS_SECURITY_CONTROL` |
+| SimpleMQ queues | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_SIMPLE_MQ_QUEUE` |
 
 The override variables are honoured only when the provider runs
 outside Carina (its tests). Carina passes no environment variables to

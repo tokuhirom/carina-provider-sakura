@@ -27,7 +27,10 @@ use std::path::{Path, PathBuf};
 use typify::{TypeId, TypeSpace, TypeSpaceSettings};
 
 /// The APIs to generate: (Rust module name, vendored spec file).
-const APIS: &[(&str, &str)] = &[("security_control", "security-control-api.yaml")];
+const APIS: &[(&str, &str)] = &[
+    ("security_control", "security-control-api.yaml"),
+    ("simplemq_queue", "simplemq-queue-api.yaml"),
+];
 
 const METHODS: &[&str] = &["get", "put", "post", "delete", "patch"];
 
@@ -306,6 +309,7 @@ fn normalize_schema(mut schema: Value) -> Value {
                 // tag with a single-value enum, which typify turns into a
                 // tagged enum.
                 map.remove("discriminator");
+                collapse_null_union(map);
                 map.values_mut().for_each(walk);
             }
             Value::Array(items) => items.iter_mut().for_each(walk),
@@ -324,6 +328,33 @@ fn normalize_schema(mut schema: Value) -> Value {
                     Value::Array(vec![inner, serde_json::json!({"type": "null"})]),
                 );
             }
+        }
+    }
+    // OpenAPI 3.1 `oneOf: [{type: X, ...}, {type: 'null'}]` → `{type: [X,
+    // 'null'], ...}`. typify names the non-null member of a union after the
+    // union itself, so a named nullable object (SimpleMQ's `Icon`) would
+    // otherwise produce two types with the same name.
+    fn collapse_null_union(map: &mut Map<String, Value>) {
+        for keyword in ["oneOf", "anyOf"] {
+            let Some(Value::Array(members)) = map.get(keyword) else {
+                continue;
+            };
+            let is_null = |member: &Value| member == &serde_json::json!({"type": "null"});
+            if members.len() != 2 || members.iter().filter(|m| is_null(m)).count() != 1 {
+                continue;
+            }
+            let Some(Value::Object(other)) = members.iter().find(|m| !is_null(m)).cloned() else {
+                continue;
+            };
+            let Some(Value::String(ty)) = other.get("type").cloned() else {
+                continue;
+            };
+            map.remove(keyword);
+            for (key, value) in other {
+                map.entry(key).or_insert(value);
+            }
+            map.insert("type".into(), Value::Array(vec![ty.into(), "null".into()]));
+            return;
         }
     }
     walk(&mut schema);

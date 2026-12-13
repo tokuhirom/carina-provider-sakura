@@ -122,6 +122,58 @@ Entries are dated (JST).
   together, or a token replayed with a different `page_size`, are `400`.
   The maximum `page_size` (100 in sakumock) is not stated in the spec.
 
+## SimpleMQ queues (`/commonserviceitem`)
+
+- **Create cannot set the queue settings (2026-12-13).**
+  `CreateQueueRequest` takes only `Name`, `Description`, `Tags` and
+  `Icon`; `VisibilityTimeoutSeconds` and `ExpireSeconds` can only be set
+  by a following `PUT` (`ConfigQueueRequest`). IaC needs two requests,
+  and has to record a queue whose second request failed. Accepting
+  `Settings` on create would make it one atomic step.
+- **The defaults are not stated (2026-12-13).** The spec gives `30` and
+  `345600` only as `example` values of `VisibilityTimeoutSeconds` and
+  `ExpireSeconds`. The provider uses them as defaults because sakumock
+  does; a `default` keyword would make that authoritative.
+- **The list filter cannot be expressed in OpenAPI (2026-12-13).**
+  `listQueues` says to call `/commonserviceitem?{"Filter":{"Provider.Class":"simplemq"}}`,
+  a bare JSON query string with no parameter name. Without it the list
+  can include other services' common service items, which do not match
+  the `CommonServiceItem` schema. Generated clients cannot send it;
+  sacloud-sdk-go patches its generated code
+  (`api/simplemq/patch/01_list_filter.patch`) and this provider hand-writes
+  the request. A named query parameter, or a `/simplemq/queues` path,
+  would fix both.
+- **`PUT` semantics for omitted fields are not stated (2026-12-13).**
+  `ConfigQueueRequest` marks only `Settings` as required. The spec does
+  not say whether an omitted `Description` or `Tags` keeps or clears the
+  current value. sakumock clears them; the provider always sends
+  `Description` (empty to clear) but can only omit an empty `Tags` list
+  because the generated type skips empty arrays.
+- **`ID` is `oneOf: [string, integer]` (2026-12-13).**
+  `CommonServiceItem.ID` may be either type, while the path parameter is a
+  string. One type would remove a union from every client.
+- **Another error format (2026-12-13).** The `/cloud/1.1` APIs answer with
+  `is_fatal`, `serial`, `status`, `error_code` and `error_msg`, unlike the
+  RFC 7807 bodies of Security Control. Clients need both decoders.
+
+## sakumock coverage
+
+- **The SimpleMQ control plane accepts only HTTP Basic (2026-12-13).**
+  sakumock v0.17.0 wraps every `/commonserviceitem` route in
+  `basicAuthMiddleware` (`simplemq/route.go`), which answers `401` to
+  `Authorization: Bearer ...`. A client that authenticates with a
+  service principal key sends a bearer token, so it cannot use sakumock's
+  SimpleMQ control plane as it is; the Security Control mock checks no
+  credentials at all. This repository's end-to-end test rewrites the
+  header in a proxy. Accepting any non-empty bearer token, as the
+  data plane does, would let service-principal clients test unchanged.
+
+- **sacloud-sdk-go has specs that sakumock does not serve (2026-12-13).**
+  sacloud-sdk-go v0.9.0 vendors OpenAPI documents for NoSQL
+  (`api/nosql/openapi`) and dedicated storage (`api/dedicated-storage`),
+  which have no sakumock service. Resources for them could only be
+  tested against hand-written fakes.
+
 ## sacloud/guide (profile spec)
 
 - **Typos and a key-name mismatch in the profile spec (2026-12-13).**

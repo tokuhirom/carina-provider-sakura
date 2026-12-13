@@ -2,93 +2,15 @@
 
 mod support;
 
-use carina_plugin_sdk::protocol::types::CreateStep as WireCreateStep;
 use carina_plugin_sdk::types::*;
-use carina_plugin_sdk::{CarinaProvider, UpdateOutcome, dispatch_create};
+use carina_plugin_sdk::{CarinaProvider, dispatch_create};
 use carina_provider_sakura::SakuraProvider;
 use std::collections::BTreeMap;
-use support::{Sakumock, SignedTransport};
+use support::{Sakumock, SignedTransport, create, read, resource_id, update};
 
 fn provider(mock: &Sakumock) -> SakuraProvider<SignedTransport> {
     SakuraProvider::with_transport(SignedTransport::default())
         .with_security_control_endpoint(mock.endpoint())
-}
-
-fn resource_id(resource_type: &str, identity: &str) -> ResourceId {
-    ResourceId {
-        provider: "sakura".into(),
-        resource_type: resource_type.into(),
-        identity: identity.into(),
-    }
-}
-
-fn create(
-    provider: &SakuraProvider<SignedTransport>,
-    id: &ResourceId,
-    attributes: BTreeMap<String, Value>,
-) -> (AppliedIdentifier, BTreeMap<String, Value>) {
-    let step = dispatch_create(
-        provider,
-        id,
-        CreateRequest {
-            resource: Resource {
-                id: id.clone(),
-                attributes,
-                directives: Default::default(),
-            },
-        },
-    )
-    .unwrap();
-    let WireCreateStep::Success {
-        identifier,
-        attributes,
-    } = step
-    else {
-        panic!("expected a successful create, got {step:?}");
-    };
-    (identifier, attributes)
-}
-
-fn read(
-    provider: &SakuraProvider<SignedTransport>,
-    id: &ResourceId,
-    identifier: &AppliedIdentifier,
-) -> Option<BTreeMap<String, Value>> {
-    provider
-        .read(id, identifier, ReadRequest)
-        .unwrap()
-        .into_found()
-        .map(|state| state.attributes)
-}
-
-fn update(
-    provider: &SakuraProvider<SignedTransport>,
-    id: &ResourceId,
-    identifier: &AppliedIdentifier,
-    from: &BTreeMap<String, Value>,
-    ops: Vec<PatchOp>,
-) -> Result<BTreeMap<String, PersistedValue>, ProviderError> {
-    let outcome = provider.update(
-        id,
-        identifier,
-        UpdateRequest {
-            from: PersistedState {
-                id: id.clone(),
-                identifier: Some(identifier.as_str().into()),
-                attributes: from
-                    .iter()
-                    .map(|(key, value)| (key.clone(), value.clone().into()))
-                    .collect(),
-                exists: true,
-            },
-            patch: UpdatePatch { ops },
-        },
-    )?;
-    let UpdateOutcome::Done(carina_plugin_sdk::types::UpdateOutcome::Success { state }) = outcome
-    else {
-        panic!("expected a successful update");
-    };
-    Ok(state.attributes)
 }
 
 fn strings(values: &[&str]) -> Value {
