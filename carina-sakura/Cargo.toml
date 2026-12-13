@@ -1,0 +1,13 @@
+[package]
+name = "carina-sakura"
+version.workspace = true
+edition = "2024"
+license = "MIT"
+description = "Run the carina CLI with SAKURA Cloud credentials from the SAKURA profile and SAKURA_* variables"
+repository = "https://github.com/tokuhirom/carina-provider-sakura"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml_ng = "0.10"
+

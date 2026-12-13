@@ -64,6 +64,40 @@ jobs:
         with:
           provider: carina-provider-sakura
 
+  # The `carina-sakura` wrapper (ADR 0007): a native binary that reads the
+  # SAKURA profile and runs `carina`. Attached to the same release, after
+  # provider-release has created it.
+  wrapper:
+    name: carina-sakura (${{ matrix.target }})
+    needs: release
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-latest }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-24.04-arm }
+          - { target: x86_64-apple-darwin, os: macos-13 }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Build
+        run: |
+          rustup show active-toolchain
+          cargo build --locked --release -p carina-sakura
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="carina-sakura-${GITHUB_REF_NAME}-${{ matrix.target }}"
+          mkdir "$name"
+          cp target/release/carina-sakura README.md "$name"/
+          tar czf "$name.tar.gz" "$name"
+          shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
+          gh release upload "$GITHUB_REF_NAME" "$name.tar.gz" "$name.tar.gz.sha256" --clobber
+
   smoke:
     name: Smoke test
     needs: release

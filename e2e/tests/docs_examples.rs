@@ -46,19 +46,32 @@ fn crn_blocks(markdown: &str) -> Vec<(usize, String)> {
     blocks
 }
 
-/// Point any `provider sakura { … }` block at the local component.
+/// Point any `provider sakura { … }` block at the local component, keeping
+/// its other attributes (such as the credential `env()` calls).
 fn with_local_provider(source: &str) -> String {
     let Some(start) = source.find("provider sakura {") else {
         return format!("{PROVIDER_BLOCK}\n{source}");
     };
     let end = start + source[start..].find("\n}").expect("closed provider block") + 2;
+    let kept: String = source[start..end]
+        .lines()
+        .skip(1)
+        .filter(|line| {
+            let key = line.trim_start();
+            !(key.starts_with("source") || key.starts_with("version") || key == "}")
+        })
+        .map(|line| format!("{line}\n"))
+        .collect();
     format!(
-        "{}{}{}",
+        "{}provider sakura {{\n  source = 'file://provider.wasm'\n{kept}}}{}",
         &source[..start],
-        PROVIDER_BLOCK.trim_end(),
         &source[end..]
     )
 }
+
+/// The throwaway key the documented `env()` calls resolve to.
+const TEST_PRIVATE_KEY: &str =
+    include_str!("../../carina-provider-sakura/tests/fixtures/test-sp-key.pem");
 
 struct Snippet {
     origin: String,
@@ -119,6 +132,10 @@ fn run(carina: &Path, dir: &Path, args: &[&str]) -> Result<String, String> {
         .args(args)
         .current_dir(dir)
         .env("CARINA_ACCEPT_EGRESS", "file://provider.wasm")
+        // What `carina-sakura` exports; documented provider blocks read them.
+        .env("SAKURA_SERVICE_PRINCIPAL_ID", "100000000001")
+        .env("SAKURA_SERVICE_PRINCIPAL_KEY_KID", "docs-kid")
+        .env("SAKURA_PRIVATE_KEY", TEST_PRIVATE_KEY)
         .env("NO_COLOR", "1")
         .output()
         .expect("run carina");

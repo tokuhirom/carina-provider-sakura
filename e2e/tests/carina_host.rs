@@ -6,10 +6,13 @@
 //! export and admission by the host, the host's request preparation from
 //! `carina-core` values, egress policy, and the real wasi:http transport.
 //!
-//! What it does not cover: SAKURA Cloud authentication. Carina cannot pass
-//! SAKURA Cloud credentials to a provider yet, so the component under test
-//! is built with the test-only `sakumock-e2e` feature, which sends a dummy
-//! bearer token (see `carina-provider-sakura/src/transport.rs`). The host
+//! Authentication runs the production path: the provider block carries a
+//! (throwaway) service principal key, the component signs an RFC 7523
+//! assertion, exchanges it at sakumock's IAM token endpoint, registers the
+//! token with the host and sends it as a bearer token. The component under
+//! test is built with the test-only `sakumock-e2e` feature, which only
+//! moves the endpoints to sakumock (see
+//! `carina-provider-sakura/src/transport.rs`). The host
 //! reaches sakumock through its integration-test HTTP route, which maps
 //! `secure.sakura.ad.jp:18951` to a loopback proxy in front of
 //! `sakumock all`, which serves every API under its path prefix
@@ -90,8 +93,8 @@ fn start_sakumock() -> (Sakumock, SocketAddr) {
 /// A loopback HTTP/1.1 proxy that turns the component's bearer token into
 /// HTTP Basic credentials.
 ///
-/// The `sakumock-e2e` component can only send a bearer token (the SDK's
-/// GitHub-token material), as a service-principal client would. sakumock's
+/// The component sends a bearer token, as a service-principal client
+/// does. sakumock's
 /// SimpleMQ control plane accepts only HTTP Basic, so requests are
 /// rewritten here before they reach it. Each request is forwarded on a
 /// fresh upstream connection with `Connection: close`, which keeps the
@@ -110,6 +113,10 @@ fn basic_auth_proxy(upstream: SocketAddr) -> SocketAddr {
     addr
 }
 
+/// `(method and path, Authorization)` of every request the proxy forwarded.
+static SEEN_AUTHORIZATION: std::sync::Mutex<Vec<(String, String)>> =
+    std::sync::Mutex::new(Vec::new());
+
 fn proxy_one(mut client: TcpStream, upstream: SocketAddr) -> std::io::Result<()> {
     use std::io::{Read, Write};
     // Read the request head.
@@ -124,9 +131,15 @@ fn proxy_one(mut client: TcpStream, upstream: SocketAddr) -> std::io::Result<()>
     let head = String::from_utf8_lossy(&head).into_owned();
     let mut lines: Vec<String> = Vec::new();
     let mut content_length = 0usize;
+    let target = head.split(' ').take(2).collect::<Vec<_>>().join(" ");
+    let mut authorization = String::new();
     for line in head.split("\r\n").filter(|line| !line.is_empty()) {
         let lower = line.to_ascii_lowercase();
-        if lower.starts_with("authorization:") || lower.starts_with("connection:") {
+        if lower.starts_with("authorization:") {
+            authorization = line["authorization:".len()..].trim().to_string();
+            continue;
+        }
+        if lower.starts_with("connection:") {
             continue;
         }
         if let Some(value) = lower.strip_prefix("content-length:") {
@@ -143,6 +156,10 @@ fn proxy_one(mut client: TcpStream, upstream: SocketAddr) -> std::io::Result<()>
     lines.push("Connection: close".into());
     let mut body = vec![0u8; content_length];
     client.read_exact(&mut body)?;
+    SEEN_AUTHORIZATION
+        .lock()
+        .unwrap()
+        .push((target, authorization));
 
     let mut server = TcpStream::connect(upstream)?;
     server.write_all(format!("{}\r\n\r\n", lines.join("\r\n")).as_bytes())?;
@@ -248,9 +265,16 @@ fn provider_config() -> carina_core::parser::ResolvedProviderConfig {
     let mut parsed = carina_core::parser::ExpandedInferredFile::default();
     parsed.providers = vec![carina_core::parser::ProviderConfig {
         name: PROVIDER.to_string(),
-        attributes: indexmap::IndexMap::<String, Value>::new()
-            .try_into()
-            .unwrap(),
+        // The production credential path: a service principal key, signed
+        // and exchanged inside the component at sakumock's IAM token
+        // endpoint. The key is a throwaway test fixture.
+        attributes: indexmap::IndexMap::<String, Value>::from_iter([
+            ("service_principal_id".to_string(), string("100000000001")),
+            ("service_principal_key_kid".to_string(), string("e2e-kid")),
+            ("private_key".to_string(), string(TEST_PRIVATE_KEY)),
+        ])
+        .try_into()
+        .unwrap(),
         default_tags: Default::default(),
         source: None,
         version: None,
@@ -368,6 +392,10 @@ impl Host {
 
 // -- Values -------------------------------------------------------------------
 
+/// The throwaway service principal key the component signs with.
+const TEST_PRIVATE_KEY: &str =
+    include_str!("../../carina-provider-sakura/tests/fixtures/test-sp-key.pem");
+
 fn string(value: &str) -> Value {
     Value::Concrete(ConcreteValue::String(value.into()))
 }
@@ -448,6 +476,24 @@ async fn resources_through_carina_host() {
 
     security_control(&host).await;
     simplemq_queue(&host).await;
+    authentication_used_the_exchanged_token();
+}
+
+/// The first request exchanged the signed assertion; every later request
+/// carried the token sakumock issued, fetched once and reused.
+fn authentication_used_the_exchanged_token() {
+    let seen = SEEN_AUTHORIZATION.lock().unwrap();
+    let (first_target, first_auth) = seen.first().expect("requests reached the proxy");
+    assert_eq!(first_target, "POST /iam/service-principals/oauth2/token");
+    let assertion = first_auth
+        .strip_prefix("Bearer ")
+        .expect("a bearer assertion");
+    assert_eq!(assertion.split('.').count(), 3, "a JWT: {assertion}");
+    let token = &seen[1].1;
+    assert!(token.starts_with("Bearer mock-access-token-"), "{token}");
+    for (target, auth) in &seen[1..] {
+        assert_eq!(auth, token, "{target} used another credential");
+    }
 }
 
 async fn security_control(host: &Host) {

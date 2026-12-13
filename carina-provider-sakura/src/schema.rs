@@ -5,9 +5,23 @@ use carina_plugin_sdk::core::provider_text::ProviderDiagnostic;
 use carina_plugin_sdk::core::resource::{ConcreteValue, Value};
 use carina_plugin_sdk::core::schema::{
     AttributeSchema, AttributeType, FieldGroup, FieldGroupKind, ResourceSchema, StructField,
-    TypeIdentity, ValidatedResourceSchema,
+    TypeIdentity, ValidatedConfigSchema, ValidatedResourceSchema,
 };
 use carina_plugin_sdk::expect_diagnostic;
+
+/// Attributes of the `provider sakura { ... }` block.
+///
+/// All are strings; `validate_config` checks that the credential
+/// attributes are given together and that the key parses.
+pub(crate) fn provider_config() -> ValidatedConfigSchema {
+    ValidatedConfigSchema::validate(
+        crate::credentials::CREDENTIAL_ATTRIBUTES
+            .iter()
+            .map(|name| (name.to_string(), AttributeType::string()))
+            .collect(),
+    )
+    .expect("the provider config schema is valid")
+}
 
 /// `sakura.security_control.Activation`.
 pub(crate) const ACTIVATION: &str = "security_control.Activation";

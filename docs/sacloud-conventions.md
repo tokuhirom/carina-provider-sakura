@@ -82,11 +82,12 @@ choosing the profile itself, sacloud-sdk-go uses a CLI flag, then
 
 | Convention | Status | Notes |
 | ---------- | ------ | ----- |
-| Service principal keys, RFC 7523, SDK's JWT claims and token caching | Designed, not usable yet | [ADR 0002](adr/0002-service-principal-keys-only.md). Carina has no way to register SAKURA Cloud credentials. |
-| Service principal key preferred; API keys refused with a clear message | Designed | We go further than the guide and never use API keys. |
-| Read credentials from `SAKURA_*` environment variables | Blocked by Carina | Third-party components only see `HOME` and `RUST_LOG`. |
-| Read credentials from profiles (v1, then v0), selected by `SAKURA_PROFILE` / `current` | Blocked by Carina | The component cannot read the profile or the variables, and must not hold a private key the host cannot redact. Proposed: the Carina host reads the profile and exchanges the token ([ADR 0006](adr/0006-credentials-from-sakura-profiles.md)). |
-| Precedence: explicit config, environment, profile, default | Adopted in the design | ADR 0006. Secrets never go in the provider block; at most a non-secret `profile` attribute, added once the host can act on it. |
+| Service principal keys, RFC 7523, SDK's JWT claims and token caching | Followed | [ADR 0002](adr/0002-service-principal-keys-only.md), [ADR 0007](adr/0007-credentials-through-provider-block.md). The component signs and exchanges; the token is cached and refreshed. |
+| Service principal key preferred; API keys refused with a clear message | Followed | We go further than the guide and never use API keys. `carina-sakura` rejects API-key-only profiles. |
+| Read credentials from `SAKURA_*` environment variables | Followed, through `env()` | The component sees no variables; the provider block reads `SAKURA_SERVICE_PRINCIPAL_ID`, `SAKURA_SERVICE_PRINCIPAL_KEY_KID` and `SAKURA_PRIVATE_KEY` with `env()`. `carina-sakura` also honours `SAKURA_PRIVATE_KEY_PATH`. |
+| Read credentials from profiles (v1, then v0), selected by `SAKURA_PROFILE` / `current` | Followed, through `carina-sakura` | The wrapper reads the profile like sacloud-sdk-go and exports the variables (ADR 0007). Host-side reading ([ADR 0006](adr/0006-credentials-from-sakura-profiles.md)) stays a long-term proposal. |
+| Precedence: explicit config, environment, profile, default | Followed | Provider block, then `SAKURA_*` variables field by field, then the profile. |
+| Provider block attribute names | Follow the profile keys | `service_principal_id`, `service_principal_key_kid`, `private_key`. `private_key_path` is not an attribute: the component cannot read files, so the wrapper reads it. |
 | `SAKURA_ENDPOINTS_<SERVICE>` and profile `endpoints` | Native tests only | Under Carina the variables do not reach the component and egress is fixed to `secure.sakura.ad.jp`. |
 | Snake_case service keys | Followed | Module and resource prefixes use the same keys (`security_control.*`). Use the guide's key when adding a service. |
 | OpenAPI from the portal, generated clients | Followed | `openapi/` and `xtask` ([ADR 0003](adr/0003-generate-api-clients-in-repo.md)). |

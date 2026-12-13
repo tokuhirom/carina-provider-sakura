@@ -29,6 +29,14 @@ template. Entries are dated (JST).
 
 ### Credentials: no way for a third party to add a credential kind (2026-12-13)
 
+> **Update (2026-12-13).** Carina's author pointed out that a provider can
+> take a token from provider block attributes today, and
+> `GithubTokenMaterial` accepts any bearer value. The provider now does
+> that (`docs/adr/0007-credentials-through-provider-block.md`); the
+> remaining problems are listed in the next entry. The original entry
+> follows, since a named generic bearer kind and host-resolved
+> credentials would still be better.
+
 The SDK only transmits requests through `RegisteredRequest`, which only the
 SDK can construct, from credential material registered with the host for
 redaction. The material set is closed:
@@ -58,6 +66,47 @@ keys) or HTTP Basic. Ideas, in order of preference:
    so providers can register what they obtain.
 3. Documentation saying that new credential kinds require an upstream
    change, so authors know before starting.
+
+### Credentials through the provider block: remaining rough edges (2026-12-13)
+
+Found while implementing ADR 0007 at `eabef88`:
+
+- **Provider block values are in plain text in `carina plan --json`** (and,
+  per Carina's author, in saved plans). With
+  `private_key = env('SAKURA_PRIVATE_KEY')` the whole PEM key appears in
+  the JSON plan. The text `carina plan` output does not show it. Carina's
+  author plans to protect these values; until then the provider's docs
+  warn users.
+- **`secret()` is rejected in provider configuration**:
+  `[secret-position] secret() and decrypt() cannot be used in provider or
+  backend configuration`. So a user cannot mark the key as secret
+  themselves. A schema-level "sensitive" flag on
+  `provider_config_attribute_types` (or allowing `secret()` there) would
+  let the host redact it.
+- **An unset `env()` variable fails `carina plan`** (`env(): environment
+  variable 'SAKURA_PRIVATE_KEY' is not set`), even when the plan has no
+  state and needs no credentials. An optional form (for example
+  `env("X", "")` with a default) would let `validate`/`plan` work in CI
+  without secrets.
+- **The bearer material is named after GitHub.** Any provider that gets a
+  bearer token must register it as `GithubTokenMaterial`. A neutral name
+  (`BearerTokenMaterial`) would make the intended use clear; the behaviour
+  (redaction plus `Authorization: Bearer`) is already generic.
+- **No way to send a request without `Authorization`.** `send_request`
+  takes only a `RegisteredRequest`, minted only by authorizing with
+  registered material. An OAuth token request (RFC 7523 here) has no
+  bearer token yet, so the provider registers the signed assertion and
+  sends it as `Authorization: Bearer <assertion>` as well as in the form
+  body. Whether every token endpoint ignores that header is unknown. An
+  SDK entry point for unauthenticated requests (still egress-checked)
+  would remove the workaround.
+- **The component cannot read the user's tool configuration.** SAKURA
+  Cloud tools share a profile file (`~/.config/sakura/<name>/config.yaml`)
+  and `private_key_path`; the component gets no files and only `HOME` /
+  `RUST_LOG`. The provider ships a native wrapper, `carina-sakura`, that
+  reads the profile and runs `carina` with environment variables. A host
+  hook for provider-specific credential resolution (idea 1 above) would
+  make the wrapper unnecessary.
 
 ### Local emulators cannot be reached through the CLI (2026-12-13)
 
