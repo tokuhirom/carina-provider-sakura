@@ -31,8 +31,9 @@ template. Entries are dated (JST).
 
 > **Update (2026-12-13).** Carina's author pointed out that a provider can
 > take a token from provider block attributes today, and
-> `GithubTokenMaterial` accepts any bearer value. The provider now does
-> that (`docs/adr/0007-credentials-through-provider-block.md`); the
+> `GithubTokenMaterial` accepts any bearer value. The provider now takes
+> an access token that way, obtained by the `carina-sakura` wrapper
+> (`docs/adr/0007-credentials-through-provider-block.md`); the
 > remaining problems are listed in the next entry. The original entry
 > follows, since a named generic bearer kind and host-resolved
 > credentials would still be better.
@@ -69,24 +70,27 @@ keys) or HTTP Basic. Ideas, in order of preference:
 
 ### Credentials through the provider block: remaining rough edges (2026-12-13)
 
-Found while implementing ADR 0007 at `eabef88`:
+Found while implementing ADR 0007 at `eabef88`. The provider now takes a
+SAKURA Cloud access token in the provider block
+(`bearer_token = env('SAKURA_BEARER_TOKEN')`), obtained by a Go wrapper,
+`carina-sakura`, that runs `carina`.
 
 - **Provider block values are in plain text in `carina plan --json`** (and,
-  per Carina's author, in saved plans). With
-  `private_key = env('SAKURA_PRIVATE_KEY')` the whole PEM key appears in
-  the JSON plan. The text `carina plan` output does not show it. Carina's
-  author plans to protect these values; until then the provider's docs
-  warn users.
+  per Carina's author, in saved plans). We checked with a private key in
+  an earlier version: the whole PEM appeared in the JSON plan. The text
+  `carina plan` output does not show it. Carina's author plans to protect
+  these values; until then the provider's docs warn users. Moving the key
+  exchange into the wrapper limits the exposure to a short-lived token.
 - **`secret()` is rejected in provider configuration**:
   `[secret-position] secret() and decrypt() cannot be used in provider or
-  backend configuration`. So a user cannot mark the key as secret
+  backend configuration`. So a user cannot mark the token as secret
   themselves. A schema-level "sensitive" flag on
   `provider_config_attribute_types` (or allowing `secret()` there) would
   let the host redact it.
 - **An unset `env()` variable fails `carina plan`** (`env(): environment
   variable 'SAKURA_PRIVATE_KEY' is not set`), even when the plan has no
   state and needs no credentials. An optional form (for example
-  `env("X", "")` with a default) would let `validate`/`plan` work in CI
+  `env('X', '')` with a default) would let `validate`/`plan` work in CI
   without secrets.
 - **The bearer material is named after GitHub.** Any provider that gets a
   bearer token must register it as `GithubTokenMaterial`. A neutral name
@@ -94,19 +98,19 @@ Found while implementing ADR 0007 at `eabef88`:
   (redaction plus `Authorization: Bearer`) is already generic.
 - **No way to send a request without `Authorization`.** `send_request`
   takes only a `RegisteredRequest`, minted only by authorizing with
-  registered material. An OAuth token request (RFC 7523 here) has no
-  bearer token yet, so the provider registers the signed assertion and
-  sends it as `Authorization: Bearer <assertion>` as well as in the form
-  body. Whether every token endpoint ignores that header is unknown. An
-  SDK entry point for unauthenticated requests (still egress-checked)
-  would remove the workaround.
+  registered material. A component cannot perform an OAuth token request
+  (RFC 7523 here) without sending some bearer header with it. This is one
+  reason the exchange moved into the wrapper. An SDK entry point for
+  unauthenticated requests (still egress-checked) would allow providers to
+  exchange and refresh tokens themselves.
+- **No refresh during a run.** The component only has the token the
+  wrapper obtained, so an `apply` that outlives it fails with `401`. A host
+  hook for provider-specific credential resolution (idea 1 above) would
+  fix this and make the wrapper unnecessary.
 - **The component cannot read the user's tool configuration.** SAKURA
   Cloud tools share a profile file (`~/.config/sakura/<name>/config.yaml`)
   and `private_key_path`; the component gets no files and only `HOME` /
-  `RUST_LOG`. The provider ships a native wrapper, `carina-sakura`, that
-  reads the profile and runs `carina` with environment variables. A host
-  hook for provider-specific credential resolution (idea 1 above) would
-  make the wrapper unnecessary.
+  `RUST_LOG`. Hence the wrapper.
 
 ### Local emulators cannot be reached through the CLI (2026-12-13)
 

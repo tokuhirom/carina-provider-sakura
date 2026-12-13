@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -40,6 +41,10 @@ type token struct {
 // obtainToken exchanges the configured service principal key for an
 // access token, using sacloud-sdk-go's profile and environment handling.
 func obtainToken(ctx context.Context, environ []string) (*token, error) {
+	environ, err := withDefaultProfile(environ)
+	if err != nil {
+		return nil, err
+	}
 	var client saclient.Client
 	if err := client.SetEnviron(environ); err != nil {
 		return nil, err
@@ -58,6 +63,35 @@ func obtainToken(ctx context.Context, environ []string) (*token, error) {
 			"the SAKURA Cloud provider for Carina supports service principal keys only " +
 			"(service_principal_id, service_principal_key_kid and private_key or private_key_path)")
 	}
+}
+
+// withDefaultProfile selects the profile named "default" when neither
+// SAKURA_PROFILE nor a "current" file names one. The profile guide says
+// "default" is the default name, but sacloud-sdk-go v0.9.1 loads no
+// profile at all without a "current" file
+// (common/saclient/parameter.go, populateProfileName).
+func withDefaultProfile(environ []string) ([]string, error) {
+	if lookup(environ, "SAKURA_PROFILE") != "" {
+		return environ, nil
+	}
+	op, err := saclient.NewProfileOp(environ)
+	if err != nil {
+		// No home directory: the SDK loads no profile either.
+		return environ, nil
+	}
+	if name, err := op.GetCurrentName(); err == nil && name != "" {
+		return environ, nil
+	}
+	names, err := op.List()
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range names {
+		if name == "default" {
+			return append(slices.Clip(environ), "SAKURA_PROFILE=default"), nil
+		}
+	}
+	return environ, nil
 }
 
 // launcher runs carina; it returns only if carina could not be started.

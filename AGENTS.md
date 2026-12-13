@@ -10,9 +10,9 @@ written in Rust (see `docs/adr/0001-implement-in-rust.md`) and shipped as
 a `wasm32-wasip2` component. Read `docs/design.md` before changing a
 resource, and follow `docs/adding-a-resource.md` when adding one. Every
 resource needs a user-facing page under `docs/registry/resources/`.
-Credentials reach the component through provider block attributes, and
-the `carina-sakura/` wrapper fills them from the SAKURA profile (ADR
-0007). Follow SAKURA Cloud's tool conventions (profiles, `SAKURA_*` variables,
+Credentials reach the component as an access token in the provider
+block (`bearer_token`); the Go wrapper `cmd/carina-sakura` obtains it
+from the SAKURA profile with sacloud-sdk-go (ADR 0007, ADR 0008). Follow SAKURA Cloud's tool conventions (profiles, `SAKURA_*` variables,
 service keys) as summarized in `docs/sacloud-conventions.md`.
 
 ## Commands
@@ -20,9 +20,9 @@ service keys) as summarized in `docs/sacloud-conventions.md`.
 Tools and tasks live in `mise.toml`; versions are pinned in `mise.lock`.
 
 ```bash
-mise install      # Rust toolchain + sakumock
-mise run test     # unit + sakumock tests (SAKUMOCK_REQUIRED=1)
-mise run lint     # fmt --check + clippy -D warnings
+mise install      # Rust and Go toolchains + sakumock
+mise run test     # unit + sakumock tests, Rust and Go (SAKUMOCK_REQUIRED=1)
+mise run lint     # fmt --check + clippy -D warnings, gofmt + go vet
 mise run wasm     # wasm32-wasip2 release build
 mise run ci       # all of the above
 mise run lock     # refresh mise.lock after changing a tool version

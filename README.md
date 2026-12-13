@@ -10,16 +10,17 @@ the Carina plugin SDK (Carina v0.18.0, protocol 28). See
 [`docs/adr/`](docs/adr/) for recorded decisions.
 
 The provider authenticates with SAKURA Cloud service principal keys
-only ([ADR 0002](docs/adr/0002-service-principal-keys-only.md)), given in
-the provider block with `env()`. The `carina-sakura` wrapper fills those
-variables from your SAKURA Cloud profile
+only ([ADR 0002](docs/adr/0002-service-principal-keys-only.md)). Run
+Carina through the `carina-sakura` wrapper (Go, sacloud-sdk-go): it reads
+your SAKURA profile, exchanges the key for an access token and passes it
+to the provider block as `bearer_token = env('SAKURA_BEARER_TOKEN')`
 ([ADR 0007](docs/adr/0007-credentials-through-provider-block.md),
 [Authentication](docs/registry/index.md#authentication)). The provider
 is verified against [sakumock](https://github.com/sacloud/sakumock).
 
 > [!WARNING]
 > Until Carina protects provider block values, `carina plan --json` and
-> saved plans contain the private key in plain text.
+> saved plans contain the access token in plain text.
 
 ## Resources
 

@@ -280,14 +280,8 @@ pub const SAKUMOCK_E2E_SIMPLE_NOTIFICATION_ENDPOINT: &str =
 /// which builds a separate component for the end-to-end tests. It is the
 /// production [`HostTransport`]; only the provider's endpoints differ.
 #[cfg(all(feature = "sakumock-e2e", target_arch = "wasm32"))]
+#[derive(Default)]
 pub struct SakumockE2eTransport(HostTransport);
-
-#[cfg(all(feature = "sakumock-e2e", target_arch = "wasm32"))]
-impl Default for SakumockE2eTransport {
-    fn default() -> Self {
-        Self(HostTransport::default())
-    }
-}
 
 #[cfg(all(feature = "sakumock-e2e", target_arch = "wasm32"))]
 impl Transport for SakumockE2eTransport {

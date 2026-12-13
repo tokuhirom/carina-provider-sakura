@@ -1,4 +1,4 @@
-# ADR 0007: Credentials through the provider block and a profile wrapper
+# ADR 0007: An access token through the provider block, from a wrapper
 
 - Status: Accepted
 - Date: 2026-12-13
@@ -30,87 +30,75 @@ Checked against Carina at the pinned revision (`eabef88`, v0.18.0):
 - An unset variable in `env()` fails `plan`, even when the plan needs no
   credentials.
 - `carina plan` (text) does not print provider attributes;
-  `carina plan --json` does, including the private key.
+  `carina plan --json` does.
 - The SDK sends a request only after authorizing it with registered
   material. `GithubTokenMaterial` accepts any string and sets
   `Authorization: Bearer <value>`; registering a value only makes the host
-  redact it from diagnostics. So a provider can register and send any
-  bearer token it obtains.
-- The SDK has no way to send a request *without* an `Authorization`
-  header, so the RFC 7523 token request also carries one.
+  redact it from diagnostics.
+- The SDK cannot send a request *without* an `Authorization` header, so a
+  component that performed the RFC 7523 token exchange itself would have
+  to send its token request with a bearer header too.
 - The component cannot read files, and gets only `HOME` and `RUST_LOG`
   from the environment, so it cannot read the SAKURA profile or
-  `private_key_path` itself.
+  `private_key_path`.
+
+A first version of this decision signed and exchanged the key inside the
+component. The maintainer chose to move all of that into the wrapper.
 
 ## Decision
 
-**Provider block attributes.** The `provider sakura` block takes the
-service principal key as three string attributes named after the profile's
-`credentials` keys (sacloud/guide profile v1):
+**The wrapper turns the key into an access token.** `carina-sakura`
+(`cmd/carina-sakura`, written in Go on sacloud-sdk-go, see
+[ADR 0008](0008-wrapper-in-go.md)) loads the service principal key exactly
+as SAKURA Cloud's own tools do (`SAKURA_*` variables, then the selected
+profile, v1 or v0, including `private_key_path`), exchanges it for an
+access token with `saclient.Client.GetAuth`, and runs `carina` (or
+`$CARINA_BIN`) with the token in `SAKURA_BEARER_TOKEN` and its arguments
+unchanged. It prints when the token expires. An API-key-only setup is an
+error (ADR 0002). With nothing configured it warns and still runs
+`carina`, so `validate` and `fmt` work. An existing `SAKURA_BEARER_TOKEN`
+is passed through, for CI that obtains a token another way.
+
+**The provider block takes only the token.**
 
 ```crn
 provider sakura {
-  service_principal_id      = env('SAKURA_SERVICE_PRINCIPAL_ID')
-  service_principal_key_kid = env('SAKURA_SERVICE_PRINCIPAL_KEY_KID')
-  private_key               = env('SAKURA_PRIVATE_KEY')
+  bearer_token = env('SAKURA_BEARER_TOKEN')
 }
 ```
 
-They are given together or not at all. `validate_config` checks that and
-parses the key (PKCS#8 or PKCS#1 PEM). Without them, `validate` and
-`plan` still work and the first API request fails with a message that
-names the attributes.
+The attribute is `bearer_token`, not `access_token`, because in SAKURA
+Cloud's conventions `access_token` / `SAKURA_ACCESS_TOKEN` is the API key
+ID. Without it, `validate` and `plan` with no state still work and the
+first API request fails with a message naming the attribute.
 
-**Exchange inside the component.** `ServicePrincipalTransport` signs an
-RS256 assertion with the claims sacloud-sdk-go uses (`iss` = `sub` =
-service principal ID, `aud` = token endpoint, `kid` header, 10 minutes,
-`nbf` 60 s back), posts it to the IAM token endpoint, and sends API
-requests with the returned bearer token. The token is cached until 60 s
-before it expires and refreshed once on `401`. The assertion and the
-token are registered with the host (as the SDK's GitHub-token material,
-its only bearer kind) before use, so the host redacts them. The token
-request carries the assertion both in its form body and, because the SDK
-requires an `Authorization` header, as a bearer token. Signing uses the
-pure-Rust `rsa` crate, which builds for `wasm32-wasip2`.
-
-Credentials stay inside the transport: request-building and resource code
-still never see them (AGENTS.md).
-
-**`carina-sakura` wrapper for profiles.** A small native Rust binary in
-this repository (`carina-sakura/`) resolves the key the way SAKURA Cloud
-tools do, exports it as `SAKURA_SERVICE_PRINCIPAL_ID`,
-`SAKURA_SERVICE_PRINCIPAL_KEY_KID` and `SAKURA_PRIVATE_KEY`, and runs
-`carina` (or `$CARINA_BIN`) with its arguments unchanged:
-
-1. `SAKURA_*` environment variables, field by field (including
-   `SAKURA_PRIVATE_KEY_PATH` and the older `SAKURA_SERVICE_PRINCIPAL_KEY_ID`).
-2. The selected profile: directory from `SAKURA_PROFILE_DIR`,
-   `SAKURACLOUD_PROFILE_DIR`, `USACLOUD_PROFILE_DIR`, `$XDG_CONFIG_HOME`,
-   `~/.config/sakura`, `~/.usacloud` (sacloud-sdk-go's
-   `lookupProfileDir`); name from `SAKURA_PROFILE`, then `current`, then
-   `default`; `config.yaml` (v1), else `config.json` (v0).
-   `private_key_path` is read by the wrapper.
-
-An API-key-only configuration is an error (ADR 0002). With nothing
-configured the wrapper warns and runs `carina` anyway, so `validate` and
-`fmt` work. It is Rust so it shares the workspace, toolchain and release;
-release builds attach `carina-sakura-<tag>-<target>.tar.gz` for Linux and
-macOS, and `cargo install --git` works from source.
+**The component sends it.** `BearerTokenTransport` registers the token
+with the host once (as the SDK's GitHub-token material, its only bearer
+kind) and sends every request with it. A `401` becomes an error telling
+the user to run `carina-sakura` again for a fresh token; the component
+cannot refresh, since it never sees the key. Request-building and
+resource code still never see credentials (AGENTS.md).
 
 ## Consequences
 
 - The provider can manage real SAKURA Cloud resources with Carina v0.18.0.
-  The end-to-end test runs this exact path in Carina's host against
-  sakumock's IAM token endpoint.
-- **The private key is in plain text in `carina plan --json` and saved
-  plans** until Carina protects provider block values. The documentation
-  says so; users should not share those outputs. Recorded in
-  [feedback/carina.md](../feedback/carina.md).
-- Whether the production token endpoint accepts the extra
-  `Authorization: Bearer <assertion>` header has not been verified (no
-  real key in CI). If it is rejected, the fix is upstream: a way to send
-  a request without registered material, or a host-performed exchange.
-- The endpoint overrides of the profile (`endpoints.*`) are not used: the
-  component's egress is fixed to `secure.sakura.ad.jp`.
-- ADR 0006's host-resolved proposal stays in the feedback as a better
-  long-term shape (no key in plans, no wrapper), but nothing waits on it.
+  The component holds no private key and makes no token request, so the
+  extra-bearer-header problem does not arise.
+- **The access token is in plain text in `carina plan --json` and saved
+  plans** until Carina protects provider block values. It is short-lived,
+  unlike the private key. The documentation warns users not to share
+  those outputs.
+- **Token lifetime limits a run.** The token is valid for the lifetime the
+  IAM token endpoint returns (`expires_in`; sacloud-sdk-go assumes one
+  hour when absent). A `carina apply` that runs longer, or a saved plan
+  applied later, fails with the `401` message once it expires; re-run it
+  through `carina-sakura`. Long-running operations are rare for the
+  current resources.
+- Users run `carina-sakura` instead of `carina`. Without it they can set
+  `SAKURA_BEARER_TOKEN` themselves, which keeps CI flexible.
+- The profile's `endpoints.*` overrides are not used by the component:
+  its egress is fixed to `secure.sakura.ad.jp`. The wrapper honours the
+  token endpoint override (`SAKURA_TOKEN_ENDPOINT`) through the SDK.
+- ADR 0006's host-resolved proposal stays in the feedback as the better
+  long-term shape (no token in plans, no wrapper, refresh during long
+  applies), but nothing waits on it.

@@ -22,7 +22,7 @@ CarinaProvider impl (lib.rs)           resource dispatch, Carina protocol
   `openapi/` ([ADR 0003](adr/0003-generate-api-clients-in-repo.md));
   regenerate with `mise run codegen`.
 - **Transport** is the only place that touches credentials. In the
-  Carina host it is `HostTransport` (`ServicePrincipalTransport` over the
+  Carina host it is `HostTransport` (`BearerTokenTransport` over the
   SDK's wasi:http); tests use a transport that signs with sakumock's dummy
   credentials and sends with a native HTTP client.
 - **Resource modules** map between Carina values and API models and pick
@@ -34,42 +34,41 @@ CarinaProvider impl (lib.rs)           resource dispatch, Carina protocol
 The provider authenticates with service principal keys only
 ([ADR 0002](adr/0002-service-principal-keys-only.md)): a JWT signed with
 the service principal's RSA private key is exchanged for a temporary
-bearer token (RFC 7523), which is sent as `Authorization: Bearer …`.
+access token (RFC 7523), which is sent as `Authorization: Bearer …`.
 
-How the key reaches the provider is decided in
-[ADR 0007](adr/0007-credentials-through-provider-block.md):
+Who does what is decided in
+[ADR 0007](adr/0007-credentials-through-provider-block.md) and
+[ADR 0008](adr/0008-wrapper-in-go.md):
 
 ```
 SAKURA_* variables / SAKURA profile
-  └─ carina-sakura (native wrapper)  resolves like sacloud-sdk-go,
-       │                             exports SAKURA_SERVICE_PRINCIPAL_ID,
-       │                             SAKURA_SERVICE_PRINCIPAL_KEY_KID,
-       │                             SAKURA_PRIVATE_KEY; runs carina
-       └─ carina CLI                 evaluates env() in the provider block
+  └─ carina-sakura (Go, cmd/carina-sakura)  sacloud-sdk-go loads the key,
+       │                                    signs and exchanges it, and
+       │                                    sets SAKURA_BEARER_TOKEN;
+       │                                    then execs carina
+       └─ carina CLI                        evaluates
+            │                               bearer_token = env('SAKURA_BEARER_TOKEN')
             └─ component: initialize(attrs)
-                 └─ ServicePrincipalTransport (transport.rs, credentials.rs)
-                      signs the assertion, POSTs it to the IAM token
-                      endpoint, caches the bearer token, registers both
-                      with the host, sends API requests
+                 └─ BearerTokenTransport (transport.rs)
+                      registers the token with the host once,
+                      sends every request with it; 401 -> "run
+                      carina-sakura again"
 ```
 
-- `credentials.rs` parses the key, signs the assertion (sacloud-sdk-go's
-  claims) and builds/parses the token request. Only the transport uses it.
-- `ServicePrincipalTransport<S: BearerSender>` owns the key and the token
-  cache. `BearerSender` is the seam to the SDK: in the component it
-  registers each bearer value with the host (the SDK's GitHub-token
-  material, its only bearer kind, whose only effect is redaction) and
-  sends over wasi:http. Native tests plug in a plain HTTP client.
-- The SDK cannot send a request without registered material, so the token
-  request carries the assertion as a bearer token as well as in its body.
+- `BearerTokenTransport<S: BearerSender>` owns the token. `BearerSender`
+  is the seam to the SDK: in the component it registers the value with
+  the host (the SDK's GitHub-token material, its only bearer kind, whose
+  only effect is redaction) and sends over wasi:http. Native tests plug in
+  a plain HTTP client.
+- The component never sees the private key and cannot refresh the
+  token; a run that outlives the token fails with a clear message.
 - Provider block values are in plain text in `carina plan --json` and saved
   plans until Carina protects them; `secret()` is not allowed in provider
   configuration. See [feedback/carina.md](feedback/carina.md).
 
 Configuration follows SAKURA Cloud's shared conventions
-([sacloud-conventions.md](sacloud-conventions.md)). The component itself
-cannot read the environment or files, which is why profile handling lives
-in the wrapper. Host-resolved credentials
+([sacloud-conventions.md](sacloud-conventions.md)), implemented by
+sacloud-sdk-go in the wrapper. Host-resolved credentials
 ([ADR 0006](adr/0006-credentials-from-sakura-profiles.md)) remain the
 preferred long-term shape and are kept as a proposal for the maintainer
 to relay.

@@ -192,3 +192,31 @@ func TestIncompleteKeyIsAnError(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
 }
+
+func TestDefaultProfileIsUsedWithoutCurrentFile(t *testing.T) {
+	endpoint := sakumockIAM(t)
+	env := baseEnv(t)
+	dir := lookup(env, "SAKURA_PROFILE_DIR")
+	profile := fmt.Sprintf("version: 1\ncredentials:\n  service_principal_id: \"1\"\n"+
+		"  service_principal_key_kid: kid-1\n  private_key: |\n    %s\n",
+		strings.ReplaceAll(strings.TrimSpace(testKey(t)), "\n", "\n    "))
+	if err := os.MkdirAll(filepath.Join(dir, "default"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "default", "config.yaml"), []byte(profile), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env = append(env, "SAKURA_TOKEN_ENDPOINT="+endpoint)
+	var got captured
+	var stderr bytes.Buffer
+	if code := run(context.Background(), []string{"plan"}, env, &stderr, got.launch); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr.String())
+	}
+	if token := lookup(got.environ, TokenVariable); !strings.HasPrefix(token, "mock-access-token-") {
+		t.Fatalf("token %q; stderr %s", token, stderr.String())
+	}
+	// SAKURA_PROFILE is only for the SDK, not passed on to carina.
+	if lookup(got.environ, "SAKURA_PROFILE") != "" {
+		t.Fatalf("leaked SAKURA_PROFILE: %v", got.environ)
+	}
+}
