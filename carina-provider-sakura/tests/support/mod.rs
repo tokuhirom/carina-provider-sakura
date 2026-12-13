@@ -21,11 +21,15 @@ use std::collections::BTreeMap;
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 /// The dummy credentials `sakumock env` prints.
 const ACCESS_TOKEN: &str = "sakumock-access-token";
 const ACCESS_TOKEN_SECRET: &str = "sakumock-access-token-secret";
+
+/// Serializes sakumock start-up across parallel tests.
+static START_LOCK: Mutex<()> = Mutex::new(());
 
 /// A running sakumock service process.
 pub struct Sakumock {
@@ -56,17 +60,29 @@ impl Sakumock {
             eprintln!("skipping: set SAKUMOCK_BIN or put sakumock on PATH");
             return None;
         };
-        let addr = free_port();
-        let child = Command::new(binary)
-            .args([service, "--addr", &addr.to_string()])
-            .args(flags)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .expect("failed to start sakumock");
-        let mock = Self { child, addr };
-        mock.wait_ready();
-        Some(mock)
+        // Tests run in parallel. Picking a free port and letting sakumock
+        // bind it is not atomic, so two tests could pick the same port: the
+        // loser's sakumock exits and its health check reaches the winner's
+        // process, and both tests then share one mock. Hold a lock from
+        // picking the port until the service answers, and retry when our
+        // own process is not the one that answers.
+        let _guard = START_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for _ in 0..5 {
+            let addr = free_port();
+            let child = Command::new(&binary)
+                .args([service, "--addr", &addr.to_string()])
+                .args(flags)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .expect("failed to start sakumock");
+            let mut mock = Self { child, addr };
+            mock.wait_ready();
+            if mock.child.try_wait().expect("poll sakumock").is_none() {
+                return Some(mock);
+            }
+        }
+        panic!("sakumock could not bind a free port");
     }
 
     /// The endpoint of the service served by this process.
