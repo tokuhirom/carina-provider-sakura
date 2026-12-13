@@ -434,3 +434,50 @@ pub(crate) fn secret_manager_vault() -> ValidatedResourceSchema {
             .map_err(ProviderDiagnostic::new),
     )
 }
+
+/// `sakura.secret_manager.Secret`.
+pub(crate) const SECRET_MANAGER_SECRET: &str = "secret_manager.Secret";
+
+pub(crate) fn secret_manager_secret() -> ValidatedResourceSchema {
+    expect_diagnostic(
+        ResourceSchema::new(SECRET_MANAGER_SECRET)
+            .with_description(
+                "A secret in a Secret Manager vault. Write the value with secret(...) so \
+                 Carina keeps only a hash of it in state. Changing the value stores a new \
+                 version; deleting the resource deletes every version.",
+            )
+            .attribute(
+                AttributeSchema::required("vault_id", AttributeType::string())
+                    .create_only()
+                    .with_description("ID of the vault that holds the secret")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("name", AttributeType::string())
+                    .create_only()
+                    .with_description(
+                        "Name of the secret, unique in the vault (1 to 255 characters)",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required(
+                    crate::secret_manager_secret::VALUE,
+                    AttributeType::string(),
+                )
+                .write_only()
+                .with_description(
+                    "Value of the secret. Never read back. Write it with secret(...), for \
+                         example secret(env('DB_PASSWORD'))",
+                )
+                .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("latest_version", AttributeType::int())
+                    .with_description("Version number of the current value")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}

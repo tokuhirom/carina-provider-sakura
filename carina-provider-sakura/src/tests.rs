@@ -18,6 +18,7 @@ fn resource_schemas_validate() {
             "simple_mq.Queue",
             "kms.Key",
             "secret_manager.Vault",
+            "secret_manager.Secret",
         ]
     );
 }

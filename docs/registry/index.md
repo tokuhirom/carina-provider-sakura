@@ -33,6 +33,7 @@ KMS (鍵管理) holds encryption keys, and Secret Manager
 | -------- | --------------- |
 | [sakura.kms.Key](resources/kms_key.md) | An encryption key and whether it can be used |
 | [sakura.secret_manager.Vault](resources/secret_manager_vault.md) | A vault for secrets, encrypted with a KMS key |
+| [sakura.secret_manager.Secret](resources/secret_manager_secret.md) | A secret in a vault, and its current value |
 
 ## Installing
 
