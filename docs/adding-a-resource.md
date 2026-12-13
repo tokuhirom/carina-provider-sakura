@@ -68,7 +68,7 @@ the module's doc comment:
 | What does create do? | `POST`. For objects that always exist, a `PUT` of the desired configuration. |
 | What does delete do? | `DELETE`. When the API cannot delete, the closest "off" state (disable, deactivate), documented on the resource page. |
 | Which attributes force replacement? | Everything the update API cannot change. Mark them `create_only()`. |
-| Is the operation asynchronous? | If the API returns before the object is ready, use the SDK's pending/poll tokens instead of `Never`. None of the Security Control resources needs this yet. |
+| Is the operation asynchronous? | If the API returns before the object is ready, return a pending step and finish it in `poll_create` (ADR 0012). `CreateToken` in `lib.rs` is shared by every resource; Add-on (`addon_resource.rs`) is the example. Never wait inside a call. |
 | Is destroying it dangerous? | If deleting loses data or access that cannot be restored, or turns protection off, call `default_prevent_destroy()` ([ADR 0009](adr/0009-prevent-destroy-by-default.md)). |
 | Is it zoned? | Many IaaS APIs are per zone. Model the zone as a required, create-only attribute and put it in the identifier, so two zones never collide. |
 

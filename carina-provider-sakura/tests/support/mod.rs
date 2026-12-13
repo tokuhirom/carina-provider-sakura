@@ -44,6 +44,11 @@ impl Sakumock {
     /// `security-control`), or return `None` when sakumock is unavailable
     /// and not required.
     pub fn start_service(service: &str) -> Option<Self> {
+        Self::start_service_with(service, &[])
+    }
+
+    /// Start one sakumock service with extra flags.
+    pub fn start_service_with(service: &str, flags: &[&str]) -> Option<Self> {
         let Some(binary) = binary() else {
             if std::env::var("SAKUMOCK_REQUIRED").as_deref() == Ok("1") {
                 panic!("SAKUMOCK_REQUIRED=1 but no sakumock binary was found");
@@ -54,6 +59,7 @@ impl Sakumock {
         let addr = free_port();
         let child = Command::new(binary)
             .args([service, "--addr", &addr.to_string()])
+            .args(flags)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()

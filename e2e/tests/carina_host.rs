@@ -502,6 +502,16 @@ async fn resources_through_carina_host() {
         "cloudhsm.Client",
         "cloudhsm.License",
         "cloudhsm.Peer",
+        "addon.Ai",
+        "addon.Datalake",
+        "addon.Dwh",
+        "addon.Etl",
+        "addon.Query",
+        "addon.Search",
+        "addon.Streaming",
+        "addon.Cdn",
+        "addon.Ddos",
+        "addon.Waf",
     ] {
         assert!(
             host.schemas
@@ -526,6 +536,7 @@ async fn resources_through_carina_host() {
     monitoring_suite(&host).await;
     networking_suite(&host).await;
     cloudhsm(&host).await;
+    addon(&host).await;
     authentication_used_the_provider_block_token();
 }
 
@@ -1588,6 +1599,59 @@ async fn cloudhsm(host: &Host) {
         (&client_id, &client_identifier),
         (&hsm_id, &hsm_identifier),
         (&license_id, &license_identifier),
+    ] {
+        host.delete(id, identifier).await;
+        assert!(host.read(id, identifier).await.is_none());
+    }
+}
+
+async fn addon(host: &Host) {
+    // A search service and a streaming service; sakumock finishes the
+    // deployments at once (the provider fills the location default, which
+    // the host test path does not apply).
+    let search = resource(
+        "addon.Search",
+        "main",
+        &[
+            ("location", string("japaneast")),
+            ("sku", int(2)),
+            ("replica_count", int(1)),
+            ("partition_count", int(1)),
+        ],
+    );
+    let search_id = search.id.clone();
+    let (search_identifier, created) = host.create(search).await;
+    assert!(search_identifier.as_str().contains('/'));
+    assert!(attribute(&created, "replica_count").contains('1'));
+    let streaming = resource("addon.Streaming", "main", &[("unit_count", string("10"))]);
+    let streaming_id = streaming.id.clone();
+    let (streaming_identifier, created) = host.create(streaming).await;
+    assert!(attribute(&created, "unit_count").contains("10"));
+
+    let cdn = resource(
+        "addon.Cdn",
+        "main",
+        &[
+            ("location", string("japaneast")),
+            ("pricing_level", int(1)),
+            ("patterns", strings(&["/*"])),
+            (
+                "origin",
+                block(&[
+                    ("host_name", string("origin.example.com")),
+                    ("host_header", string("www.example.com")),
+                ]),
+            ),
+        ],
+    );
+    let cdn_id = cdn.id.clone();
+    let (cdn_identifier, created) = host.create(cdn).await;
+    assert!(attribute(&created, "origin").contains("origin.example.com"));
+
+    for (id, identifier) in [
+        (&search_id, &search_identifier),
+        (&streaming_id, &streaming_identifier),
+        (&cdn_id, &cdn_identifier),
     ] {
         host.delete(id, identifier).await;
         assert!(host.read(id, identifier).await.is_none());

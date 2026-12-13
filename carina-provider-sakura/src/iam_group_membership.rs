@@ -112,7 +112,7 @@ pub(crate) fn create<T: Transport>(
     provider: &SakuraProvider<T>,
     request_: CreateRequest,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let built = (|| {
         let attrs = Attrs::desired(&request_.resource.attributes)?;
         let group = group_id(&attrs.required_string("group_id")?)?;

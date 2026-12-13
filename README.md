@@ -77,6 +77,16 @@ is verified against [sakumock](https://github.com/sacloud/sakumock).
 | [`sakura.networking_suite.SubnetGroup`](docs/registry/resources/networking_suite_subnet_group.md) | A Networking Suite subnet group (a region's IPv4 range) |
 | [`sakura.networking_suite.Subnet`](docs/registry/resources/networking_suite_subnet.md) | A Networking Suite subnet in a zone |
 | [`sakura.networking_suite.Address`](docs/registry/resources/networking_suite_address.md) | An address reserved in a Networking Suite subnet |
+| [`sakura.addon.Ai`](docs/registry/resources/addon_ai.md) | An Add-on AI service (Azure AI Services) |
+| [`sakura.addon.Datalake`](docs/registry/resources/addon_datalake.md) | An Add-on data lake (Azure Data Lake Storage) |
+| [`sakura.addon.Dwh`](docs/registry/resources/addon_dwh.md) | An Add-on data warehouse |
+| [`sakura.addon.Etl`](docs/registry/resources/addon_etl.md) | An Add-on data ETL service |
+| [`sakura.addon.Query`](docs/registry/resources/addon_query.md) | An Add-on query service |
+| [`sakura.addon.Search`](docs/registry/resources/addon_search.md) | An Add-on search service (Azure AI Search) |
+| [`sakura.addon.Streaming`](docs/registry/resources/addon_streaming.md) | An Add-on streaming service (Azure Stream Analytics) |
+| [`sakura.addon.Cdn`](docs/registry/resources/addon_cdn.md) | An Add-on CDN (Azure Front Door) |
+| [`sakura.addon.Ddos`](docs/registry/resources/addon_ddos.md) | An Add-on DDoS protection (Azure Front Door) |
+| [`sakura.addon.Waf`](docs/registry/resources/addon_waf.md) | An Add-on WAF (Azure Front Door) |
 
 Start with the [provider overview](docs/registry/index.md) (installing,
 authentication, endpoints) and the
@@ -88,8 +98,9 @@ examples for [Security Control](examples/security-control/main.crn),
 [IAM](examples/iam/main.crn),
 [Object Storage](examples/object-storage/main.crn),
 [API Gateway](examples/apigw/main.crn),
-[Monitoring Suite](examples/monitoring-suite/main.crn) and
-[CloudHSM](examples/cloudhsm/main.crn).
+[Monitoring Suite](examples/monitoring-suite/main.crn),
+[CloudHSM](examples/cloudhsm/main.crn) and
+[Add-on](examples/addon/main.crn).
 Contributors adding resources should read
 [docs/adding-a-resource.md](docs/adding-a-resource.md).
 

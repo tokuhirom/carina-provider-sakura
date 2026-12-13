@@ -305,7 +305,7 @@ pub(crate) fn create<T: Transport>(
     kind: Kind,
     request_: CreateRequest,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let built = (|| {
         let attrs = Attrs::desired(&request_.resource.attributes)?;
         let target = Target::from_attrs(kind, &attrs)?;

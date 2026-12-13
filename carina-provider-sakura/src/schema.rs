@@ -3061,3 +3061,211 @@ pub(crate) fn cloudhsm_peer() -> ValidatedResourceSchema {
             .map_err(ProviderDiagnostic::new),
     )
 }
+
+/// `sakura.addon.Ai`.
+pub(crate) const ADDON_AI: &str = "addon.Ai";
+/// `sakura.addon.Datalake`.
+pub(crate) const ADDON_DATALAKE: &str = "addon.Datalake";
+/// `sakura.addon.Dwh`.
+pub(crate) const ADDON_DWH: &str = "addon.Dwh";
+/// `sakura.addon.Etl`.
+pub(crate) const ADDON_ETL: &str = "addon.Etl";
+/// `sakura.addon.Query`.
+pub(crate) const ADDON_QUERY: &str = "addon.Query";
+/// `sakura.addon.Search`.
+pub(crate) const ADDON_SEARCH: &str = "addon.Search";
+/// `sakura.addon.Streaming`.
+pub(crate) const ADDON_STREAMING: &str = "addon.Streaming";
+
+/// The attributes every add-on has: the region and what the deployment
+/// reports.
+fn addon_common(schema: ResourceSchema, noun: &str) -> ResourceSchema {
+    schema
+        .attribute(
+            AttributeSchema::optional("location", AttributeType::string())
+                .with_description("Region to deploy in; only japaneast")
+                .with_default(Value::Concrete(ConcreteValue::String(
+                    crate::addon_resource::LOCATION.into(),
+                )))
+                .create_only()
+                .build(),
+        )
+        .attribute(populated(
+            "resource_group_name",
+            AttributeType::string(),
+            &format!("Name of the resource group the {noun} is deployed in"),
+        ))
+        .attribute(populated(
+            "deployment_name",
+            AttributeType::string(),
+            &format!("Name of the deployment that created the {noun}"),
+        ))
+        .attribute(populated(
+            "url",
+            AttributeType::string(),
+            &format!("Control panel URL of the {noun}"),
+        ))
+}
+
+fn addon_int(name: &str, description: &str) -> AttributeSchema {
+    AttributeSchema::required(name, AttributeType::int())
+        .with_description(description)
+        .create_only()
+        .build()
+}
+
+fn addon_schema(schema: ResourceSchema) -> ValidatedResourceSchema {
+    expect_diagnostic(schema.validate().map_err(ProviderDiagnostic::new))
+}
+
+pub(crate) fn addon_ai() -> ValidatedResourceSchema {
+    let schema =
+        ResourceSchema::new(ADDON_AI).with_description("Add-on AI service (Azure AI Services).");
+    addon_schema(
+        addon_common(schema, "AI service").attribute(
+            AttributeSchema::optional("sku", AttributeType::int())
+                .with_description("SKU: 1 (S0), the only one")
+                .with_default(Value::Concrete(ConcreteValue::Int(1)))
+                .create_only()
+                .build(),
+        ),
+    )
+}
+
+pub(crate) fn addon_datalake() -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(ADDON_DATALAKE)
+        .with_description("Add-on data lake (Azure Data Lake Storage).")
+        .default_prevent_destroy();
+    addon_schema(
+        addon_common(schema, "data lake")
+            .attribute(addon_int(
+                "performance",
+                "Performance: 1 (Standard) or 2 (Premium)",
+            ))
+            .attribute(addon_int(
+                "redundancy",
+                "Redundancy: 1 (LRS), 2 (GRS), 3 (ZRS) or 4 (GZRS)",
+            )),
+    )
+}
+
+pub(crate) fn addon_dwh() -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(ADDON_DWH)
+        .with_description("Add-on data warehouse.")
+        .default_prevent_destroy();
+    addon_schema(addon_common(schema, "data warehouse"))
+}
+
+pub(crate) fn addon_etl() -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(ADDON_ETL).with_description("Add-on data ETL.");
+    addon_schema(addon_common(schema, "ETL service"))
+}
+
+pub(crate) fn addon_query() -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(ADDON_QUERY).with_description("Add-on query service.");
+    addon_schema(addon_common(schema, "query service"))
+}
+
+pub(crate) fn addon_search() -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(ADDON_SEARCH)
+        .with_description("Add-on search service (Azure AI Search).")
+        .default_prevent_destroy();
+    addon_schema(
+        addon_common(schema, "search service")
+            .attribute(addon_int(
+                "sku",
+                "SKU: 1 (Free), 2 (Basic), 3 (Standard), 4 (Standard2), 5 (Standard3), \
+                 6 (Standard3HD), 7 (StorageOptimizedL1) or 8 (StorageOptimizedL2)",
+            ))
+            .attribute(addon_int("replica_count", "Number of replicas, 1 to 12"))
+            .attribute(addon_int(
+                "partition_count",
+                "Number of partitions: 1, 2, 3, 4, 6 or 12",
+            )),
+    )
+}
+
+pub(crate) fn addon_streaming() -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(ADDON_STREAMING)
+        .with_description("Add-on streaming service (Azure Stream Analytics).");
+    addon_schema(
+        addon_common(schema, "streaming service").attribute(
+            AttributeSchema::required("unit_count", AttributeType::string())
+                .with_description(
+                    "Streaming units: 3 (1/3 unit), 7 (2/3 unit), or 10 to 660 in steps of 10 \
+                     (ten times the units)",
+                )
+                .create_only()
+                .build(),
+        ),
+    )
+}
+
+/// `sakura.addon.Cdn`.
+pub(crate) const ADDON_CDN: &str = "addon.Cdn";
+/// `sakura.addon.Ddos`.
+pub(crate) const ADDON_DDOS: &str = "addon.Ddos";
+/// `sakura.addon.Waf`.
+pub(crate) const ADDON_WAF: &str = "addon.Waf";
+
+/// An Azure Front Door add-on: a pricing level, the route's path patterns
+/// and the origin.
+fn addon_front_door(resource_type: &str, description: &str, noun: &str) -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(resource_type).with_description(description);
+    addon_schema(
+        addon_common(schema, noun)
+            .attribute(addon_int(
+                "pricing_level",
+                "Front Door pricing level: 1 (Standard) or 2 (Premium)",
+            ))
+            .attribute(
+                AttributeSchema::required("patterns", string_list())
+                    .with_description(
+                        "Path patterns of the route, such as /*; each starts with /, and * may \
+                         only end a pattern after /",
+                    )
+                    .create_only()
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required(
+                    "origin",
+                    AttributeType::struct_(
+                        "AddonFrontDoorOrigin",
+                        vec![
+                            StructField::required("host_name", AttributeType::string())
+                                .with_description(
+                                    "Host name of the origin: a domain name, IPv4 or IPv6 \
+                                     address, up to 100 characters",
+                                )
+                                .build(),
+                            StructField::required("host_header", AttributeType::string())
+                                .with_description(
+                                    "Host header sent to the origin, up to 100 characters",
+                                )
+                                .build(),
+                        ],
+                    ),
+                )
+                .with_description("Where the route sends requests")
+                .create_only()
+                .build(),
+            ),
+    )
+}
+
+pub(crate) fn addon_cdn() -> ValidatedResourceSchema {
+    addon_front_door(ADDON_CDN, "Add-on CDN (Azure Front Door).", "CDN")
+}
+
+pub(crate) fn addon_ddos() -> ValidatedResourceSchema {
+    addon_front_door(
+        ADDON_DDOS,
+        "Add-on DDoS protection (Azure Front Door).",
+        "DDoS protection",
+    )
+}
+
+pub(crate) fn addon_waf() -> ValidatedResourceSchema {
+    addon_front_door(ADDON_WAF, "Add-on WAF (Azure Front Door).", "WAF")
+}

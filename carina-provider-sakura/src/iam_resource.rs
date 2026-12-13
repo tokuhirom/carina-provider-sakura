@@ -460,7 +460,7 @@ fn create_key<T: Transport>(
     id: &ResourceId,
     attrs: &Attrs,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let kind = Kind::ServicePrincipalKey;
     let built = (|| {
         let sp = id_attr(attrs, "service_principal_id")?
@@ -529,7 +529,7 @@ pub(crate) fn create<T: Transport>(
     id: &ResourceId,
     request_: CreateRequest,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let attrs = match Attrs::desired(&request_.resource.attributes) {
         Ok(attrs) => attrs,
         Err(error) => return Err(attempt.not_created(error)),

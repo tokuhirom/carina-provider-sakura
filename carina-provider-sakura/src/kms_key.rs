@@ -219,7 +219,7 @@ pub(crate) fn create<T: Transport>(
     id: &ResourceId,
     request_: CreateRequest,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let built = Attrs::desired(&request_.resource.attributes)
         .and_then(|attrs| desired(&attrs))
         .and_then(|desired| {
