@@ -11,6 +11,7 @@ implementation:
 | `security_control.AutomatedAction` | Ordinary CRUD with a server-assigned ID | `src/automated_action.rs` |
 | `security_control.EvaluationRule` | A fixed, server-defined object that can only be configured | `src/evaluation_rule.rs` |
 | `security_control.Activation` | A per-project singleton that cannot be removed | `src/activation.rs` |
+| `simplemq.Queue` | A `/cloud/1.1` common service item; create needs a follow-up `PUT` for settings | `src/simplemq_queue_resource.rs` |
 
 Read [design.md](design.md) first for the layering. The short version:
 a generated API client builds unsigned requests, a `Transport` signs and
@@ -165,7 +166,8 @@ the `Transport` sends them.
   `Sakumock::start_service("<service>")` from `tests/support/mod.rs`
   (`Sakumock::start()` is the Security Control shortcut). Point the
   provider at `mock.endpoint()` with its `with_<module>_endpoint`
-  builder.
+  builder. `create`, `read`, `update` and `resource_id` in the same
+  module drive the provider the way Carina does.
 - If sakumock does not implement the API, say so in the PR and add the
   gap to [the SAKURA Cloud feedback](feedback/sakura-cloud.md) under a
   sakumock heading.
@@ -174,6 +176,9 @@ the `Transport` sends them.
   real host and CLI (see [e2e/README.md](../e2e/README.md)). Add the new
   resource's create/read/update/delete to `e2e/tests/carina_host.rs`,
   using DSL values as users write them (enum identifiers, blocks).
+  For a new API, add a `SAKUMOCK_E2E_<API>_ENDPOINT` constant in
+  `src/transport.rs` (the shared test listener plus the API's
+  `sakumock all` path prefix) and set it in `SakumockE2eProvider`.
   `e2e/tests/docs_examples.rs` checks every `crn` snippet automatically.
 
 Run `mise run ci` and `mise run e2e` before opening a PR.

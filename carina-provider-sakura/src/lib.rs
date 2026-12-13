@@ -1,6 +1,7 @@
 //! SAKURA Cloud provider for Carina.
 //!
-//! The resources wrap the Security Control API. See `docs/design.md`.
+//! The resources wrap the Security Control and SimpleMQ queue APIs. See
+//! `docs/design.md`.
 
 #![allow(clippy::result_large_err)]
 
@@ -13,6 +14,8 @@ mod generated;
 pub mod openapi_runtime;
 mod schema;
 pub mod security_control;
+pub mod simplemq_queue;
+mod simplemq_queue_resource;
 pub mod transport;
 
 use carina_plugin_sdk::core::schema::{
@@ -24,7 +27,6 @@ use carina_plugin_sdk::{
     PendingDelete, PlanOp, Poll, PollRequest, PollVerdict, Resume, ResumeStep, ResumeVerdict,
     UpdateOutcome,
 };
-use security_control::{DEFAULT_ENDPOINT, ENDPOINT_ENV};
 use std::collections::BTreeMap;
 use transport::{HostTransport, Transport};
 
@@ -37,6 +39,7 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
         schema::activation(),
         schema::evaluation_rule(),
         schema::automated_action(),
+        schema::simplemq_queue(),
     ]
 }
 
@@ -44,6 +47,7 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
 pub struct SakuraProvider<T = HostTransport> {
     transport: T,
     security_control_endpoint: String,
+    simplemq_queue_endpoint: String,
 }
 
 impl Default for SakuraProvider<HostTransport> {
@@ -60,7 +64,8 @@ pub type SakumockE2eProvider = SakuraProvider<transport::SakumockE2eTransport>;
 impl Default for SakumockE2eProvider {
     fn default() -> Self {
         Self::with_transport(transport::SakumockE2eTransport)
-            .with_security_control_endpoint(transport::SAKUMOCK_E2E_ENDPOINT)
+            .with_security_control_endpoint(transport::SAKUMOCK_E2E_SECURITY_CONTROL_ENDPOINT)
+            .with_simplemq_queue_endpoint(transport::SAKUMOCK_E2E_SIMPLEMQ_QUEUE_ENDPOINT)
     }
 }
 
@@ -68,6 +73,7 @@ impl<T> std::fmt::Debug for SakuraProvider<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SakuraProvider")
             .field("security_control_endpoint", &self.security_control_endpoint)
+            .field("simplemq_queue_endpoint", &self.simplemq_queue_endpoint)
             .finish_non_exhaustive()
     }
 }
@@ -77,7 +83,8 @@ impl<T: Transport> SakuraProvider<T> {
     pub fn with_transport(transport: T) -> Self {
         Self {
             transport,
-            security_control_endpoint: DEFAULT_ENDPOINT.into(),
+            security_control_endpoint: security_control::DEFAULT_ENDPOINT.into(),
+            simplemq_queue_endpoint: simplemq_queue::DEFAULT_ENDPOINT.into(),
         }
     }
 
@@ -87,8 +94,18 @@ impl<T: Transport> SakuraProvider<T> {
         self
     }
 
+    /// Override the SimpleMQ queue endpoint.
+    pub fn with_simplemq_queue_endpoint(mut self, endpoint: impl Into<String>) -> Self {
+        self.simplemq_queue_endpoint = endpoint.into();
+        self
+    }
+
     pub(crate) fn security_control(&self) -> security_control::Client<'_, T> {
         security_control::Client::new(&self.transport, &self.security_control_endpoint)
+    }
+
+    pub(crate) fn simplemq_queue(&self) -> simplemq_queue::Client<'_, T> {
+        simplemq_queue::Client::new(&self.transport, &self.simplemq_queue_endpoint)
     }
 }
 
@@ -135,10 +152,21 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         &mut self,
         _attrs: &BTreeMap<String, Value>,
     ) -> Result<ReferenceScope, ProviderError> {
-        if let Ok(endpoint) = std::env::var(ENDPOINT_ENV)
-            && !endpoint.is_empty()
-        {
-            self.security_control_endpoint = endpoint;
+        for (variable, endpoint) in [
+            (
+                security_control::ENDPOINT_ENV,
+                &mut self.security_control_endpoint,
+            ),
+            (
+                simplemq_queue::ENDPOINT_ENV,
+                &mut self.simplemq_queue_endpoint,
+            ),
+        ] {
+            if let Ok(value) = std::env::var(variable)
+                && !value.is_empty()
+            {
+                *endpoint = value;
+            }
         }
         Ok(ReferenceScope::Unavailable)
     }
@@ -153,6 +181,7 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
             schema::ACTIVATION => activation::read(self, id, identifier),
             schema::EVALUATION_RULE => evaluation_rule::read(self, id, identifier),
             schema::AUTOMATED_ACTION => automated_action::read(self, id, identifier),
+            schema::SIMPLEMQ_QUEUE => simplemq_queue_resource::read(self, id, identifier),
             other => Err(unknown_resource_type(other)),
         }
     }
@@ -174,6 +203,7 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
             schema::ACTIVATION => activation::create(self, id, request, attempt),
             schema::EVALUATION_RULE => evaluation_rule::create(self, id, request, attempt),
             schema::AUTOMATED_ACTION => automated_action::create(self, id, request, attempt),
+            schema::SIMPLEMQ_QUEUE => simplemq_queue_resource::create(self, id, request, attempt),
             other => Err(attempt.not_created(unknown_resource_type(other))),
         }
     }
@@ -212,6 +242,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
             schema::ACTIVATION => activation::update(self, id, identifier, request),
             schema::EVALUATION_RULE => evaluation_rule::update(self, id, identifier, request),
             schema::AUTOMATED_ACTION => automated_action::update(self, id, identifier, request),
+            schema::SIMPLEMQ_QUEUE => {
+                simplemq_queue_resource::update(self, id, identifier, request)
+            }
             other => Err(unknown_resource_type(other)),
         }
     }
@@ -237,6 +270,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
             schema::ACTIVATION => activation::delete(self, id, identifier, request),
             schema::EVALUATION_RULE => evaluation_rule::delete(self, id, identifier, request),
             schema::AUTOMATED_ACTION => automated_action::delete(self, id, identifier, request),
+            schema::SIMPLEMQ_QUEUE => {
+                simplemq_queue_resource::delete(self, id, identifier, request)
+            }
             other => Err(unknown_resource_type(other)),
         }
     }

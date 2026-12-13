@@ -3,3 +3,5 @@
 
 #[rustfmt::skip]
 pub mod security_control;
+#[rustfmt::skip]
+pub mod simplemq_queue;

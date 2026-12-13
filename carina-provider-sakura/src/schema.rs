@@ -248,3 +248,71 @@ pub(crate) fn automated_action() -> ValidatedResourceSchema {
             .map_err(ProviderDiagnostic::new),
     )
 }
+
+/// `sakura.simplemq.Queue`.
+pub(crate) const SIMPLEMQ_QUEUE: &str = "simplemq.Queue";
+
+pub(crate) fn simplemq_queue() -> ValidatedResourceSchema {
+    use crate::simplemq_queue_resource::{
+        DEFAULT_EXPIRE_SECONDS, DEFAULT_VISIBILITY_TIMEOUT_SECONDS,
+    };
+    expect_diagnostic(
+        ResourceSchema::new(SIMPLEMQ_QUEUE)
+            .with_description(
+                "SimpleMQ message queue. Deleting it discards the messages in it. Send and \
+                 receive messages through the SimpleMQ API with an API key issued for the \
+                 queue; the provider does not manage that key.",
+            )
+            .attribute(
+                AttributeSchema::required("name", AttributeType::string())
+                    .create_only()
+                    .with_description(
+                        "Queue name, unique in the account: 5 to 64 letters, digits and \
+                         hyphens, starting and ending with a letter or digit. Changing it \
+                         replaces the queue",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("description", AttributeType::string())
+                    .with_description("Description of the queue")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("tags", string_list())
+                    .with_description("Tags of the queue")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("visibility_timeout_seconds", AttributeType::int())
+                    .with_description(
+                        "Seconds a received message stays invisible to other receivers \
+                         (5 to 900)",
+                    )
+                    .with_default(Value::Concrete(ConcreteValue::Int(
+                        DEFAULT_VISIBILITY_TIMEOUT_SECONDS,
+                    )))
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("expire_seconds", AttributeType::int())
+                    .with_description(
+                        "Seconds an unprocessed message is kept (60 to 1209600, 14 days)",
+                    )
+                    .with_default(Value::Concrete(ConcreteValue::Int(DEFAULT_EXPIRE_SECONDS)))
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("queue_id", AttributeType::string())
+                    .with_description("Resource ID assigned by SAKURA Cloud")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("created_at", AttributeType::string())
+                    .with_description("Creation time (RFC 3339)")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}

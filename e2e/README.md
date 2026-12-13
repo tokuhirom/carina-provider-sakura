@@ -26,8 +26,12 @@ the pinned revision into `target/carina` once.
   the test-only `sakumock-e2e` feature, which sends a dummy bearer token
   through the SDK's GitHub-token material (the only bearer kind it
   offers) to a fixed endpoint, `http://secure.sakura.ad.jp:18951`.
-  Carina's integration-test route maps that host and port to a local
-  sakumock. The release component never contains this transport.
+  Carina's integration-test route maps that host and port to a small
+  proxy in the test, which replaces the bearer token with sakumock's
+  dummy HTTP Basic credentials (the SimpleMQ control plane accepts only
+  Basic) and forwards to `sakumock all` on the next port. `sakumock all`
+  serves each API under its path prefix (`/security-control`,
+  `/simplemq`). The release component never contains this transport.
 - **`carina apply` through the CLI.** The CLI denies loopback egress and
   has no test route, so it cannot reach sakumock. `docs_examples.rs`
   stops at `plan`; `carina_host.rs` drives create/update/delete through
