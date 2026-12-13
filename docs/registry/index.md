@@ -87,6 +87,16 @@ API Gateway publishes backends as managed HTTP APIs.
 | [sakura.apigw.Domain](resources/apigw_domain.md) | A custom domain and its certificate |
 | [sakura.apigw.Cert](resources/apigw_cert.md) | An uploaded TLS certificate |
 
+Monitoring Suite stores and routes logs, metrics and traces.
+
+| Resource | What it manages |
+| -------- | --------------- |
+| [sakura.monitoring_suite.LogStorage](resources/monitoring_suite_log_storage.md) | Where logs are kept, and for how long |
+| [sakura.monitoring_suite.MetricStorage](resources/monitoring_suite_metric_storage.md) | Where metrics are kept |
+| [sakura.monitoring_suite.TraceStorage](resources/monitoring_suite_trace_storage.md) | Where traces are kept, and for how long |
+| [sakura.monitoring_suite.LogRouting](resources/monitoring_suite_log_routing.md) | Which service's logs go to a log storage |
+| [sakura.monitoring_suite.MetricRouting](resources/monitoring_suite_metric_routing.md) | Which service's metrics go to a metric storage |
+
 ## Installing
 
 Install a release from
@@ -212,6 +222,7 @@ Things to know:
 | IAM | `https://secure.sakura.ad.jp/cloud/api/iam/1.0` | `SAKURA_ENDPOINTS_IAM` |
 | Object Storage | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/objectstorage/1.0` (plus `/fed/v1` or `/<site>/v2`) | `SAKURA_ENDPOINTS_OBJECT_STORAGE` |
 | API Gateway | `https://secure.sakura.ad.jp/cloud/api/apigw/1.0` | `SAKURA_ENDPOINTS_APIGW` |
+| Monitoring Suite | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/monitoring/1.0` | `SAKURA_ENDPOINTS_MONITORING_SUITE` |
 
 The override variables are honoured only when the provider runs
 outside Carina (its tests). Carina passes no environment variables to

@@ -493,6 +493,11 @@ async fn resources_through_carina_host() {
         "apigw.User",
         "apigw.Domain",
         "apigw.Cert",
+        "monitoring_suite.LogStorage",
+        "monitoring_suite.MetricStorage",
+        "monitoring_suite.TraceStorage",
+        "monitoring_suite.LogRouting",
+        "monitoring_suite.MetricRouting",
     ] {
         assert!(
             host.schemas
@@ -514,6 +519,7 @@ async fn resources_through_carina_host() {
     iam(&host).await;
     object_storage(&host).await;
     apigw(&host).await;
+    monitoring_suite(&host).await;
     authentication_used_the_provider_block_token();
 }
 
@@ -1317,6 +1323,57 @@ async fn object_storage(host: &Host) {
         (&encryption_id, &encryption_identifier),
         (&replica_id, &replica_identifier),
         (&source_id, &source_identifier),
+    ] {
+        host.delete(id, identifier).await;
+        assert!(host.read(id, identifier).await.is_none());
+    }
+}
+
+async fn monitoring_suite(host: &Host) {
+    // A log storage (schema defaults applied by the provider: the host test
+    // path does not fill them) and a routing into it, a metric storage and
+    // a trace storage.
+    let logs = resource(
+        "monitoring_suite.LogStorage",
+        "app",
+        &[("name", string("app-logs")), ("expire_day", int(90))],
+    );
+    let logs_id = logs.id.clone();
+    let (logs_identifier, created) = host.create(logs).await;
+    assert!(attribute(&created, "expire_day").contains("90"));
+    let routing = resource(
+        "monitoring_suite.LogRouting",
+        "app",
+        &[
+            ("log_storage_id", string(logs_identifier.as_str())),
+            ("publisher_code", string("appliance")),
+            ("variant", string("logs")),
+        ],
+    );
+    let routing_id = routing.id.clone();
+    let (routing_identifier, created) = host.create(routing).await;
+    assert!(attribute(&created, "log_storage_id").contains(logs_identifier.as_str()));
+    let metrics = resource(
+        "monitoring_suite.MetricStorage",
+        "app",
+        &[("name", string("app-metrics"))],
+    );
+    let metrics_id = metrics.id.clone();
+    let (metrics_identifier, _) = host.create(metrics).await;
+    let traces = resource(
+        "monitoring_suite.TraceStorage",
+        "app",
+        &[("name", string("app-traces"))],
+    );
+    let traces_id = traces.id.clone();
+    let (traces_identifier, created) = host.create(traces).await;
+    assert!(attribute(&created, "ingester_address").contains("Some"));
+
+    for (id, identifier) in [
+        (&routing_id, &routing_identifier),
+        (&logs_id, &logs_identifier),
+        (&metrics_id, &metrics_identifier),
+        (&traces_id, &traces_identifier),
     ] {
         host.delete(id, identifier).await;
         assert!(host.read(id, identifier).await.is_none());

@@ -44,6 +44,11 @@ fn resource_schemas_validate() {
             "apigw.User",
             "apigw.Domain",
             "apigw.Cert",
+            "monitoring_suite.LogStorage",
+            "monitoring_suite.MetricStorage",
+            "monitoring_suite.TraceStorage",
+            "monitoring_suite.LogRouting",
+            "monitoring_suite.MetricRouting",
         ]
     );
 }

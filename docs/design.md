@@ -86,6 +86,7 @@ to relay.
 | IAM              | `https://secure.sakura.ad.jp/cloud/api/iam/1.0`                       | `SAKURA_ENDPOINTS_IAM`              |
 | Object Storage   | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/objectstorage/1.0` (+ `/fed/v1` or `/<site>/v2`) | `SAKURA_ENDPOINTS_OBJECT_STORAGE` |
 | API Gateway      | `https://secure.sakura.ad.jp/cloud/api/apigw/1.0` | `SAKURA_ENDPOINTS_APIGW` |
+| Monitoring Suite | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/monitoring/1.0` | `SAKURA_ENDPOINTS_MONITORING_SUITE` |
 
 KMS and Secret Manager use `tk1a`, the endpoint sacloud-sdk-go and the
 Terraform provider use, rather than the first server of their specs

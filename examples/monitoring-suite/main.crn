@@ -1,0 +1,37 @@
+# Monitoring Suite: storages for logs, metrics and traces, and routings
+# that send an appliance's logs and metrics to them.
+#
+# Build the provider with `mise run wasm` and fix the `source` path.
+# Look up publisher codes and variants with the API's publishers list.
+
+provider sakura {
+  source       = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
+  # Run carina through `carina-sakura` to set this from your SAKURA profile.
+  bearer_token = env('SAKURA_BEARER_TOKEN')
+}
+
+let logs = sakura.monitoring_suite.LogStorage {
+  name       = 'app-logs'
+  expire_day = 90
+}
+
+let metrics = sakura.monitoring_suite.MetricStorage {
+  name = 'app-metrics'
+}
+
+let traces = sakura.monitoring_suite.TraceStorage {
+  name                  = 'app-traces'
+  retention_period_days = 14
+}
+
+let appliance_logs = sakura.monitoring_suite.LogRouting {
+  log_storage_id = logs.resource_id
+  publisher_code = 'appliance'
+  variant        = 'logs'
+}
+
+let appliance_metrics = sakura.monitoring_suite.MetricRouting {
+  metrics_storage_id = metrics.resource_id
+  publisher_code     = 'appliance'
+  variant            = 'metrics'
+}

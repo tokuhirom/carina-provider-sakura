@@ -58,6 +58,11 @@ is verified against [sakumock](https://github.com/sacloud/sakumock).
 | [`sakura.apigw.User`](docs/registry/resources/apigw_user.md) | An API Gateway client, its credentials and groups |
 | [`sakura.apigw.Domain`](docs/registry/resources/apigw_domain.md) | An API Gateway custom domain and its certificate |
 | [`sakura.apigw.Cert`](docs/registry/resources/apigw_cert.md) | An uploaded API Gateway TLS certificate |
+| [`sakura.monitoring_suite.LogStorage`](docs/registry/resources/monitoring_suite_log_storage.md) | A Monitoring Suite log storage and its retention |
+| [`sakura.monitoring_suite.MetricStorage`](docs/registry/resources/monitoring_suite_metric_storage.md) | A Monitoring Suite metric storage |
+| [`sakura.monitoring_suite.TraceStorage`](docs/registry/resources/monitoring_suite_trace_storage.md) | A Monitoring Suite trace storage and its retention |
+| [`sakura.monitoring_suite.LogRouting`](docs/registry/resources/monitoring_suite_log_routing.md) | Which service's logs go to a Monitoring Suite log storage |
+| [`sakura.monitoring_suite.MetricRouting`](docs/registry/resources/monitoring_suite_metric_routing.md) | Which service's metrics go to a Monitoring Suite metric storage |
 
 Start with the [provider overview](docs/registry/index.md) (installing,
 authentication, endpoints) and the
@@ -67,8 +72,9 @@ examples for [Security Control](examples/security-control/main.crn),
 [Simple Notification](examples/simple-notification/main.crn),
 [EventBus](examples/eventbus/main.crn),
 [IAM](examples/iam/main.crn),
-[Object Storage](examples/object-storage/main.crn) and
-[API Gateway](examples/apigw/main.crn).
+[Object Storage](examples/object-storage/main.crn),
+[API Gateway](examples/apigw/main.crn) and
+[Monitoring Suite](examples/monitoring-suite/main.crn).
 Contributors adding resources should read
 [docs/adding-a-resource.md](docs/adding-a-resource.md).
 

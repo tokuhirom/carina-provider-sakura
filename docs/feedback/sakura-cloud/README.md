@@ -15,6 +15,7 @@
 | [object-storage.md](object-storage.md) | オブジェクトストレージ |
 | [apprun-shared.md](apprun-shared.md) | AppRun 共用型 |
 | [apigw.md](apigw.md) | API ゲートウェイ |
+| [monitoring-suite.md](monitoring-suite.md) | モニタリングスイート |
 | [tooling.md](tooling.md) | sakumock、sacloud/guide、sacloud-sdk-go |
 
 各ファイルは 2 部構成です。
@@ -35,6 +36,7 @@
 | [契約作成のレスポンスで作成した契約を返す](apigw.md#apigw-subscription-response) | API ゲートウェイ | P1 |
 | [ユーザーの認証情報を丸ごと置き換えられるようにする](apigw.md#apigw-replace-credentials) | API ゲートウェイ | P2 |
 | [証明書の RSA・ECDSA の組を削除できるようにし、名前だけを変えられるようにする](apigw.md#apigw-replace-certificate) | API ゲートウェイ | P2 |
+| [保持期間を作成・更新のリクエストで指定できるようにする](monitoring-suite.md#monitoring-retention-in-body) | モニタリングスイート | P2 |
 | [シークレットの「新規作成のみ」の書き込み](kms-secret-manager.md#secret-create-only) | シークレットマネージャ | P1 |
 | [IAM ポリシーのバインディング単位の更新、または同時更新の制御](iam.md#iam-policy-bindings) | IAM | P1 |
 | [イベントバスでサービスプリンシパルの認証情報を使えるようにする](eventbus.md#eventbus-sp-credentials) | イベントバス | P1 |

@@ -291,6 +291,11 @@ pub const SAKUMOCK_E2E_OBJECT_STORAGE_ENDPOINT: &str =
 #[cfg(feature = "sakumock-e2e")]
 pub const SAKUMOCK_E2E_APIGW_ENDPOINT: &str = "http://secure.sakura.ad.jp:18951/apigw";
 
+/// The Monitoring Suite endpoint of the `sakumock-e2e` component.
+#[cfg(feature = "sakumock-e2e")]
+pub const SAKUMOCK_E2E_MONITORING_SUITE_ENDPOINT: &str =
+    "http://secure.sakura.ad.jp:18951/monitoringsuite";
+
 /// Test-only transport for end-to-end tests of the built component.
 ///
 /// **Never ship this.** It exists only with the `sakumock-e2e` feature,
