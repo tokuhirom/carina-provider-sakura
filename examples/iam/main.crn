@@ -1,5 +1,6 @@
 # IAM: a folder with a project in it, a group, and a service principal
-# for CI with a key whose private half stays with you.
+# for CI with a key whose private half stays with you. The project's IAM
+# policy lets the service principal edit and the group view.
 #
 # Create the key pair first and paste deployer.pub below:
 #
@@ -48,4 +49,23 @@ eqCwmfeo7N/qDcZQsPDxs8dkL/LFh6GyyTWbdnwTTFhfVOBKiIu5PofkDKv4D1RI
 BQIDAQAB
 -----END PUBLIC KEY-----
 '
+}
+
+let app_policy = sakura.iam.Policy {
+  target    = project
+  target_id = app.project_id
+  bindings  = [
+    {
+      role       = 'editor'
+      principals = [
+        { type = service_principal, id = deployer.service_principal_id },
+      ]
+    },
+    {
+      role       = 'viewer'
+      principals = [
+        { type = group, id = ops.group_id },
+      ]
+    },
+  ]
 }

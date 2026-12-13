@@ -479,6 +479,8 @@ async fn resources_through_carina_host() {
         "iam.Group",
         "iam.ServicePrincipal",
         "iam.ServicePrincipalKey",
+        "iam.Policy",
+        "iam.OrganizationIdPolicy",
     ] {
         assert!(
             host.schemas
@@ -1083,6 +1085,84 @@ async fn iam(host: &Host) {
         .await
         .expect("key exists");
     assert!(attribute(&read, "enabled").contains("false"));
+
+    // The project's IAM policy grants the group and the service principal.
+    let principal =
+        |kind: &str, id: &str| block(&[("type", enum_identifier(kind)), ("id", string(id))]);
+    let policy_resource = |role: &str| {
+        resource(
+            "iam.Policy",
+            "app",
+            &[
+                ("target", enum_identifier("project")),
+                ("target_id", string(project_identifier.as_str())),
+                (
+                    "bindings",
+                    Value::Concrete(ConcreteValue::List(vec![block(&[
+                        ("role", string(role)),
+                        (
+                            "principals",
+                            Value::Concrete(ConcreteValue::List(vec![
+                                principal("group", group_identifier.as_str()),
+                                principal(
+                                    "service_principal",
+                                    service_principal_identifier.as_str(),
+                                ),
+                            ])),
+                        ),
+                    ])])),
+                ),
+            ],
+        )
+    };
+    let policy_id = policy_resource("viewer").id.clone();
+    let (policy_identifier, created) = host.create(policy_resource("viewer")).await;
+    assert_eq!(
+        policy_identifier.as_str(),
+        format!("project/{}", project_identifier.as_str())
+    );
+    assert!(attribute(&created, "bindings").contains("service_principal"));
+    host.update(
+        &policy_identifier,
+        policy_resource("editor"),
+        &created,
+        &["bindings"],
+    )
+    .await;
+    let read = host
+        .read(&policy_id, &policy_identifier)
+        .await
+        .expect("policy exists");
+    assert!(attribute(&read, "bindings").contains("editor"));
+    host.delete(&policy_id, &policy_identifier).await;
+    let read = host
+        .read(&policy_id, &policy_identifier)
+        .await
+        .expect("the policy outlives the resource");
+    assert!(!attribute(&read, "bindings").contains("editor"));
+
+    let id_policy = resource(
+        "iam.OrganizationIdPolicy",
+        "organization",
+        &[(
+            "bindings",
+            Value::Concrete(ConcreteValue::List(vec![block(&[
+                ("role", string("member")),
+                (
+                    "principals",
+                    Value::Concrete(ConcreteValue::List(vec![principal(
+                        "group",
+                        group_identifier.as_str(),
+                    )])),
+                ),
+            ])])),
+        )],
+    );
+    let id_policy_id = id_policy.id.clone();
+    let (id_policy_identifier, created) = host.create(id_policy).await;
+    assert_eq!(id_policy_identifier.as_str(), "organization");
+    assert!(attribute(&created, "bindings").contains("member"));
+    host.delete(&id_policy_id, &id_policy_identifier).await;
 
     host.delete(&key_id, &key_identifier).await;
     assert!(host.read(&key_id, &key_identifier).await.is_none());

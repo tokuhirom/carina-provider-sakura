@@ -305,3 +305,197 @@ fn a_key_must_be_a_pem_public_key() {
         "{verdict:?}"
     );
 }
+
+const POLICY: &str = "iam.Policy";
+const ID_POLICY: &str = "iam.OrganizationIdPolicy";
+
+fn principal(kind: &str, id: &str) -> Value {
+    Value::Map(attributes(&[("type", string(kind)), ("id", string(id))]))
+}
+
+fn binding(role: &str, principals: Vec<Value>) -> Value {
+    Value::Map(attributes(&[
+        ("role", string(role)),
+        ("principals", Value::List(principals)),
+    ]))
+}
+
+#[test]
+fn project_policy_lifecycle() {
+    let Some((_mock, provider)) = iam() else {
+        return;
+    };
+    let (project, _) = create(
+        &provider,
+        &resource_id(PROJECT, "governed"),
+        attributes(&[
+            ("code", string("carina-policy")),
+            ("name", string("governed")),
+        ]),
+    );
+    let (group, _) = create(
+        &provider,
+        &resource_id(GROUP, "viewers"),
+        attributes(&[("name", string("viewers"))]),
+    );
+
+    let id = resource_id(POLICY, "governed");
+    let bindings = Value::List(vec![binding(
+        "viewer",
+        vec![
+            principal("group", group.as_str()),
+            principal("service_principal", "113700000009"),
+        ],
+    )]);
+    let (identifier, created) = create(
+        &provider,
+        &id,
+        attributes(&[
+            ("target", string("project")),
+            ("target_id", string(project.as_str())),
+            ("bindings", bindings.clone()),
+        ]),
+    );
+    assert_eq!(identifier.as_str(), format!("project/{}", project.as_str()));
+    assert_eq!(created["bindings"], bindings);
+    assert_eq!(created["target"], string("project"));
+    assert_eq!(read(&provider, &id, &identifier), Some(created.clone()));
+
+    let replaced = Value::List(vec![
+        binding("editor", vec![principal("user", "113700000001")]),
+        binding("viewer", vec![principal("group", group.as_str())]),
+    ]);
+    update(
+        &provider,
+        &id,
+        &identifier,
+        &created,
+        vec![PatchOp::Replace {
+            key: "bindings".into(),
+            value: replaced.clone(),
+        }],
+    )
+    .unwrap();
+    assert_eq!(
+        read(&provider, &id, &identifier).unwrap()["bindings"],
+        replaced
+    );
+
+    // Deleting the resource removes every binding; the policy remains.
+    provider
+        .delete(&id, &identifier, DeleteRequest::default())
+        .unwrap();
+    assert_eq!(
+        read(&provider, &id, &identifier).unwrap()["bindings"],
+        Value::List(Vec::new())
+    );
+
+    // A policy whose project is gone is gone.
+    provider
+        .delete(
+            &resource_id(PROJECT, "governed"),
+            &project,
+            DeleteRequest::default(),
+        )
+        .unwrap();
+    assert_eq!(read(&provider, &id, &identifier), None);
+    provider
+        .delete(&id, &identifier, DeleteRequest::default())
+        .unwrap();
+}
+
+#[test]
+fn folder_organization_and_id_policies() {
+    let Some((_mock, provider)) = iam() else {
+        return;
+    };
+    let (folder, _) = create(
+        &provider,
+        &resource_id(FOLDER, "governed"),
+        attributes(&[("name", string("governed"))]),
+    );
+    let bindings = Value::List(vec![binding(
+        "owner",
+        vec![principal("user", "113700000001")],
+    )]);
+    let (identifier, created) = create(
+        &provider,
+        &resource_id(POLICY, "folder"),
+        attributes(&[
+            ("target", string("folder")),
+            ("target_id", string(folder.as_str())),
+            ("bindings", bindings.clone()),
+        ]),
+    );
+    assert_eq!(identifier.as_str(), format!("folder/{}", folder.as_str()));
+    assert_eq!(created["target_id"], string(folder.as_str()));
+
+    let (identifier, created) = create(
+        &provider,
+        &resource_id(POLICY, "organization"),
+        attributes(&[
+            ("target", string("organization")),
+            ("bindings", bindings.clone()),
+        ]),
+    );
+    assert_eq!(identifier.as_str(), "organization");
+    assert!(!created.contains_key("target_id"));
+
+    let id = resource_id(ID_POLICY, "organization");
+    let id_bindings = Value::List(vec![binding(
+        "admin",
+        vec![principal("user", "113700000001")],
+    )]);
+    let (identifier, created) = create(
+        &provider,
+        &id,
+        attributes(&[("bindings", id_bindings.clone())]),
+    );
+    assert_eq!(identifier.as_str(), "organization");
+    assert_eq!(created, attributes(&[("bindings", id_bindings)]));
+    provider
+        .delete(&id, &identifier, DeleteRequest::default())
+        .unwrap();
+    assert_eq!(
+        read(&provider, &id, &identifier).unwrap()["bindings"],
+        Value::List(Vec::new())
+    );
+}
+
+#[test]
+fn a_policy_target_needs_a_matching_target_id() {
+    let Some((_mock, provider)) = iam() else {
+        return;
+    };
+    let bindings = Value::List(vec![binding(
+        "viewer",
+        vec![principal("user", "113700000001")],
+    )]);
+    for attrs in [
+        vec![("target", string("project"))],
+        vec![
+            ("target", string("organization")),
+            ("target_id", string("1")),
+        ],
+    ] {
+        let mut attrs = attrs;
+        attrs.push(("bindings", bindings.clone()));
+        let id = resource_id(POLICY, "bad");
+        let verdict = dispatch_create(
+            &provider,
+            &id,
+            CreateRequest {
+                resource: Resource {
+                    id: id.clone(),
+                    attributes: attributes(&attrs),
+                    directives: Default::default(),
+                },
+            },
+        )
+        .unwrap_err();
+        assert!(
+            format!("{verdict:?}").starts_with("NotCreated(InvalidInput("),
+            "{verdict:?}"
+        );
+    }
+}
