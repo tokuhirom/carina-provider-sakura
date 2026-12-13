@@ -29,6 +29,10 @@ Add new developer commands as mise tasks. Keep the Rust version in
 ## Rules
 
 - Docs, code comments, commit messages and PR text are written in English.
+- When Carina or SAKURA Cloud docs/specs make something hard, add a dated
+  entry with concrete references to `docs/feedback/carina.md` or
+  `docs/feedback/sakura-cloud.md`. Never contact upstream yourself; the
+  maintainer relays these.
 - Verify API behaviour with sakumock (`sacloud/sakumock`). Every new API
   call gets a test in `carina-provider-sakura/tests/` that runs against it.
 - API clients build unsigned requests only. Credentials are handled
