@@ -433,3 +433,35 @@ fn alert_lifecycle() {
     delete_twice(&provider, &measure_id, &measure);
     delete_twice(&provider, &project_id, &project);
 }
+
+#[test]
+fn dashboard_lifecycle() {
+    let Some((_mock, provider)) = monitoring_suite() else {
+        return;
+    };
+    let dashboard_id = resource_id("monitoring_suite.Dashboard", "app");
+    let desired = attributes(&[("name", string("app"))]);
+    let (dashboard, created) = create(&provider, &dashboard_id, desired.clone());
+    assert_has(&created, &desired);
+    assert_eq!(created["dashboard_id"], string(dashboard.as_str()));
+    assert_eq!(
+        read(&provider, &dashboard_id, &dashboard),
+        Some(created.clone())
+    );
+    let updated = update(
+        &provider,
+        &dashboard_id,
+        &dashboard,
+        &created,
+        vec![PatchOp::Add {
+            key: "description".into(),
+            value: string("app metrics"),
+        }],
+    )
+    .unwrap();
+    assert_eq!(
+        updated["description"],
+        PersistedValue::from(string("app metrics"))
+    );
+    delete_twice(&provider, &dashboard_id, &dashboard);
+}

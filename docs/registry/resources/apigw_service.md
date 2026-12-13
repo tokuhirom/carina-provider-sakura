@@ -41,13 +41,18 @@ let backend = sakura.apigw.Service {
 | `write_timeout` | int | no | `60000` | in place |
 | `read_timeout` | int | no | `60000` | in place |
 | `authentication` | string | no | `'none'` | in place |
+| `oidc_id` | string | no | | in place |
 | `cors_config` | block | no | off | in place |
 
 - `name`: letters, digits and underscores.
+- `subscription_id`: a subscription serves one service (sakumock
+  refuses a second one with 409).
 - `protocol`: `http` or `https`. `host`: a host name or IPv4 address.
 - Timeouts are in milliseconds.
-- `authentication`: `none`, `basic`, `hmac` or `jwt`. Clients
-  authenticate as [users](apigw_user.md); OIDC is not supported yet.
+- `authentication`: `none`, `basic`, `hmac`, `jwt` or `oidc`. With
+  `basic`, `hmac` and `jwt`, clients authenticate as
+  [users](apigw_user.md). With `oidc`, set `oidc_id` to the ID of
+  [OIDC settings](apigw_oidc.md).
 - `cors_config`: `access_control_allow_origins`,
   `access_control_allow_methods` (all methods when left out),
   `access_control_allow_headers`, `access_control_exposed_headers`,

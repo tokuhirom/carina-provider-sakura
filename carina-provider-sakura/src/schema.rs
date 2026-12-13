@@ -1341,6 +1341,8 @@ pub(crate) const APIGW_USER: &str = "apigw.User";
 pub(crate) const APIGW_DOMAIN: &str = "apigw.Domain";
 /// `sakura.apigw.Cert`.
 pub(crate) const APIGW_CERT: &str = "apigw.Cert";
+/// `sakura.apigw.Oidc`.
+pub(crate) const APIGW_OIDC: &str = "apigw.Oidc";
 
 /// Every HTTP method, the API's default for routes and CORS.
 pub(crate) const APIGW_ALL_METHODS: [&str; 9] = [
@@ -1523,8 +1525,16 @@ pub(crate) fn apigw_service() -> ValidatedResourceSchema {
                 "authentication",
                 AttributeType::string(),
                 apigw_string_default("none"),
-                "How clients authenticate: none, basic, hmac or jwt (OIDC is not supported yet)",
+                "How clients authenticate: none, basic, hmac, jwt or oidc (oidc needs oidc_id)",
             ))
+            .attribute(
+                AttributeSchema::optional("oidc_id", AttributeType::string())
+                    .with_description(
+                        "ID of the OIDC settings (sakura.apigw.Oidc) clients authenticate with, \
+                         when authentication is oidc",
+                    )
+                    .build(),
+            )
             .attribute(
                 AttributeSchema::optional("cors_config", cors)
                     .with_description("CORS settings. Leave it out to turn CORS off")
@@ -1562,6 +1572,194 @@ fn apigw_ip_restriction() -> AttributeType {
             StructField::required("ips", string_list())
                 .with_description("IPv4 addresses")
                 .build(),
+        ],
+    )
+}
+
+/// A list of `{name_a, name_b}` string pairs.
+fn apigw_pairs(name: &str, a: &str, b: &str) -> AttributeType {
+    AttributeType::list(AttributeType::struct_(
+        name,
+        vec![
+            StructField::required(a, AttributeType::string()).build(),
+            StructField::required(b, AttributeType::string()).build(),
+        ],
+    ))
+}
+
+fn apigw_block(name: &str, fields: Vec<(&str, AttributeType, &str)>) -> AttributeType {
+    AttributeType::struct_(
+        name,
+        fields
+            .into_iter()
+            .map(|(field, ty, d)| StructField::optional(field, ty).with_description(d).build())
+            .collect(),
+    )
+}
+
+/// `request_transformation`: the API's `RequestTransformation` in
+/// snake_case.
+fn apigw_request_transformation() -> AttributeType {
+    let renames = |name: &str| apigw_pairs(name, "from", "to");
+    let values = |name: &str| apigw_pairs(name, "key", "value");
+    let modification = |name: &str| {
+        apigw_block(
+            name,
+            vec![
+                ("headers", values(&format!("{name}Header")), "Headers"),
+                (
+                    "query_params",
+                    values(&format!("{name}QueryParam")),
+                    "Query parameters",
+                ),
+                ("body", values(&format!("{name}BodyKey")), "JSON body keys"),
+            ],
+        )
+    };
+    apigw_block(
+        "RequestTransformation",
+        vec![
+            (
+                "http_method",
+                AttributeType::string(),
+                "Method to send upstream instead of the client's",
+            ),
+            (
+                "allow",
+                apigw_block(
+                    "RequestAllow",
+                    vec![(
+                        "body",
+                        string_list(),
+                        "JSON body keys to keep (others are dropped)",
+                    )],
+                ),
+                "What to keep",
+            ),
+            (
+                "remove",
+                apigw_block(
+                    "RequestRemove",
+                    vec![
+                        ("header_keys", string_list(), "Headers"),
+                        ("query_params", string_list(), "Query parameters"),
+                        ("body", string_list(), "JSON body keys"),
+                    ],
+                ),
+                "What to remove",
+            ),
+            (
+                "rename",
+                apigw_block(
+                    "RequestRename",
+                    vec![
+                        ("headers", renames("RequestRenameHeader"), "Headers"),
+                        (
+                            "query_params",
+                            renames("RequestRenameQueryParam"),
+                            "Query parameters",
+                        ),
+                        ("body", renames("RequestRenameBodyKey"), "JSON body keys"),
+                    ],
+                ),
+                "What to rename (from, to)",
+            ),
+            (
+                "replace",
+                modification("RequestReplace"),
+                "Values to replace",
+            ),
+            (
+                "add",
+                modification("RequestAdd"),
+                "Values to add when missing",
+            ),
+            ("append", modification("RequestAppend"), "Values to append"),
+        ],
+    )
+}
+
+/// `response_transformation`: the API's `ResponseTransformation` in
+/// snake_case.
+fn apigw_response_transformation() -> AttributeType {
+    let status = || {
+        (
+            "if_status_code",
+            AttributeType::list(AttributeType::int()),
+            "Status codes the change applies to (all when left out)",
+        )
+    };
+    let renames = |name: &str| apigw_pairs(name, "from", "to");
+    let values = |name: &str| apigw_pairs(name, "key", "value");
+    let modification = |name: &str, body: bool| {
+        let mut fields = vec![
+            status(),
+            ("headers", values(&format!("{name}Header")), "Headers"),
+            ("json", values(&format!("{name}JsonKey")), "JSON body keys"),
+        ];
+        if body {
+            fields.push((
+                "body",
+                AttributeType::string(),
+                "Whole body to send instead",
+            ));
+        }
+        apigw_block(name, fields)
+    };
+    apigw_block(
+        "ResponseTransformation",
+        vec![
+            (
+                "allow",
+                apigw_block(
+                    "ResponseAllow",
+                    vec![(
+                        "json_keys",
+                        string_list(),
+                        "JSON body keys to keep (others are dropped)",
+                    )],
+                ),
+                "What to keep",
+            ),
+            (
+                "remove",
+                apigw_block(
+                    "ResponseRemove",
+                    vec![
+                        status(),
+                        ("header_keys", string_list(), "Headers"),
+                        ("json_keys", string_list(), "JSON body keys"),
+                    ],
+                ),
+                "What to remove",
+            ),
+            (
+                "rename",
+                apigw_block(
+                    "ResponseRename",
+                    vec![
+                        status(),
+                        ("headers", renames("ResponseRenameHeader"), "Headers"),
+                        ("json", renames("ResponseRenameJsonKey"), "JSON body keys"),
+                    ],
+                ),
+                "What to rename (from, to)",
+            ),
+            (
+                "replace",
+                modification("ResponseReplace", true),
+                "Values to replace",
+            ),
+            (
+                "add",
+                modification("ResponseAdd", false),
+                "Values to add when missing",
+            ),
+            (
+                "append",
+                modification("ResponseAppend", false),
+                "Values to append",
+            ),
         ],
     )
 }
@@ -1658,6 +1856,25 @@ pub(crate) fn apigw_route() -> ValidatedResourceSchema {
                 .build(),
             )
             .attribute(
+                AttributeSchema::optional("request_transformation", apigw_request_transformation())
+                    .with_description(
+                        "How requests are changed before they reach the service. Leave it out \
+                         for none",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional(
+                    "response_transformation",
+                    apigw_response_transformation(),
+                )
+                .with_description(
+                    "How responses are changed before they reach the client. Leave it out for \
+                     none",
+                )
+                .build(),
+            )
+            .attribute(
                 AttributeSchema::provider_populated("route_id", AttributeType::string())
                     .with_description("Route ID assigned by SAKURA Cloud")
                     .build(),
@@ -1692,6 +1909,79 @@ pub(crate) fn apigw_group() -> ValidatedResourceSchema {
             .attribute(
                 AttributeSchema::provider_populated("group_id", AttributeType::string())
                     .with_description("Group ID assigned by SAKURA Cloud")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("created_at", AttributeType::string())
+                    .with_description("Creation time (RFC 3339)")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn apigw_oidc() -> ValidatedResourceSchema {
+    let strings = |name: &str, d: &str| {
+        AttributeSchema::optional(name, string_list())
+            .with_description(d)
+            .build()
+    };
+    expect_diagnostic(
+        ResourceSchema::new(APIGW_OIDC)
+            .with_description(
+                "API Gateway OIDC settings: an identity provider that services with \
+                 authentication = oidc check clients against.",
+            )
+            .attribute(
+                AttributeSchema::required("name", AttributeType::string())
+                    .with_description("Name: letters, digits and underscores")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("authentication_methods", string_list())
+                    .with_description("OIDC flows to accept: authorizationCodeFlow, accessToken")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("issuer", AttributeType::string())
+                    .with_description("Issuer URL of the identity provider")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("client_id", AttributeType::string())
+                    .with_description("Client ID at the identity provider")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("client_secret", AttributeType::string())
+                    .write_only()
+                    .with_description(
+                        "Client secret at the identity provider. Never read back. Write it with \
+                         secret(...)",
+                    )
+                    .build(),
+            )
+            .attribute(strings("scopes", "Scopes to request, such as openid"))
+            .attribute(strings(
+                "token_audiences",
+                "Values the token's aud claim must contain",
+            ))
+            .attribute(optional_with(
+                "hide_credentials",
+                AttributeType::bool(),
+                bool_default(false),
+                "Whether to keep the credentials from the upstream service",
+            ))
+            .attribute(optional_with(
+                "use_session",
+                AttributeType::bool(),
+                bool_default(false),
+                "Whether API Gateway keeps the credentials as a session",
+            ))
+            .attribute(
+                AttributeSchema::provider_populated("oidc_id", AttributeType::string())
+                    .with_description("OIDC settings ID assigned by SAKURA Cloud")
                     .build(),
             )
             .attribute(
@@ -1928,6 +2218,8 @@ pub(crate) const MONITORING_SUITE_LOG_ROUTING: &str = "monitoring_suite.LogRouti
 pub(crate) const MONITORING_SUITE_METRIC_ROUTING: &str = "monitoring_suite.MetricRouting";
 /// `sakura.monitoring_suite.AlertProject`.
 pub(crate) const MONITORING_SUITE_ALERT_PROJECT: &str = "monitoring_suite.AlertProject";
+/// `sakura.monitoring_suite.Dashboard`.
+pub(crate) const MONITORING_SUITE_DASHBOARD: &str = "monitoring_suite.Dashboard";
 /// `sakura.monitoring_suite.AlertRule`.
 pub(crate) const MONITORING_SUITE_ALERT_RULE: &str = "monitoring_suite.AlertRule";
 /// `sakura.monitoring_suite.AlertLogMeasureRule`.
@@ -2409,6 +2701,40 @@ pub(crate) fn monitoring_suite_alert_notification_routing() -> ValidatedResource
                 "order",
                 AttributeType::int(),
                 "Position of the routing in the project (routings are tried in order)",
+            ))
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn monitoring_suite_dashboard() -> ValidatedResourceSchema {
+    expect_diagnostic(
+        ResourceSchema::new(MONITORING_SUITE_DASHBOARD)
+            .with_description("Monitoring Suite dashboard (a dashboard project).")
+            .attribute(
+                AttributeSchema::required("name", AttributeType::string())
+                    .with_description("Name of the dashboard, up to 64 characters")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("description", AttributeType::string())
+                    .with_description("Description, up to 512 characters")
+                    .build(),
+            )
+            .attribute(populated(
+                "dashboard_id",
+                AttributeType::string(),
+                "Dashboard ID assigned by SAKURA Cloud",
+            ))
+            .attribute(populated(
+                "resource_id",
+                AttributeType::string(),
+                "Resource ID of the dashboard",
+            ))
+            .attribute(populated(
+                "created_at",
+                AttributeType::string(),
+                "Creation time (RFC 3339)",
             ))
             .validate()
             .map_err(ProviderDiagnostic::new),

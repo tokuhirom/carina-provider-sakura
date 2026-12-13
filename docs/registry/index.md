@@ -86,6 +86,7 @@ API Gateway publishes backends as managed HTTP APIs.
 | [sakura.apigw.User](resources/apigw_user.md) | A client, its credentials and groups |
 | [sakura.apigw.Domain](resources/apigw_domain.md) | A custom domain and its certificate |
 | [sakura.apigw.Cert](resources/apigw_cert.md) | An uploaded TLS certificate |
+| [sakura.apigw.Oidc](resources/apigw_oidc.md) | An OpenID Connect provider that services authenticate clients with |
 
 Monitoring Suite stores and routes logs, metrics and traces.
 
@@ -101,6 +102,7 @@ Monitoring Suite stores and routes logs, metrics and traces.
 | [sakura.monitoring_suite.AlertLogMeasureRule](resources/monitoring_suite_alert_log_measure_rule.md) | Counts matching logs into a metric storage |
 | [sakura.monitoring_suite.AlertNotificationTarget](resources/monitoring_suite_alert_notification_target.md) | Where alerts are sent |
 | [sakura.monitoring_suite.AlertNotificationRouting](resources/monitoring_suite_alert_notification_routing.md) | Which alerts go to a notification target |
+| [sakura.monitoring_suite.Dashboard](resources/monitoring_suite_dashboard.md) | A dashboard's name and description |
 
 CloudHSM provides hardware security module partitions.
 

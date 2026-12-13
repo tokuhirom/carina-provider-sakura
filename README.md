@@ -58,6 +58,7 @@ is verified against [sakumock](https://github.com/sacloud/sakumock).
 | [`sakura.apigw.User`](docs/registry/resources/apigw_user.md) | An API Gateway client, its credentials and groups |
 | [`sakura.apigw.Domain`](docs/registry/resources/apigw_domain.md) | An API Gateway custom domain and its certificate |
 | [`sakura.apigw.Cert`](docs/registry/resources/apigw_cert.md) | An uploaded API Gateway TLS certificate |
+| [`sakura.apigw.Oidc`](docs/registry/resources/apigw_oidc.md) | An OpenID Connect provider for API Gateway services |
 | [`sakura.monitoring_suite.LogStorage`](docs/registry/resources/monitoring_suite_log_storage.md) | A Monitoring Suite log storage and its retention |
 | [`sakura.monitoring_suite.MetricStorage`](docs/registry/resources/monitoring_suite_metric_storage.md) | A Monitoring Suite metric storage |
 | [`sakura.monitoring_suite.TraceStorage`](docs/registry/resources/monitoring_suite_trace_storage.md) | A Monitoring Suite trace storage and its retention |
@@ -68,6 +69,7 @@ is verified against [sakumock](https://github.com/sacloud/sakumock).
 | [`sakura.monitoring_suite.AlertLogMeasureRule`](docs/registry/resources/monitoring_suite_alert_log_measure_rule.md) | Counts matching logs into a metric storage for alerting |
 | [`sakura.monitoring_suite.AlertNotificationTarget`](docs/registry/resources/monitoring_suite_alert_notification_target.md) | Where Monitoring Suite alerts are sent |
 | [`sakura.monitoring_suite.AlertNotificationRouting`](docs/registry/resources/monitoring_suite_alert_notification_routing.md) | Which alerts go to a notification target |
+| [`sakura.monitoring_suite.Dashboard`](docs/registry/resources/monitoring_suite_dashboard.md) | A Monitoring Suite dashboard |
 | [`sakura.cloudhsm.CloudHSM`](docs/registry/resources/cloudhsm_cloudhsm.md) | A CloudHSM partition and its network |
 | [`sakura.cloudhsm.Client`](docs/registry/resources/cloudhsm_client.md) | A certificate allowed to use a CloudHSM |
 | [`sakura.cloudhsm.Peer`](docs/registry/resources/cloudhsm_peer.md) | Pairs a CloudHSM with your local router |

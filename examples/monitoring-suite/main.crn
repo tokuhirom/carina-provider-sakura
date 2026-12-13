@@ -1,5 +1,6 @@
 # Monitoring Suite: storages for logs, metrics and traces, routings
-# that send an appliance's logs and metrics to them, and alerts.
+# that send an appliance's logs and metrics to them, alerts and a
+# dashboard.
 #
 # Build the provider with `mise run wasm` and fix the `source` path.
 # Look up publisher codes and variants with the API's publishers list.
@@ -71,4 +72,8 @@ let critical = sakura.monitoring_suite.AlertNotificationRouting {
   project_id             = alerts.project_id
   notification_target_id = ops.notification_target_id
   match_labels           = [{ name = 'severity', value = 'critical' }]
+}
+
+let overview = sakura.monitoring_suite.Dashboard {
+  name = 'app-overview'
 }
