@@ -62,7 +62,12 @@ alternative.
 | Security Control | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/securitycontrol/1.0` | `SAKURA_ENDPOINTS_SECURITY_CONTROL` |
 
 The override variable is the one the SAKURA Cloud SDKs and `sakumock env`
-use. The component declares `secure.sakura.ad.jp` as its only egress
+use. It only works in native tests: the Carina host gives third-party
+components no environment variables (`SHARED_ENV_ALLOWLIST` in
+`carina-plugin-host/src/wasm_factory.rs` is `HOME` and `RUST_LOG`), so
+under `carina` the provider always uses the default endpoint. The
+same applies to the service principal settings above, which is one
+more reason credentials have to be resolved by the host. The component declares `secure.sakura.ad.jp` as its only egress
 host. The Carina host also denies loopback destinations, so a component
 cannot reach a local sakumock through `carina` itself; the native tests
 cover that path instead.

@@ -89,4 +89,21 @@ the action is created, but fails when it runs.
 
 ## Import
 
-The identifier is `automated_action_id`.
+The identifier is `automated_action_id`:
+
+```crn
+import {
+  to = sakura.security_control.AutomatedAction 'notify'
+  id = '113700000010'
+}
+
+let notify = sakura.security_control.AutomatedAction {
+  name                = 'notify-security-team'
+  execution_condition = 'true'
+
+  simple_notification = {
+    service_principal_id  = '113700000000'
+    notification_group_id = '113700000001'
+  }
+}
+```

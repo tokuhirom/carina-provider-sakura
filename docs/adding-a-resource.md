@@ -98,7 +98,10 @@ Shapes:
 - Fixed string sets: `AttributeType::enum_` with the spec's values, so
   the editor completes them. Keep the list in one constant shared with
   the module (`RULE_IDS`), and add a unit test that every value parses
-  into the generated enum.
+  into the generated enum. Users write enum values as bare identifiers,
+  not quoted strings, and Carina maps underscores to the API's hyphens
+  (`server_no_public_ip` is sent as `server-no-public-ip`). Document the
+  underscore spelling.
 - Unions (`oneOf` with a discriminator, such as `ActionDefinition`):
   one optional struct attribute per member plus a
   `FieldGroup::new(FieldGroupKind::ExactlyOne, [...])`. Users then write
@@ -164,6 +167,30 @@ the `Transport` sends them.
 
 Run `mise run ci` before opening a PR.
 
+### Check the `.crn` with the Carina CLI
+
+`carina validate` and `carina plan` need no credentials as long as
+there is no state to refresh, so every example and documentation
+snippet can be checked against the real schema. Install the CLI at the
+revision pinned in `Cargo.toml`, build the component, and run it on a
+scratch copy of the example:
+
+```bash
+cargo install --locked --git https://github.com/carina-rs/carina \
+  --rev <rev from Cargo.toml> carina-cli
+mise run wasm
+mkdir -p /tmp/try && cp examples/security-control/main.crn /tmp/try/
+# point `source` at file://$PWD/target/wasm32-wasip2/release/carina-provider-sakura.wasm
+cd /tmp/try
+carina init --accept-egress <the source printed by carina init>
+carina validate .
+carina plan .
+carina fmt --check .
+```
+
+`apply` and `plan` against existing state need credentials, which
+Carina cannot pass to this provider yet (see [design.md](design.md)).
+
 ## 8. Document it
 
 Each resource gets a user-facing page; a resource without one is not
@@ -180,7 +207,9 @@ finished.
 2. Say plainly what delete does when it is not a real delete.
 3. Link the page from the table in `docs/registry/index.md` and list the
    resource in `README.md`.
-4. Extend or add an example under `examples/`.
+4. Extend or add an example under `examples/`. Run every `crn`
+   snippet, on the resource page and in the example, through
+   `carina validate` (see [Check the `.crn`](#check-the-crn-with-the-carina-cli)).
 5. Link only to pages inside `docs/registry/` or to `https` URLs from
    registry pages; the registry drops other links.
 
@@ -201,5 +230,6 @@ consequences as an ADR under `docs/adr/`.
 - [ ] Resource module wired into `lib.rs`
 - [ ] Unit tests and sakumock tests for every API call
 - [ ] Registry page, index and README entries, example
+- [ ] Every `crn` snippet passes `carina validate`
 - [ ] Feedback entries for anything that was hard
 - [ ] `mise run ci` passes

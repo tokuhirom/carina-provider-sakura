@@ -13,13 +13,13 @@ let activation = sakura.security_control.Activation {
 }
 
 let no_public_servers = sakura.security_control.EvaluationRule {
-  evaluation_rule_id   = 'server-no-public-ip'
+  evaluation_rule_id   = server_no_public_ip
   service_principal_id = activation.service_principal_id
   zones                = ['is1a', 'tk1a']
 }
 
 let disk_encryption = sakura.security_control.EvaluationRule {
-  evaluation_rule_id   = 'disk-encryption-enabled'
+  evaluation_rule_id   = disk_encryption_enabled
   service_principal_id = activation.service_principal_id
 }
 
