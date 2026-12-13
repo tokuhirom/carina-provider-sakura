@@ -78,3 +78,29 @@ let api_domain = sakura.apigw.Domain {
   domain_name    = 'api.example.com'
   certificate_id = api_cert.certificate_id
 }
+
+# A second service, on its own subscription (a subscription serves one
+# service), whose clients sign in with an OpenID Connect provider.
+let internal_plan = sakura.apigw.Subscription {
+  name    = 'internal'
+  plan_id = '00000000-0000-4000-8000-000000000001'
+}
+
+let idp = sakura.apigw.Oidc {
+  name                   = 'corporate_idp'
+  authentication_methods = ['accessToken']
+  issuer                 = 'https://login.example.com'
+  client_id              = 'carina-example'
+  client_secret          = secret(env('OIDC_CLIENT_SECRET'))
+  scopes                 = ['openid']
+}
+
+let internal = sakura.apigw.Service {
+  subscription_id = internal_plan.subscription_id
+  name            = 'internal'
+  protocol        = 'https'
+  host            = 'internal.example.com'
+  port            = 443
+  authentication  = 'oidc'
+  oidc_id         = idp.oidc_id
+}

@@ -58,6 +58,7 @@ is verified against [sakumock](https://github.com/sacloud/sakumock).
 | [`sakura.apigw.User`](docs/registry/resources/apigw_user.md) | An API Gateway client, its credentials and groups |
 | [`sakura.apigw.Domain`](docs/registry/resources/apigw_domain.md) | An API Gateway custom domain and its certificate |
 | [`sakura.apigw.Cert`](docs/registry/resources/apigw_cert.md) | An uploaded API Gateway TLS certificate |
+| [`sakura.apigw.Oidc`](docs/registry/resources/apigw_oidc.md) | An OpenID Connect provider for API Gateway services |
 | [`sakura.monitoring_suite.LogStorage`](docs/registry/resources/monitoring_suite_log_storage.md) | A Monitoring Suite log storage and its retention |
 | [`sakura.monitoring_suite.MetricStorage`](docs/registry/resources/monitoring_suite_metric_storage.md) | A Monitoring Suite metric storage |
 | [`sakura.monitoring_suite.TraceStorage`](docs/registry/resources/monitoring_suite_trace_storage.md) | A Monitoring Suite trace storage and its retention |

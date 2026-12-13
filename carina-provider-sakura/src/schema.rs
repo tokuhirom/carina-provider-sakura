@@ -1341,6 +1341,8 @@ pub(crate) const APIGW_USER: &str = "apigw.User";
 pub(crate) const APIGW_DOMAIN: &str = "apigw.Domain";
 /// `sakura.apigw.Cert`.
 pub(crate) const APIGW_CERT: &str = "apigw.Cert";
+/// `sakura.apigw.Oidc`.
+pub(crate) const APIGW_OIDC: &str = "apigw.Oidc";
 
 /// Every HTTP method, the API's default for routes and CORS.
 pub(crate) const APIGW_ALL_METHODS: [&str; 9] = [
@@ -1523,8 +1525,16 @@ pub(crate) fn apigw_service() -> ValidatedResourceSchema {
                 "authentication",
                 AttributeType::string(),
                 apigw_string_default("none"),
-                "How clients authenticate: none, basic, hmac or jwt (OIDC is not supported yet)",
+                "How clients authenticate: none, basic, hmac, jwt or oidc (oidc needs oidc_id)",
             ))
+            .attribute(
+                AttributeSchema::optional("oidc_id", AttributeType::string())
+                    .with_description(
+                        "ID of the OIDC settings (sakura.apigw.Oidc) clients authenticate with, \
+                         when authentication is oidc",
+                    )
+                    .build(),
+            )
             .attribute(
                 AttributeSchema::optional("cors_config", cors)
                     .with_description("CORS settings. Leave it out to turn CORS off")
@@ -1692,6 +1702,79 @@ pub(crate) fn apigw_group() -> ValidatedResourceSchema {
             .attribute(
                 AttributeSchema::provider_populated("group_id", AttributeType::string())
                     .with_description("Group ID assigned by SAKURA Cloud")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("created_at", AttributeType::string())
+                    .with_description("Creation time (RFC 3339)")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn apigw_oidc() -> ValidatedResourceSchema {
+    let strings = |name: &str, d: &str| {
+        AttributeSchema::optional(name, string_list())
+            .with_description(d)
+            .build()
+    };
+    expect_diagnostic(
+        ResourceSchema::new(APIGW_OIDC)
+            .with_description(
+                "API Gateway OIDC settings: an identity provider that services with \
+                 authentication = oidc check clients against.",
+            )
+            .attribute(
+                AttributeSchema::required("name", AttributeType::string())
+                    .with_description("Name: letters, digits and underscores")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("authentication_methods", string_list())
+                    .with_description("OIDC flows to accept: authorizationCodeFlow, accessToken")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("issuer", AttributeType::string())
+                    .with_description("Issuer URL of the identity provider")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("client_id", AttributeType::string())
+                    .with_description("Client ID at the identity provider")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("client_secret", AttributeType::string())
+                    .write_only()
+                    .with_description(
+                        "Client secret at the identity provider. Never read back. Write it with \
+                         secret(...)",
+                    )
+                    .build(),
+            )
+            .attribute(strings("scopes", "Scopes to request, such as openid"))
+            .attribute(strings(
+                "token_audiences",
+                "Values the token's aud claim must contain",
+            ))
+            .attribute(optional_with(
+                "hide_credentials",
+                AttributeType::bool(),
+                bool_default(false),
+                "Whether to keep the credentials from the upstream service",
+            ))
+            .attribute(optional_with(
+                "use_session",
+                AttributeType::bool(),
+                bool_default(false),
+                "Whether API Gateway keeps the credentials as a session",
+            ))
+            .attribute(
+                AttributeSchema::provider_populated("oidc_id", AttributeType::string())
+                    .with_description("OIDC settings ID assigned by SAKURA Cloud")
                     .build(),
             )
             .attribute(

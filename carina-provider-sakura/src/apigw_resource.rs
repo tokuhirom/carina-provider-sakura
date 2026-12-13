@@ -1,5 +1,5 @@
 //! API Gateway resources: `sakura.apigw.Subscription`, `.Service` and
-//! `.Route`, `.Group`, `.User`, `.Domain` and `.Cert`.
+//! `.Route`, `.Group`, `.User`, `.Domain`, `.Cert` and `.Oidc`.
 //!
 //! Lifecycle:
 //!
@@ -18,6 +18,8 @@
 //!   are read from the list. Only a domain's certificate changes in place.
 //!   A certificate's PEM material is write-only; `PUT` merges it into the
 //!   stored certificate, so an RSA or ECDSA pair cannot be removed.
+//! - **Oidc**: the client secret is write-only; `PUT` needs it, so every
+//!   update sends the value Carina re-sends with the change.
 //! - **Delete**: a missing object counts as deleted.
 //!
 //! Requests and responses use camelCase; attributes use the same names in
@@ -30,8 +32,8 @@ use crate::attrs::{Attrs, invalid, persisted, request};
 use crate::errors::provider_error;
 use crate::openapi_runtime::ApiError;
 use crate::schema::{
-    APIGW_CERT, APIGW_DOMAIN, APIGW_GROUP, APIGW_ROUTE, APIGW_SERVICE, APIGW_SUBSCRIPTION,
-    APIGW_USER,
+    APIGW_CERT, APIGW_DOMAIN, APIGW_GROUP, APIGW_OIDC, APIGW_ROUTE, APIGW_SERVICE,
+    APIGW_SUBSCRIPTION, APIGW_USER,
 };
 use crate::transport::Transport;
 use carina_plugin_sdk::types::*;
@@ -50,6 +52,7 @@ pub(crate) enum Kind {
     User,
     Domain,
     Cert,
+    Oidc,
 }
 
 /// User attributes sent with the user itself (not its groups or
@@ -98,6 +101,7 @@ impl Kind {
             APIGW_USER => Some(Self::User),
             APIGW_DOMAIN => Some(Self::Domain),
             APIGW_CERT => Some(Self::Cert),
+            APIGW_OIDC => Some(Self::Oidc),
             _ => None,
         }
     }
@@ -111,13 +115,18 @@ impl Kind {
             Self::User => APIGW_USER,
             Self::Domain => APIGW_DOMAIN,
             Self::Cert => APIGW_CERT,
+            Self::Oidc => APIGW_OIDC,
         }
     }
 
     fn updatable(self) -> Vec<&'static str> {
         match self {
             Self::Subscription => vec!["name"],
-            Self::Service => SERVICE_FIELDS.to_vec(),
+            Self::Service => {
+                let mut keys = SERVICE_FIELDS.to_vec();
+                keys.push(OIDC_ID);
+                keys
+            }
             Self::Route => {
                 let mut keys = ROUTE_FIELDS.to_vec();
                 keys.push("ip_restriction");
@@ -132,11 +141,31 @@ impl Kind {
             }
             Self::Domain => vec!["certificate_id"],
             Self::Cert => CERT_KINDS.to_vec(),
+            Self::Oidc => {
+                let mut keys = OIDC_FIELDS.to_vec();
+                keys.push(CLIENT_SECRET);
+                keys
+            }
         }
     }
 }
 
 const AUTHORIZED_GROUPS: &str = "authorized_group_ids";
+const OIDC_ID: &str = "oidc_id";
+const CLIENT_SECRET: &str = "client_secret";
+
+/// OIDC attributes sent and read as they are (the client secret is
+/// write-only).
+const OIDC_FIELDS: &[&str] = &[
+    "name",
+    "authentication_methods",
+    "issuer",
+    "client_id",
+    "scopes",
+    "token_audiences",
+    "hide_credentials",
+    "use_session",
+];
 const GROUP_IDS: &str = "group_ids";
 const AUTHENTICATION: &str = "authentication";
 /// The certificate pairs of a `sakura.apigw.Cert`.
@@ -412,8 +441,15 @@ fn observed_ip_restriction<T: Serialize>(restriction: &T) -> Result<Value, Provi
     Ok(Value::Map(block))
 }
 
-fn service_body(attrs: &Attrs) -> Map<String, Json> {
-    request_object(attrs, SERVICE_FIELDS)
+fn service_body(attrs: &Attrs) -> Result<Map<String, Json>, ProviderError> {
+    let mut body = request_object(attrs, SERVICE_FIELDS);
+    if let Some(oidc) = attrs.string(OIDC_ID)? {
+        body.insert(
+            "oidc".into(),
+            json!({ "id": uuid(&oidc, "OIDC settings")? }),
+        );
+    }
+    Ok(body)
 }
 
 fn route_body(attrs: &Attrs) -> Result<Map<String, Json>, ProviderError> {
@@ -452,6 +488,9 @@ fn service_attributes(
     );
     if let Some(id) = service.id {
         map.insert("service_id".into(), string(id.to_string()));
+    }
+    if let Some(oidc) = service.oidc.as_ref().and_then(|o| o.id) {
+        map.insert(OIDC_ID.into(), string(oidc.to_string()));
     }
     if let Some(host) = &service.route_host {
         map.insert("route_host".into(), string(host.to_string()));
@@ -496,7 +535,7 @@ fn create_service<T: Transport>(
     let built = (|| {
         let name = attrs.required_string("name")?;
         let subscription = uuid(&attrs.required_string("subscription_id")?, "subscription")?;
-        let mut body = service_body(attrs);
+        let mut body = service_body(attrs)?;
         body.insert("subscription".into(), json!({ "id": subscription }));
         let body: ServiceDetailRequest = request(kind.resource_type(), Json::Object(body))?;
         Ok((name, body))
@@ -653,6 +692,86 @@ fn group_attributes(
         map.insert("created_at".into(), string(created.to_rfc3339()));
     }
     Ok(map)
+}
+
+fn oidc_body(attrs: &Attrs, client_secret: String) -> Map<String, Json> {
+    let mut body = request_object(attrs, OIDC_FIELDS);
+    body.insert("clientSecret".into(), json!(client_secret));
+    body
+}
+
+fn oidc_attributes(
+    oidc: &crate::apigw::types::OidcDetail,
+) -> Result<BTreeMap<String, Value>, ProviderError> {
+    let mut map = observed(oidc, OIDC_FIELDS)?;
+    if let Some(id) = oidc.id {
+        map.insert(OIDC_ID.into(), string(id.to_string()));
+    }
+    if let Some(created) = oidc.created_at {
+        map.insert("created_at".into(), string(created.to_rfc3339()));
+    }
+    Ok(map)
+}
+
+/// The client secret Carina sent with an update: `PUT` replaces the whole
+/// settings, secret included, and Carina re-sends write-only values with
+/// every change.
+fn sent_client_secret(request_: &UpdateRequest) -> Result<String, ProviderError> {
+    let op = request_
+        .patch
+        .ops
+        .iter()
+        .find(|op| op.key() == CLIENT_SECRET);
+    match op.and_then(|op| op.sent_value()) {
+        Some(Value::String(secret)) if !secret.is_empty() => Ok(secret.clone()),
+        _ => Err(invalid(
+            "client_secret was not sent with the update; set it in the configuration",
+        )),
+    }
+}
+
+fn create_oidc<T: Transport>(
+    provider: &SakuraProvider<T>,
+    id: &ResourceId,
+    attrs: &Attrs,
+    attempt: CreateAttempt,
+) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+    let kind = Kind::Oidc;
+    let built = (|| {
+        let name = attrs.required_string("name")?;
+        let secret = attrs.required_string(CLIENT_SECRET)?;
+        let body = request(kind.resource_type(), Json::Object(oidc_body(attrs, secret)))?;
+        Ok((name, body))
+    })();
+    let (name, body) = match built {
+        Ok(built) => built,
+        Err(e) => return Err(attempt.not_created(e)),
+    };
+    let result = provider.apigw().add_oidc(&body);
+    let created = match &result {
+        Ok(r) => r.apigw.oidc.as_ref().and_then(|o| o.id),
+        Err(e) if e.outcome_unknown() => provider.apigw().get_oidc().ok().and_then(|r| {
+            let mut named = r
+                .apigw
+                .oidcs
+                .iter()
+                .filter(|o| o.name.as_str() == name)
+                .filter_map(|o| o.id);
+            match (named.next(), named.next()) {
+                (Some(one), None) => Some(one),
+                _ => None,
+            }
+        }),
+        Err(e) => return Err(attempt.not_created(error(kind, e))),
+    };
+    match (created, result.map(|_| ())) {
+        (Some(oidc), result) => match applied(oidc.to_string()) {
+            Ok(identifier) => finish(provider, kind, id, identifier, result, attempt),
+            Err(e) => Err(attempt.not_created(e)),
+        },
+        (None, Err(e)) => Err(attempt.not_created(uncertain(kind, &name, &e))),
+        (None, Ok(())) => Err(attempt.not_created(invalid("the created OIDC settings have no ID"))),
+    }
 }
 
 fn create_group<T: Transport>(
@@ -1076,6 +1195,14 @@ fn observe<T: Transport>(
             }
         }
         Kind::User => observe_user(provider, identifier),
+        Kind::Oidc => {
+            let oidc = uuid(identifier.as_str(), "OIDC settings")?;
+            match provider.apigw().get_oidc_by_id(&oidc) {
+                Ok(r) => r.apigw.oidc.as_ref().map(oidc_attributes).transpose(),
+                Err(e) if e.is_not_found() => Ok(None),
+                Err(e) => Err(error(kind, &e)),
+            }
+        }
         Kind::Domain => {
             let domain = uuid(identifier.as_str(), "domain")?;
             let domains = provider
@@ -1349,6 +1476,7 @@ pub(crate) fn create<T: Transport>(
         Kind::Service => create_service(provider, id, &attrs, attempt),
         Kind::Route => create_route(provider, id, &attrs, attempt),
         Kind::Group => create_group(provider, id, &attrs, attempt),
+        Kind::Oidc => create_oidc(provider, id, &attrs, attempt),
         Kind::User => create_user(provider, id, &attrs, attempt),
         Kind::Domain => create_domain(provider, id, &attrs, attempt),
         Kind::Cert => create_cert(provider, id, &attrs, attempt),
@@ -1377,7 +1505,7 @@ pub(crate) fn update<T: Transport>(
         Kind::Service => {
             let service = uuid(identifier.as_str(), "service")?;
             let body: ServiceDetail =
-                request(kind.resource_type(), Json::Object(service_body(&attrs)))?;
+                request(kind.resource_type(), Json::Object(service_body(&attrs)?))?;
             provider.apigw().update_service(&service, &body)
         }
         Kind::Route => {
@@ -1415,6 +1543,12 @@ pub(crate) fn update<T: Transport>(
             let cert = uuid(identifier.as_str(), "certificate")?;
             let body = cert_update_body(&request_, &attrs)?;
             provider.apigw().update_certificate(&cert, &body)
+        }
+        Kind::Oidc => {
+            let oidc = uuid(identifier.as_str(), "OIDC settings")?;
+            let body = oidc_body(&attrs, sent_client_secret(&request_)?);
+            let body = request(kind.resource_type(), Json::Object(body))?;
+            provider.apigw().update_oidc(&oidc, &body)
         }
     };
     result.map_err(|e| error(kind, &e))?;
@@ -1459,6 +1593,9 @@ pub(crate) fn delete<T: Transport>(
         Kind::Cert => provider
             .apigw()
             .delete_certificate(&uuid(identifier.as_str(), "certificate")?),
+        Kind::Oidc => provider
+            .apigw()
+            .delete_oidc(&uuid(identifier.as_str(), "OIDC settings")?),
     };
     match result {
         Ok(()) => Ok(DeleteOutcome::Deleted),
