@@ -1,5 +1,5 @@
 # Security Control for one project: turn it on, enable two evaluation
-# rules, and notify a group about every finding.
+# rules, and notify a group when a check fails.
 #
 # Replace the IDs with ones from your project, build the provider with
 # `mise run wasm`, and fix the `source` path.
@@ -25,7 +25,7 @@ let disk_encryption = sakura.security_control.EvaluationRule {
 
 let notify = sakura.security_control.AutomatedAction {
   name                = 'notify-security-team'
-  execution_condition = 'true'
+  execution_condition = 'event.evaluationResult.status == "REJECTED"'
 
   simple_notification = {
     service_principal_id  = activation.service_principal_id

@@ -8,8 +8,8 @@ condition. The action is either a simple notification or a workflow run.
 ```crn
 let notify = sakura.security_control.AutomatedAction {
   name                = 'notify-security-team'
-  description         = 'Notify the security team about every finding'
-  execution_condition = 'true'
+  description         = 'Notify the security team about failed checks'
+  execution_condition = 'event.evaluationResult.status == "REJECTED"'
 
   simple_notification = {
     service_principal_id  = '113700000000'
@@ -19,13 +19,20 @@ let notify = sakura.security_control.AutomatedAction {
 
 let remediate = sakura.security_control.AutomatedAction {
   name                = 'remediate'
-  execution_condition = 'true'
+  execution_condition = 'event.evaluationResult.status == "REJECTED" && event.evaluationResult.severity in ["HIGH", "CRITICAL"]'
   is_enabled          = false
 
   workflow = {
     service_principal_id = '113700000000'
     workflow_id          = '113700000002'
-    args                 = '{"server_id": 113700000003}'
+    args                 = {
+      server_id = 113700000003
+      dry_run   = true
+      tags      = ['web', 'db']
+      options   = {
+        reason = 'security-control'
+      }
+    }
   }
 }
 ```
@@ -42,7 +49,8 @@ let remediate = sakura.security_control.AutomatedAction {
 | `workflow` | block | one of | | in place |
 
 - `execution_condition`: a [CEL](https://cel.dev/) expression over a
-  finding. The action runs only when it evaluates to true.
+  finding. The action runs only when it evaluates to true. See
+  [Execution conditions](#execution-conditions).
 - Set exactly one of `simple_notification` and `workflow`. Switching
   from one to the other is an in-place update.
 
@@ -59,13 +67,45 @@ let remediate = sakura.security_control.AutomatedAction {
 | ---- | ---- | -------- | ----------- |
 | `service_principal_id` | string | yes | Service principal with the workflow role, used to run the workflow |
 | `workflow_id` | string | yes | Workflow to run |
-| `args` | string | no | Arguments for the workflow, as a JSON string. Required when the workflow takes arguments |
+| `args` | map | no | Arguments for the workflow. Required when the workflow takes arguments. See below |
 | `name` | string | no | Name of the execution |
 | `revision_id` | int | no | Revision to run. Defaults to the latest revision |
 | `revision_alias` | string | no | Alias of the revision to run. Defaults to the latest revision |
 
 The service principals must already have the roles above. Otherwise
 the action is created, but fails when it runs.
+
+`args` is written as a map and sent to SAKURA Cloud as a JSON object,
+so there is no JSON to quote by hand. Values can be strings, numbers,
+booleans, lists and nested maps; `null` cannot be written. A JSON
+object that differs only in spacing or key order is not reported as a
+change. The `remediate` example above shows the syntax.
+
+## Execution conditions
+
+`execution_condition` is a [CEL](https://cel.dev/) expression. The
+finding is available as `event.evaluationResult`, with these fields
+([SAKURA Cloud manual](https://manual.sakura.ad.jp/cloud/controlpanel/eventlog/security-control.html)):
+
+| Field | Values |
+| ----- | ------ |
+| `event.evaluationResult.status` | `"REJECTED"` (the check failed), `"FAILED"` (the evaluation itself failed) |
+| `event.evaluationResult.severity` | Severity, such as `"HIGH"` or `"CRITICAL"` |
+| `event.evaluationResult.evaluation_rule_id` | SAKURA Cloud rule ID, such as `"server-no-public-ip"` |
+
+| Run the action when | `execution_condition` |
+| ------------------- | --------------------- |
+| Every finding | `'true'` |
+| A check fails | `'event.evaluationResult.status == "REJECTED"'` |
+| A check fails with high severity or worse | `'event.evaluationResult.status == "REJECTED" && event.evaluationResult.severity in ["HIGH", "CRITICAL"]'` |
+| An evaluation fails | `'event.evaluationResult.status == "FAILED"'` |
+| One rule reports | `'event.evaluationResult.evaluation_rule_id == "server-no-public-ip"'` |
+
+Write the expression in single quotes, so CEL's double-quoted strings
+need no escaping. Rule IDs inside the expression use SAKURA Cloud's
+kebab-case form, not the underscore form of
+[EvaluationRule](security_control_evaluation_rule.md). Carina does not
+check the expression.
 
 ## Attributes
 

@@ -52,7 +52,7 @@ fn action(attrs: &Attrs) -> Result<ActionDefinition, ProviderError> {
             action_parameter: SakuraWorkflows {
                 service_principal_id: workflow.required_string("service_principal_id")?,
                 workflow_id: workflow.required_string("workflow_id")?,
-                args: workflow.string("args")?,
+                args: workflow.object("args")?.map(encode_args),
                 name: workflow.string("name")?,
                 revision_alias: workflow.string("revision_alias")?,
                 revision_id: workflow.int("revision_id")?,
@@ -77,6 +77,39 @@ fn input(attrs: &Attrs) -> Result<AutomatedActionInput, ProviderError> {
         is_enabled: attrs.bool_or("is_enabled", true)?,
         action: action(attrs)?,
     })
+}
+
+/// Encode `workflow.args` as the JSON string the API expects.
+fn encode_args(args: serde_json::Map<String, serde_json::Value>) -> String {
+    serde_json::Value::Object(args).to_string()
+}
+
+/// Decode the API's `args` JSON string into a map.
+///
+/// The schema models `args` as a map, so only a JSON object can be
+/// observed. Anything else (an action edited outside Carina) is reported
+/// as absent, which shows up as drift against the declared map.
+fn decode_args(args: &str) -> Option<Value> {
+    match serde_json::from_str::<serde_json::Value>(args) {
+        Ok(object @ serde_json::Value::Object(_)) => serde_json::from_value(object).ok(),
+        _ => None,
+    }
+}
+
+/// `action` with its workflow `args` parsed, so that two encodings of the
+/// same JSON compare equal.
+fn comparable(action: &ActionDefinition) -> (ActionDefinition, Option<serde_json::Value>) {
+    match action {
+        ActionDefinition::Workflows(workflow) => {
+            let mut workflow = workflow.clone();
+            let args =
+                workflow.action_parameter.args.take().map(|args| {
+                    serde_json::from_str(&args).unwrap_or(serde_json::Value::String(args))
+                });
+            (ActionDefinition::Workflows(workflow), args)
+        }
+        other => (other.clone(), None),
+    }
 }
 
 /// Observed attributes of an automated action.
@@ -134,7 +167,7 @@ pub(crate) fn attributes(output: &AutomatedActionOutput) -> BTreeMap<String, Val
             put_some(
                 &mut block,
                 "args",
-                parameter.args.clone().map(Value::String),
+                parameter.args.as_deref().and_then(decode_args),
             );
             put_some(
                 &mut block,
@@ -171,7 +204,7 @@ fn matches(output: &AutomatedActionOutput, input: &AutomatedActionInput) -> bool
         && output.description == input.description
         && output.execution_condition == input.execution_condition
         && output.is_enabled == input.is_enabled
-        && output.action == input.action
+        && comparable(&output.action) == comparable(&input.action)
 }
 
 /// Find the action an uncertain create may have made.
@@ -312,6 +345,75 @@ mod tests {
             ("name".into(), Value::String("notify".into())),
             ("execution_condition".into(), Value::String("true".into())),
         ])
+    }
+
+    #[test]
+    fn args_round_trip_through_the_json_string() {
+        let args = Value::Map(BTreeMap::from([
+            ("server_id".into(), Value::Int(12345)),
+            ("names".into(), Value::List(vec![Value::String("a".into())])),
+            (
+                "nested".into(),
+                Value::Map(BTreeMap::from([("on".into(), Value::Bool(true))])),
+            ),
+        ]));
+        let mut attributes = base();
+        attributes.insert(
+            WORKFLOW.into(),
+            Value::Map(BTreeMap::from([
+                ("service_principal_id".into(), Value::String("1".into())),
+                ("workflow_id".into(), Value::String("3".into())),
+                ("args".into(), args.clone()),
+            ])),
+        );
+        let input = input(&Attrs::desired(&attributes).unwrap()).unwrap();
+        let ActionDefinition::Workflows(workflow) = &input.action else {
+            panic!("expected a workflow action");
+        };
+        let encoded = workflow.action_parameter.args.clone().unwrap();
+        assert_eq!(
+            encoded,
+            r#"{"names":["a"],"nested":{"on":true},"server_id":12345}"#
+        );
+        assert_eq!(decode_args(&encoded), Some(args.clone()));
+        // The API may store the string with other spacing or key order.
+        assert_eq!(
+            decode_args(r#"{ "server_id": 12345, "nested": {"on": true}, "names": ["a"] }"#),
+            Some(args)
+        );
+    }
+
+    #[test]
+    fn non_object_args_are_not_observed() {
+        assert_eq!(decode_args(""), None);
+        assert_eq!(decode_args("[1, 2]"), None);
+        assert_eq!(decode_args("not json"), None);
+        assert_eq!(decode_args("{}"), Some(Value::Map(BTreeMap::new())));
+    }
+
+    #[test]
+    fn args_compare_by_json_value() {
+        let workflow = |args: &str| {
+            ActionDefinition::Workflows(ActionDefinitionWorkflows {
+                action_type: ActionDefinitionWorkflowsActionType::Workflows,
+                action_parameter: SakuraWorkflows {
+                    service_principal_id: "1".into(),
+                    workflow_id: "3".into(),
+                    args: Some(args.into()),
+                    name: None,
+                    revision_alias: None,
+                    revision_id: None,
+                },
+            })
+        };
+        assert_eq!(
+            comparable(&workflow(r#"{"a":1,"b":2}"#)),
+            comparable(&workflow(r#"{ "b": 2, "a": 1 }"#))
+        );
+        assert_ne!(
+            comparable(&workflow(r#"{"a":1}"#)),
+            comparable(&workflow(r#"{"a":2}"#))
+        );
     }
 
     #[test]
