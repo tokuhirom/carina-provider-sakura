@@ -102,6 +102,15 @@ Monitoring Suite stores and routes logs, metrics and traces.
 | [sakura.monitoring_suite.AlertNotificationTarget](resources/monitoring_suite_alert_notification_target.md) | Where alerts are sent |
 | [sakura.monitoring_suite.AlertNotificationRouting](resources/monitoring_suite_alert_notification_routing.md) | Which alerts go to a notification target |
 
+Networking Suite reserves private address ranges for SAKURA Cloud
+services (such as service endpoint gateways).
+
+| Resource | What it manages |
+| -------- | --------------- |
+| [sakura.networking_suite.SubnetGroup](resources/networking_suite_subnet_group.md) | A region's IPv4 address range |
+| [sakura.networking_suite.Subnet](resources/networking_suite_subnet.md) | A zone's part of a subnet group |
+| [sakura.networking_suite.Address](resources/networking_suite_address.md) | An address reserved in a subnet |
+
 ## Installing
 
 Install a release from
@@ -228,6 +237,7 @@ Things to know:
 | Object Storage | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/objectstorage/1.0` (plus `/fed/v1` or `/<site>/v2`) | `SAKURA_ENDPOINTS_OBJECT_STORAGE` |
 | API Gateway | `https://secure.sakura.ad.jp/cloud/api/apigw/1.0` | `SAKURA_ENDPOINTS_APIGW` |
 | Monitoring Suite | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/monitoring/1.0` | `SAKURA_ENDPOINTS_MONITORING_SUITE` |
+| Networking Suite | `https://secure.sakura.ad.jp/cloud/zone/is1c/api/cloud/1.1` | `SAKURA_ENDPOINTS_NETWORKING_SUITE` |
 
 The override variables are honoured only when the provider runs
 outside Carina (its tests). Carina passes no environment variables to

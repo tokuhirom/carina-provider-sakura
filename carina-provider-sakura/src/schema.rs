@@ -2414,3 +2414,133 @@ pub(crate) fn monitoring_suite_alert_notification_routing() -> ValidatedResource
             .map_err(ProviderDiagnostic::new),
     )
 }
+
+/// `sakura.networking_suite.SubnetGroup`.
+pub(crate) const NETWORKING_SUITE_SUBNET_GROUP: &str = "networking_suite.SubnetGroup";
+/// `sakura.networking_suite.Subnet`.
+pub(crate) const NETWORKING_SUITE_SUBNET: &str = "networking_suite.Subnet";
+/// `sakura.networking_suite.Address`.
+pub(crate) const NETWORKING_SUITE_ADDRESS: &str = "networking_suite.Address";
+
+fn networking_suite_named(schema: ResourceSchema, noun: &str) -> ResourceSchema {
+    schema
+        .attribute(
+            AttributeSchema::required("name", AttributeType::string())
+                .with_description(format!("Name of the {noun}"))
+                .build(),
+        )
+        .attribute(
+            AttributeSchema::optional("description", AttributeType::string())
+                .with_description("Description")
+                .build(),
+        )
+}
+
+fn networking_suite_srn(noun: &str) -> AttributeSchema {
+    populated(
+        "srn",
+        AttributeType::string(),
+        &format!("SAKURA resource name (SRN) of the {noun}"),
+    )
+}
+
+pub(crate) fn networking_suite_subnet_group() -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(NETWORKING_SUITE_SUBNET_GROUP).with_description(
+        "Networking Suite subnet group: a region's IPv4 address range that subnets are cut \
+         from.",
+    );
+    expect_diagnostic(
+        networking_suite_named(schema, "subnet group")
+            .attribute(
+                AttributeSchema::required("ipv4_address_range_cidr", AttributeType::string())
+                    .with_description("IPv4 address range in CIDR notation")
+                    .create_only()
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("region", AttributeType::string())
+                    .with_description("Region code, such as is1")
+                    .create_only()
+                    .build(),
+            )
+            .attribute(networking_suite_srn("subnet group"))
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn networking_suite_subnet() -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(NETWORKING_SUITE_SUBNET).with_description(
+        "Networking Suite subnet: a zone's part of a subnet group's address range.",
+    );
+    expect_diagnostic(
+        networking_suite_named(schema, "subnet")
+            .attribute(
+                AttributeSchema::required("subnet_group_srn", AttributeType::string())
+                    .with_description(
+                        "SRN of the subnet group (sakura.networking_suite.SubnetGroup)",
+                    )
+                    .create_only()
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("ipv4_address_range_cidr", AttributeType::string())
+                    .with_description(
+                        "IPv4 address range in CIDR notation, inside the subnet group's range \
+                         and not overlapping its other subnets",
+                    )
+                    .create_only()
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("zone", AttributeType::string())
+                    .with_description("Zone code in the subnet group's region, such as is1c")
+                    .create_only()
+                    .build(),
+            )
+            .attribute(networking_suite_srn("subnet"))
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn networking_suite_address() -> ValidatedResourceSchema {
+    expect_diagnostic(
+        ResourceSchema::new(NETWORKING_SUITE_ADDRESS)
+            .with_description(
+                "Networking Suite address: an IPv4 address reserved in a subnet for a service \
+                 endpoint gateway.",
+            )
+            .attribute(
+                AttributeSchema::required("subnet_srn", AttributeType::string())
+                    .with_description("SRN of the subnet (sakura.networking_suite.Subnet)")
+                    .create_only()
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("ip_address", AttributeType::string())
+                    .with_description("IPv4 address. Leave it out to get a free one")
+                    .create_only()
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("address_type", AttributeType::string())
+                    .with_description("Address type; only SERVICE_ENDPOINT_GATEWAY_ADDRESS")
+                    .with_default(Value::Concrete(ConcreteValue::String(
+                        "SERVICE_ENDPOINT_GATEWAY_ADDRESS".into(),
+                    )))
+                    .create_only()
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("ip_version", AttributeType::string())
+                    .with_description("IP version; only IPv4")
+                    .with_default(Value::Concrete(ConcreteValue::String("IPv4".into())))
+                    .create_only()
+                    .build(),
+            )
+            .attribute(networking_suite_srn("address"))
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}

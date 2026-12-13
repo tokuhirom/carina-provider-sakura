@@ -1,0 +1,27 @@
+# Networking Suite: a subnet group, a subnet in is1c, and an address
+# reserved for a service endpoint gateway.
+#
+# Build the provider with `mise run wasm` and fix the `source` path.
+
+provider sakura {
+  source       = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
+  # Run carina through `carina-sakura` to set this from your SAKURA profile.
+  bearer_token = env('SAKURA_BEARER_TOKEN')
+}
+
+let main = sakura.networking_suite.SubnetGroup {
+  name                    = 'main'
+  ipv4_address_range_cidr = '10.0.0.0/16'
+  region                  = 'is1'
+}
+
+let app = sakura.networking_suite.Subnet {
+  name                    = 'app'
+  subnet_group_srn        = main.srn
+  ipv4_address_range_cidr = '10.0.1.0/24'
+  zone                    = 'is1c'
+}
+
+let gateway = sakura.networking_suite.Address {
+  subnet_srn = app.srn
+}
