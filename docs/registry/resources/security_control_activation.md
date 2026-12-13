@@ -35,9 +35,40 @@ let activation = sakura.security_control.Activation {
   `import` block instead.
 - **Delete** turns Security Control off (`is_active = false`). SAKURA
   Cloud cannot remove an activation.
-- Destruction is **prevented by default**. To allow it, set
-  `prevent_destroy = false` in the resource's `directives`.
+- Destruction is **prevented by default**. To turn Security Control
+  off through Carina, opt out in two applies:
+
+  1. Add the directive and apply:
+
+     ```crn
+     let activation = sakura.security_control.Activation {
+       service_principal_id = '113700000000'
+
+       directives {
+         prevent_destroy = false
+       }
+     }
+     ```
+
+  2. Remove the resource and apply again.
+
+  Doing both in one change does not work, because Carina cannot read
+  the directive of a resource that is no longer declared. Setting
+  `is_active = false` instead turns Security Control off and keeps the
+  resource under management.
 
 ## Import
 
-The identifier is always `activation`.
+The identifier is always `activation`. Import the activation when
+Security Control is already on for the project:
+
+```crn
+import {
+  to = sakura.security_control.Activation 'activation'
+  id = 'activation'
+}
+
+let activation = sakura.security_control.Activation {
+  service_principal_id = '113700000000'
+}
+```

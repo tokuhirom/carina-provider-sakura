@@ -84,7 +84,7 @@ pub(crate) fn evaluation_rule() -> ValidatedResourceSchema {
             .attribute(
                 AttributeSchema::required("evaluation_rule_id", rule_id)
                     .create_only()
-                    .with_description("ID of the evaluation rule, for example server-no-public-ip")
+                    .with_description("Evaluation rule, for example server_no_public_ip")
                     .build(),
             )
             .attribute(
@@ -111,7 +111,7 @@ pub(crate) fn evaluation_rule() -> ValidatedResourceSchema {
                 AttributeSchema::optional("sites", string_list())
                     .with_description(
                         "Object storage sites to evaluate, for \
-                         objectstorage-bucket-encryption-enabled. Omit to evaluate every site",
+                         objectstorage_bucket_encryption_enabled. Omit to evaluate every site",
                     )
                     .build(),
             )

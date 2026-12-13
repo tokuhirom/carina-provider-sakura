@@ -102,15 +102,47 @@ avoid providers choosing between a false `not_created` and a lot of
 plumbing. We list and adopt an exact match, otherwise report
 `not_created` with a message.
 
-### Enum values that are not identifiers (2026-12-13)
+### Enum values that are not identifiers (2026-12-13, revised)
 
 SAKURA Cloud enum values are kebab-case (`server-no-public-ip`). The SDK
 refuses a closed enum with `DslTransform::HyphenToUnderscore`
 (`carina-plugin-sdk/src/lib.rs`,
 `schema_admission_rejects_a_closed_enum_transform_before_guest_serialization`),
-so we declare the raw values. The docs do not say how users then write
-such a value in `.crn` (a quoted string is assumed in our docs), or what
-the recommended shape is for kebab-case API enums.
+so we declare the raw values. Checked with `carina validate` and
+`carina plan` built from the pinned revision:
+
+- A quoted string (`evaluation_rule_id = 'server-no-public-ip'`) is
+  rejected: "expects an enum identifier, got a string literal". Our first
+  docs and example assumed it worked.
+- A bare identifier with underscores (`server_no_public_ip`, or
+  `EvaluationRuleId.server_no_public_ip`) is accepted, and the plan shows
+  and sends `server-no-public-ip`. This works without declaring
+  `dsl_aliases`, which is not documented anywhere we could find.
+- The error message lists the hyphenated spellings
+  (`sakura.security_control.EvaluationRule.EvaluationRuleId.server-no-public-ip`),
+  which do not parse (`-` becomes subtraction).
+- The fully qualified form with underscores, which the error message
+  presents as valid
+  (`sakura.security_control.EvaluationRule.EvaluationRuleId.server_no_public_ip`),
+  fails with "Undefined identifier `sakura`" for this third-party
+  provider. The `types-and-values` reference only shows `aws.` and
+  `awscc.` namespaces.
+
+A sentence in the schema guide on how API values with hyphens are
+spelled in `.crn`, and error messages that list only spellings that
+work, would have saved a broken example.
+
+### Third-party providers get no environment variables (2026-12-13)
+
+`build_sandboxed_wasi_ctx_for_store` in
+`carina-plugin-host/src/wasm_factory.rs` gives an untrusted (third-party)
+component only `SHARED_ENV_ALLOWLIST` (`HOME`, `RUST_LOG`); the AWS and
+GitHub providers get their own allowlists. So a provider cannot honour
+SDK-standard configuration variables such as
+`SAKURA_ENDPOINTS_SECURITY_CONTROL` or the service principal settings,
+and nothing tells the author: `std::env::var` simply returns nothing.
+The provider-writing guide could say so, and point to provider block
+attributes as the supported way to configure a provider.
 
 ### API discoverability papercuts (2026-12-13)
 

@@ -70,12 +70,20 @@ The provider will read the same settings as the SAKURA Cloud SDKs:
 | `SAKURA_TOKEN_ENDPOINT` | Token endpoint override (optional) |
 
 These settings take effect once Carina can pass SAKURA Cloud
-credentials to providers (see the status note above).
+credentials to providers (see the status note above). Carina does not
+pass environment variables to third-party providers today, so setting
+them has no effect yet.
 
 ## Endpoints
 
 | API | Default endpoint | Override variable |
 | --- | ---------------- | ----------------- |
 | Security Control | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/securitycontrol/1.0` | `SAKURA_ENDPOINTS_SECURITY_CONTROL` |
+
+The override variables are honoured only when the provider runs
+outside Carina (its tests). Carina passes no environment variables to
+third-party providers and limits the component to
+`secure.sakura.ad.jp`, so an override has no effect under `carina`
+yet.
 
 The provider block has no attributes yet.
