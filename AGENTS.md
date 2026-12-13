@@ -62,9 +62,12 @@ section to `CHANGELOG.md` on tagpr's release branch before merging it.
 
 - Docs, code comments, commit messages and PR text are written in English.
 - When Carina or SAKURA Cloud docs/specs make something hard, add a dated
-  entry with concrete references to `docs/feedback/carina.md` or
-  `docs/feedback/sakura-cloud.md`. Never contact upstream yourself; the
-  maintainer relays these.
+  entry with concrete references to `docs/feedback/carina.md` or to the
+  API's file under `docs/feedback/sakura-cloud/` (one file per API;
+  issues that span APIs go in its `README.md`). When the fix is clear,
+  also write it as a proposal there (problem, impact on IaC, suggested
+  API change) and list it in the README's table. Never contact upstream
+  yourself; the maintainer relays these.
 - Verify API behaviour with sakumock (`sacloud/sakumock`). Every new API
   call gets a test in `carina-provider-sakura/tests/` that runs against it.
 - API clients build unsigned requests only. Credentials are handled

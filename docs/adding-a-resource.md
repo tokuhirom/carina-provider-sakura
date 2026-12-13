@@ -173,7 +173,7 @@ the `Transport` sends them.
   builder. `create`, `read`, `update` and `resource_id` in the same
   module drive the provider the way Carina does.
 - If sakumock does not implement the API, say so in the PR and add the
-  gap to [the SAKURA Cloud feedback](feedback/sakura-cloud.md) under a
+  gap to [the SAKURA Cloud feedback](feedback/sakura-cloud/tooling.md) under a
   sakumock heading.
 
 - **End-to-end tests** in `e2e/` load the built component into Carina's
@@ -238,7 +238,8 @@ finished.
 
 If the API spec, the SAKURA Cloud docs, sakumock or Carina made the
 resource harder than it should be, add a dated entry with references to
-[feedback/sakura-cloud.md](feedback/sakura-cloud.md) or
+the API's file under [feedback/sakura-cloud/](feedback/sakura-cloud/README.md)
+(with a proposal when the fix is clear) or
 [feedback/carina.md](feedback/carina.md). Record decisions with lasting
 consequences as an ADR under `docs/adr/`.
 
