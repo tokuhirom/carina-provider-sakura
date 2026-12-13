@@ -5,9 +5,25 @@ use carina_plugin_sdk::core::provider_text::ProviderDiagnostic;
 use carina_plugin_sdk::core::resource::{ConcreteValue, Value};
 use carina_plugin_sdk::core::schema::{
     AttributeSchema, AttributeType, FieldGroup, FieldGroupKind, ResourceSchema, StructField,
-    TypeIdentity, ValidatedResourceSchema,
+    TypeIdentity, ValidatedConfigSchema, ValidatedResourceSchema,
 };
 use carina_plugin_sdk::expect_diagnostic;
+
+/// Attributes of the `provider sakura { ... }` block.
+///
+/// `bearer_token` is the SAKURA Cloud access token that `carina-sakura`
+/// obtains from a service principal key (ADR 0007).
+pub(crate) fn provider_config() -> ValidatedConfigSchema {
+    ValidatedConfigSchema::validate(
+        [(
+            crate::ATTR_BEARER_TOKEN.to_string(),
+            AttributeType::string(),
+        )]
+        .into_iter()
+        .collect(),
+    )
+    .expect("the provider config schema is valid")
+}
 
 /// `sakura.security_control.Activation`.
 pub(crate) const ACTIVATION: &str = "security_control.Activation";

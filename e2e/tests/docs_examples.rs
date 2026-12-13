@@ -46,16 +46,25 @@ fn crn_blocks(markdown: &str) -> Vec<(usize, String)> {
     blocks
 }
 
-/// Point any `provider sakura { … }` block at the local component.
+/// Point any `provider sakura { … }` block at the local component, keeping
+/// its other attributes (such as `bearer_token = env(...)`).
 fn with_local_provider(source: &str) -> String {
     let Some(start) = source.find("provider sakura {") else {
         return format!("{PROVIDER_BLOCK}\n{source}");
     };
     let end = start + source[start..].find("\n}").expect("closed provider block") + 2;
+    let kept: String = source[start..end]
+        .lines()
+        .skip(1)
+        .filter(|line| {
+            let key = line.trim_start();
+            !(key.starts_with("source") || key.starts_with("version") || key == "}")
+        })
+        .map(|line| format!("{line}\n"))
+        .collect();
     format!(
-        "{}{}{}",
+        "{}provider sakura {{\n  source = 'file://provider.wasm'\n{kept}}}{}",
         &source[..start],
-        PROVIDER_BLOCK.trim_end(),
         &source[end..]
     )
 }
@@ -119,6 +128,8 @@ fn run(carina: &Path, dir: &Path, args: &[&str]) -> Result<String, String> {
         .args(args)
         .current_dir(dir)
         .env("CARINA_ACCEPT_EGRESS", "file://provider.wasm")
+        // What `carina-sakura` exports; documented provider blocks read them.
+        .env("SAKURA_BEARER_TOKEN", "docs-access-token")
         .env("NO_COLOR", "1")
         // Snippets read secrets with `secret(env('...'))`; Carina
         // rejects an unset variable at validate time.

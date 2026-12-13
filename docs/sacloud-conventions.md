@@ -82,11 +82,12 @@ choosing the profile itself, sacloud-sdk-go uses a CLI flag, then
 
 | Convention | Status | Notes |
 | ---------- | ------ | ----- |
-| Service principal keys, RFC 7523, SDK's JWT claims and token caching | Designed, not usable yet | [ADR 0002](adr/0002-service-principal-keys-only.md). Carina has no way to register SAKURA Cloud credentials. |
-| Service principal key preferred; API keys refused with a clear message | Designed | We go further than the guide and never use API keys. |
-| Read credentials from `SAKURA_*` environment variables | Blocked by Carina | Third-party components only see `HOME` and `RUST_LOG`. |
-| Read credentials from profiles (v1, then v0), selected by `SAKURA_PROFILE` / `current` | Blocked by Carina | The component cannot read the profile or the variables, and must not hold a private key the host cannot redact. Proposed: the Carina host reads the profile and exchanges the token ([ADR 0006](adr/0006-credentials-from-sakura-profiles.md)). |
-| Precedence: explicit config, environment, profile, default | Adopted in the design | ADR 0006. Secrets never go in the provider block; at most a non-secret `profile` attribute, added once the host can act on it. |
+| Service principal keys, RFC 7523, SDK's JWT claims and token caching | Followed, by sacloud-sdk-go | `carina-sakura` uses `saclient` ([ADR 0007](adr/0007-credentials-through-provider-block.md), [ADR 0008](adr/0008-wrapper-in-go.md)). The component only sends the resulting token. |
+| Service principal key preferred; API keys refused with a clear message | Followed | We go further than the guide and never use API keys. `carina-sakura` rejects API-key-only setups. |
+| Read credentials from `SAKURA_*` environment variables | Followed, in `carina-sakura` | The component sees no variables; the wrapper reads them through the SDK. |
+| Read credentials from profiles (v1, then v0), selected by `SAKURA_PROFILE` / `current` | Followed, in `carina-sakura` | Through the SDK. Host-side reading ([ADR 0006](adr/0006-credentials-from-sakura-profiles.md)) stays a long-term proposal. |
+| Precedence: explicit config, environment, profile, default | Followed | The SDK's precedence; an explicit `SAKURA_BEARER_TOKEN` wins. |
+| Provider block attribute names | `bearer_token` | Not `access_token`, which means the API key ID in SAKURA Cloud's conventions. |
 | `SAKURA_ENDPOINTS_<SERVICE>` and profile `endpoints` | Native tests only | Under Carina the variables do not reach the component and egress is fixed to `secure.sakura.ad.jp`. |
 | Snake_case service keys | Followed | Client modules and endpoint variables use the guide's keys. Resource prefixes use terraform-provider-sakura's service names, which differ for some services (`simple_mq`, `secret_manager`); see [ADR 0007](adr/0007-name-resources-after-terraform.md). |
 | OpenAPI from the portal, generated clients | Followed | `openapi/` and `xtask` ([ADR 0003](adr/0003-generate-api-clients-in-repo.md)). |

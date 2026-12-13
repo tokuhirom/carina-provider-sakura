@@ -274,3 +274,15 @@ Entries are dated (JST).
   `current`. We followed sacloud-sdk-go `common/saclient` (flag >
   `SAKURA_PROFILE` > tool attribute > `current` > `default`); stating
   this in the guide would keep third-party tools consistent.
+
+## sacloud-sdk-go
+
+- **No `current` file means no profile, not `default` (2026-12-13).**
+  The profile guide says the default profile name is `default`, but
+  sacloud-sdk-go v0.9.1 (`common/saclient/parameter.go`,
+  `populateProfileName`) loads a profile only when a flag,
+  `SAKURA_PROFILE`, a Terraform attribute or a `current` file names one.
+  A user with only `~/.config/sakura/default/config.yaml` gets no
+  credentials. `carina-sakura` works around it by setting
+  `SAKURA_PROFILE=default` for the SDK when `default` exists and nothing
+  else selects a profile.

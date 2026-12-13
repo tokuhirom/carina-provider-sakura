@@ -208,8 +208,9 @@ carina plan .
 carina fmt --check .
 ```
 
-`apply` and `plan` against existing state need credentials, which
-Carina cannot pass to this provider yet (see [design.md](design.md)).
+`apply` and `plan` against existing state need credentials: run them
+through `carina-sakura` with a service principal key (see
+[registry/index.md](registry/index.md#authentication)).
 
 ## 8. Document it
 

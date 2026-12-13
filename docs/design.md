@@ -22,43 +22,56 @@ CarinaProvider impl (lib.rs)           resource dispatch, Carina protocol
   `openapi/` ([ADR 0003](adr/0003-generate-api-clients-in-repo.md));
   regenerate with `mise run codegen`.
 - **Transport** is the only place that touches credentials. In the
-  Carina host it is `HostTransport`; tests use a transport that signs
-  with sakumock's dummy credentials and sends with a native HTTP client.
+  Carina host it is `HostTransport` (`BearerTokenTransport` over the
+  SDK's wasi:http); tests use a transport that signs with sakumock's dummy
+  credentials and sends with a native HTTP client.
 - **Resource modules** map between Carina values and API models and pick
   the correct create verdict (`not_created`, `succeeded`, or an
   identifier-reported failure when the outcome is unknown).
 
-## Credentials (blocked upstream)
+## Credentials
 
 The provider authenticates with service principal keys only
 ([ADR 0002](adr/0002-service-principal-keys-only.md)): a JWT signed with
 the service principal's RSA private key is exchanged for a temporary
-bearer token (RFC 7523), which is sent as `Authorization: Bearer …`.
+access token (RFC 7523), which is sent as `Authorization: Bearer …`.
+
+Who does what is decided in
+[ADR 0007](adr/0007-credentials-through-provider-block.md) and
+[ADR 0008](adr/0008-wrapper-in-go.md):
+
+```
+SAKURA_* variables / SAKURA profile
+  └─ carina-sakura (Go, cmd/carina-sakura)  sacloud-sdk-go loads the key,
+       │                                    signs and exchanges it, and
+       │                                    sets SAKURA_BEARER_TOKEN;
+       │                                    then execs carina
+       └─ carina CLI                        evaluates
+            │                               bearer_token = env('SAKURA_BEARER_TOKEN')
+            └─ component: initialize(attrs)
+                 └─ BearerTokenTransport (transport.rs)
+                      registers the token with the host once,
+                      sends every request with it; 401 -> "run
+                      carina-sakura again"
+```
+
+- `BearerTokenTransport<S: BearerSender>` owns the token. `BearerSender`
+  is the seam to the SDK: in the component it registers the value with
+  the host (the SDK's GitHub-token material, its only bearer kind, whose
+  only effect is redaction) and sends over wasi:http. Native tests plug in
+  a plain HTTP client.
+- The component never sees the private key and cannot refresh the
+  token; a run that outlives the token fails with a clear message.
+- Provider block values are in plain text in `carina plan --json` and saved
+  plans until Carina protects them; `secret()` is not allowed in provider
+  configuration. See [feedback/carina.md](feedback/carina.md).
+
 Configuration follows SAKURA Cloud's shared conventions
-([sacloud-conventions.md](sacloud-conventions.md)): the `SAKURA_*`
-variables of sacloud-sdk-go (`SAKURA_SERVICE_PRINCIPAL_ID`,
-`SAKURA_SERVICE_PRINCIPAL_KEY_KID`, `SAKURA_PRIVATE_KEY` /
-`SAKURA_PRIVATE_KEY_PATH`, `SAKURA_TOKEN_ENDPOINT`), then the selected
-SAKURA Cloud profile's `credentials` section
-([ADR 0006](adr/0006-credentials-from-sakura-profiles.md)).
-
-Carina's plugin SDK only transmits requests through `RegisteredRequest`,
-which only the SDK can mint from credential material registered with the
-host for redaction. At the pinned revision the material variants are
-`aws-session` and `github-token`. There is no SAKURA Cloud variant, and
-sending unregistered secrets would bypass the host's redaction of errors
-and diagnostics.
-
-Until Carina supports SAKURA Cloud credentials, `HostTransport` refuses
-every request with a clear error, and the provider is exercised only
-through native tests against sakumock. The upstream change this project
-would ask Carina for (relayed by the maintainer; this repository does not
-file anything upstream itself) is host-resolved SAKURA Cloud credentials,
-analogous to Carina's AWS world: the host reads the service principal
-settings from the environment and the SAKURA Cloud profile (as the AWS
-world reads `~/.aws/config`), performs and caches the token exchange, and the SDK exposes a registered bearer token
-whose `authorize` sets `Authorization: Bearer …`. See ADR 0002 for the
-alternative.
+([sacloud-conventions.md](sacloud-conventions.md)), implemented by
+sacloud-sdk-go in the wrapper. Host-resolved credentials
+([ADR 0006](adr/0006-credentials-from-sakura-profiles.md)) remain the
+preferred long-term shape and are kept as a proposal for the maintainer
+to relay.
 
 ## Endpoints
 
@@ -79,9 +92,8 @@ The override variable is the one the SAKURA Cloud SDKs and `sakumock env`
 use. It only works in native tests: the Carina host gives third-party
 components no environment variables (`SHARED_ENV_ALLOWLIST` in
 `carina-plugin-host/src/wasm_factory.rs` is `HOME` and `RUST_LOG`), so
-under `carina` the provider always uses the default endpoint. The
-same applies to the service principal settings above, which is one
-more reason credentials have to be resolved by the host. The component declares `secure.sakura.ad.jp` as its only egress
+under `carina` the provider always uses the default endpoint.
+Credentials come through the provider block instead (see above). The component declares `secure.sakura.ad.jp` as its only egress
 host. The Carina host also denies loopback destinations, so a component
 cannot reach a local sakumock through `carina` itself. The native tests
 cover the provider logic, and the end-to-end tests in [e2e/](../e2e/README.md)
