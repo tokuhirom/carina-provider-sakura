@@ -49,6 +49,13 @@ merge commit. Things that matter here:
   `v0.0.1`; add the `tagpr:minor` label to it (or edit the version in it)
   to release `v0.1.0` instead.
 - `.github/release.yml` defines the release-note categories.
+- Amendment (2026-12-13, maintainer's rule): a pull request that adds
+  support for a new SAKURA Cloud service bumps the minor version. Such
+  pull requests carry the `minor` label (`.tagpr` `minorLabels`); tagpr
+  sees it on the merged pull request and adds `tagpr:minor` to the
+  release pull request. Other changes stay patch releases. The label is
+  set when the pull request is opened, or added later while it is
+  unreleased.
 
 ## Consequences
 
