@@ -19,6 +19,9 @@ fn resource_schemas_validate() {
             "kms.Key",
             "secret_manager.Vault",
             "secret_manager.Secret",
+            "simple_notification.Destination",
+            "simple_notification.Group",
+            "simple_notification.Routing",
         ]
     );
 }

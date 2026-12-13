@@ -28,12 +28,16 @@ the Carina plugin SDK (Carina v0.18.0, protocol 28). See
 | [`sakura.kms.Key`](docs/registry/resources/kms_key.md) | A KMS encryption key and whether it can be used |
 | [`sakura.secret_manager.Vault`](docs/registry/resources/secret_manager_vault.md) | A Secret Manager vault, encrypted with a KMS key |
 | [`sakura.secret_manager.Secret`](docs/registry/resources/secret_manager_secret.md) | A secret in a Secret Manager vault |
+| [`sakura.simple_notification.Destination`](docs/registry/resources/simple_notification_destination.md) | A Simple Notification email address or webhook URL |
+| [`sakura.simple_notification.Group`](docs/registry/resources/simple_notification_group.md) | The destinations a Simple Notification is sent to |
+| [`sakura.simple_notification.Routing`](docs/registry/resources/simple_notification_routing.md) | Which notifications of a service reach a group |
 
 Start with the [provider overview](docs/registry/index.md) (installing,
 authentication, endpoints) and the
 examples for [Security Control](examples/security-control/main.crn),
-[SimpleMQ](examples/simple-mq/main.crn) and
-[KMS and Secret Manager](examples/secret-manager/main.crn).
+[SimpleMQ](examples/simple-mq/main.crn),
+[KMS and Secret Manager](examples/secret-manager/main.crn) and
+[Simple Notification](examples/simple-notification/main.crn).
 Contributors adding resources should read
 [docs/adding-a-resource.md](docs/adding-a-resource.md).
 

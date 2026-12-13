@@ -35,6 +35,15 @@ KMS (鍵管理) holds encryption keys, and Secret Manager
 | [sakura.secret_manager.Vault](resources/secret_manager_vault.md) | A vault for secrets, encrypted with a KMS key |
 | [sakura.secret_manager.Secret](resources/secret_manager_secret.md) | A secret in a vault, and its current value |
 
+Simple Notification (シンプル通知) sends notifications by email or
+webhook.
+
+| Resource | What it manages |
+| -------- | --------------- |
+| [sakura.simple_notification.Destination](resources/simple_notification_destination.md) | An email address or webhook URL |
+| [sakura.simple_notification.Group](resources/simple_notification_group.md) | The destinations a notification is sent to |
+| [sakura.simple_notification.Routing](resources/simple_notification_routing.md) | Which notifications of a service reach a group |
+
 ## Installing
 
 Install a release from
@@ -116,6 +125,7 @@ them has no effect yet.
 | SimpleMQ queues | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_SIMPLE_MQ_QUEUE` |
 | KMS | `https://secure.sakura.ad.jp/cloud/zone/tk1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_KMS` |
 | Secret Manager | `https://secure.sakura.ad.jp/cloud/zone/tk1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_SECRETMANAGER` |
+| Simple Notification | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_SIMPLE_NOTIFICATION` |
 
 The override variables are honoured only when the provider runs
 outside Carina (its tests). Carina passes no environment variables to

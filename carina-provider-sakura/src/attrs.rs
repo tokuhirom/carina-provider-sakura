@@ -110,6 +110,22 @@ impl Attrs {
         }
     }
 
+    /// A list of nested blocks (a list of struct attribute).
+    pub(crate) fn object_list(&self, key: &str) -> Result<Option<Vec<Attrs>>, ProviderError> {
+        match self.get(key) {
+            None => Ok(None),
+            Some(Json::Array(items)) => items
+                .iter()
+                .map(|item| match item {
+                    Json::Object(map) => Ok(Attrs(map.clone())),
+                    _ => Err(invalid(format!("{key} must be a list of blocks"))),
+                })
+                .collect::<Result<Vec<_>, _>>()
+                .map(Some),
+            Some(_) => Err(invalid(format!("{key} must be a list of blocks"))),
+        }
+    }
+
     pub(crate) fn contains(&self, key: &str) -> bool {
         self.get(key).is_some()
     }
