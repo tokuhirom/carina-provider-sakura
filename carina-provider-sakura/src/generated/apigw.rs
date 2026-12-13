@@ -15,7 +15,6 @@ pub mod types {
         ::serde::Deserialize,
         ::serde::Serialize,
         Clone,
-        Copy,
         Debug,
         Eq,
         Hash,
@@ -31,7 +30,6 @@ pub mod types {
         ::serde::Deserialize,
         ::serde::Serialize,
         Clone,
-        Copy,
         Debug,
         Default,
         Eq,
@@ -399,34 +397,59 @@ pub mod types {
         ::serde::Deserialize,
         ::serde::Serialize,
         Clone,
-        Copy,
         Debug,
+        Default,
         Eq,
         Hash,
         Ord,
         PartialEq,
         PartialOrd
     )]
-    #[serde(untagged)]
-    pub enum Certificate {
-        Variant0(CertificateVariant0),
-        Variant1(CertificateVariant1),
-        Variant2(CertificateVariant2),
-    }
-    impl ::std::convert::From<CertificateVariant0> for Certificate {
-        fn from(value: CertificateVariant0) -> Self {
-            Self::Variant0(value)
-        }
-    }
-    impl ::std::convert::From<CertificateVariant1> for Certificate {
-        fn from(value: CertificateVariant1) -> Self {
-            Self::Variant1(value)
-        }
-    }
-    impl ::std::convert::From<CertificateVariant2> for Certificate {
-        fn from(value: CertificateVariant2) -> Self {
-            Self::Variant2(value)
-        }
+    pub struct Certificate {
+        ///作成日時
+        #[serde(
+            rename = "createdAt",
+            default,
+            deserialize_with = "::json_serde::deserialize_some",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub created_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
+        ///ECDSA証明書情報
+        #[serde(
+            default,
+            deserialize_with = "::json_serde::deserialize_some",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub ecdsa: ::std::option::Option<CertificateDetails>,
+        ///Entityを識別するためのID
+        #[serde(
+            default,
+            deserialize_with = "::json_serde::deserialize_some",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub id: ::std::option::Option<::uuid::Uuid>,
+        ///証明書の識別名<br>証明書名はUnicode文字、数字、ハイフン、アンダースコア、ピリオドのみ許可
+        #[serde(
+            default,
+            deserialize_with = "::json_serde::deserialize_some",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub name: ::std::option::Option<Name>,
+        ///RSA証明書情報
+        #[serde(
+            default,
+            deserialize_with = "::json_serde::deserialize_some",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub rsa: ::std::option::Option<CertificateDetails>,
+        ///更新日時
+        #[serde(
+            rename = "updatedAt",
+            default,
+            deserialize_with = "::json_serde::deserialize_some",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub updated_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
     }
     ///`CertificateAutoIssueLimit`
     #[derive(
@@ -577,51 +600,6 @@ pub mod types {
         #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
         pub certificates: ::std::vec::Vec<Certificate>,
     }
-    ///`CertificateVariant0`
-    #[derive(
-        ::serde::Deserialize,
-        ::serde::Serialize,
-        Clone,
-        Copy,
-        Debug,
-        Eq,
-        Hash,
-        Ord,
-        PartialEq,
-        PartialOrd
-    )]
-    #[serde(deny_unknown_fields)]
-    pub enum CertificateVariant0 {}
-    ///`CertificateVariant1`
-    #[derive(
-        ::serde::Deserialize,
-        ::serde::Serialize,
-        Clone,
-        Copy,
-        Debug,
-        Eq,
-        Hash,
-        Ord,
-        PartialEq,
-        PartialOrd
-    )]
-    #[serde(deny_unknown_fields)]
-    pub enum CertificateVariant1 {}
-    ///`CertificateVariant2`
-    #[derive(
-        ::serde::Deserialize,
-        ::serde::Serialize,
-        Clone,
-        Copy,
-        Debug,
-        Eq,
-        Hash,
-        Ord,
-        PartialEq,
-        PartialOrd
-    )]
-    #[serde(deny_unknown_fields)]
-    pub enum CertificateVariant2 {}
     ///`CertificatesAcme`
     #[derive(
         ::serde::Deserialize,
@@ -1143,39 +1121,89 @@ pub mod types {
         ::serde::Deserialize,
         ::serde::Serialize,
         Clone,
-        Copy,
         Debug,
+        Default,
         Eq,
         Hash,
         Ord,
         PartialEq,
         PartialOrd
     )]
-    #[serde(untagged)]
-    pub enum GetCertificatesCertificatesItem {
-        Variant0(GetCertificatesCertificatesItemVariant0),
-        Variant1(GetCertificatesCertificatesItemVariant1),
-        Variant2(GetCertificatesCertificatesItemVariant2),
+    pub struct GetCertificatesCertificatesItem {
+        ///作成日時
+        #[serde(
+            rename = "createdAt",
+            default,
+            deserialize_with = "::json_serde::deserialize_some",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub created_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
+        ///ECDSA証明書情報
+        #[serde(
+            default,
+            deserialize_with = "::json_serde::deserialize_some",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub ecdsa: ::std::option::Option<CertificateDetails>,
+        ///Entityを識別するためのID
+        #[serde(
+            default,
+            deserialize_with = "::json_serde::deserialize_some",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub id: ::std::option::Option<::uuid::Uuid>,
+        ///証明書の識別名<br>証明書名はUnicode文字、数字、ハイフン、アンダースコア、ピリオドのみ許可
+        #[serde(
+            default,
+            deserialize_with = "::json_serde::deserialize_some",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub name: ::std::option::Option<Name>,
+        ///RSA証明書情報
+        #[serde(
+            default,
+            deserialize_with = "::json_serde::deserialize_some",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub rsa: ::std::option::Option<CertificateDetails>,
+        /**証明書の Subject Alternative Name (SAN) に設定するドメイン一覧 ワイルドカードドメイン（*.example.com）は指定不可
+*/
+        #[serde(default, skip_serializing_if = "::std::vec::Vec::is_empty")]
+        pub sans: ::std::vec::Vec<::std::string::String>,
+        ///証明書の状態
+        #[serde(
+            default,
+            deserialize_with = "::json_serde::deserialize_some",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub status: ::std::option::Option<GetCertificatesCertificatesItemStatus>,
+        /**status が issuance_failed・renewal_failed の場合、詳細なステータスメッセージが返却される。
+*/
+        #[serde(
+            rename = "statusMessage",
+            default,
+            deserialize_with = "::json_serde::deserialize_some",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub status_message: ::std::option::Option<::std::string::String>,
+        ///証明書のタイプ
+        #[serde(
+            rename = "type",
+            default,
+            deserialize_with = "::json_serde::deserialize_some",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub type_: ::std::option::Option<GetCertificatesCertificatesItemType>,
+        ///更新日時
+        #[serde(
+            rename = "updatedAt",
+            default,
+            deserialize_with = "::json_serde::deserialize_some",
+            skip_serializing_if = "::std::option::Option::is_none"
+        )]
+        pub updated_at: ::std::option::Option<::chrono::DateTime<::chrono::offset::Utc>>,
     }
-    impl ::std::convert::From<GetCertificatesCertificatesItemVariant0>
-    for GetCertificatesCertificatesItem {
-        fn from(value: GetCertificatesCertificatesItemVariant0) -> Self {
-            Self::Variant0(value)
-        }
-    }
-    impl ::std::convert::From<GetCertificatesCertificatesItemVariant1>
-    for GetCertificatesCertificatesItem {
-        fn from(value: GetCertificatesCertificatesItemVariant1) -> Self {
-            Self::Variant1(value)
-        }
-    }
-    impl ::std::convert::From<GetCertificatesCertificatesItemVariant2>
-    for GetCertificatesCertificatesItem {
-        fn from(value: GetCertificatesCertificatesItemVariant2) -> Self {
-            Self::Variant2(value)
-        }
-    }
-    ///`GetCertificatesCertificatesItemVariant0`
+    ///証明書の状態
     #[derive(
         ::serde::Deserialize,
         ::serde::Serialize,
@@ -1188,9 +1216,66 @@ pub mod types {
         PartialEq,
         PartialOrd
     )]
-    #[serde(deny_unknown_fields)]
-    pub enum GetCertificatesCertificatesItemVariant0 {}
-    ///`GetCertificatesCertificatesItemVariant1`
+    pub enum GetCertificatesCertificatesItemStatus {
+        #[serde(rename = "valid")]
+        Valid,
+        #[serde(rename = "expired")]
+        Expired,
+        #[serde(rename = "issuing")]
+        Issuing,
+        #[serde(rename = "renewing")]
+        Renewing,
+        #[serde(rename = "issuance_failed")]
+        IssuanceFailed,
+        #[serde(rename = "renewal_failed")]
+        RenewalFailed,
+    }
+    impl ::std::convert::TryFrom<&str> for GetCertificatesCertificatesItemStatus {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String>
+    for GetCertificatesCertificatesItemStatus {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::fmt::Display for GetCertificatesCertificatesItemStatus {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::Valid => f.write_str("valid"),
+                Self::Expired => f.write_str("expired"),
+                Self::Issuing => f.write_str("issuing"),
+                Self::Renewing => f.write_str("renewing"),
+                Self::IssuanceFailed => f.write_str("issuance_failed"),
+                Self::RenewalFailed => f.write_str("renewal_failed"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for GetCertificatesCertificatesItemStatus {
+        type Err = self::error::ConversionError;
+        fn from_str(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "valid" => Ok(Self::Valid),
+                "expired" => Ok(Self::Expired),
+                "issuing" => Ok(Self::Issuing),
+                "renewing" => Ok(Self::Renewing),
+                "issuance_failed" => Ok(Self::IssuanceFailed),
+                "renewal_failed" => Ok(Self::RenewalFailed),
+                _ => Err("invalid value".into()),
+            }
+        }
+    }
+    ///証明書のタイプ
     #[derive(
         ::serde::Deserialize,
         ::serde::Serialize,
@@ -1203,23 +1288,49 @@ pub mod types {
         PartialEq,
         PartialOrd
     )]
-    #[serde(deny_unknown_fields)]
-    pub enum GetCertificatesCertificatesItemVariant1 {}
-    ///`GetCertificatesCertificatesItemVariant2`
-    #[derive(
-        ::serde::Deserialize,
-        ::serde::Serialize,
-        Clone,
-        Copy,
-        Debug,
-        Eq,
-        Hash,
-        Ord,
-        PartialEq,
-        PartialOrd
-    )]
-    #[serde(deny_unknown_fields)]
-    pub enum GetCertificatesCertificatesItemVariant2 {}
+    pub enum GetCertificatesCertificatesItemType {
+        #[serde(rename = "auto")]
+        Auto,
+        #[serde(rename = "manual")]
+        Manual,
+    }
+    impl ::std::convert::TryFrom<&str> for GetCertificatesCertificatesItemType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String>
+    for GetCertificatesCertificatesItemType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::fmt::Display for GetCertificatesCertificatesItemType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::Auto => f.write_str("auto"),
+                Self::Manual => f.write_str("manual"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for GetCertificatesCertificatesItemType {
+        type Err = self::error::ConversionError;
+        fn from_str(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "auto" => Ok(Self::Auto),
+                "manual" => Ok(Self::Manual),
+                _ => Err("invalid value".into()),
+            }
+        }
+    }
     ///`GetCertificatesResponse`
     #[derive(
         ::serde::Deserialize,

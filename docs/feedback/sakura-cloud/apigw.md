@@ -28,7 +28,20 @@
 
 **提案**：`PUT` を「送った内容で丸ごと置き換える」意味にするか、種類ごとの `DELETE`（例：`DELETE /users/{userId}/authentication/basicAuth`）を用意してください。どちらの動作かを仕様に明記してください。
 
+<a id="apigw-replace-certificate"></a>
+
+### 証明書の RSA・ECDSA の組を削除できるようにし、名前だけを変えられるようにする
+
+**問題**：`PUT /certificates/{certificateId}` は `name` と、`rsa`・`ecdsa` の少なくとも一方を必須としています（`anyOf`）。送らなかった組は残るようで（仕様に書かれておらず、sakumock も残します）、片方の組を削除する方法がありません。また、証明書と秘密鍵は `writeOnly` で取得できないため、名前だけを変えたいときにも PEM を送り直す必要があります。
+
+**IaC への影響**：IaC ツールは state に秘密鍵を平文で持たない（このプロバイダはハッシュだけを持ちます）ため、名前の変更だけのために PEM を送れません。このプロバイダは `name` を作成時のみ（変えると作り直し）にし、組の削除は拒否しています。証明書を作り直すと ID が変わり、ドメインの付け替えが必要になります。
+
+**提案**：`PUT` で `rsa`・`ecdsa` を省略したときは既存の組を残すことを仕様に明記し、`name` だけの更新を許してください。組の削除には `null` を送る、または組ごとの `DELETE` を用意してください。
+
 ## 観察記録
+- **`Certificate` の `anyOf` が `required` だけの組み合わせ（2026-12-13）**：`Certificate` は `allOf` の中に `anyOf: [{required: [name, rsa]}, {required: [name, ecdsa]}, {required: [name, rsa, ecdsa]}]` を持ちます。JSON Schema としては正しいものの、typify はこれを中身のない型にしてしまい、証明書の一覧を一件も読めませんでした。このプロバイダの生成器は、`required` だけを並べた `anyOf`・`oneOf` を捨てて対処しています（必須の組み合わせの検査は API に任せます）。
+- **ドメインと証明書に単体の取得 API がない（2026-12-13）**：`GET /domains/{domainId}` と `GET /certificates/{certificateId}` がなく、一覧から ID で探すしかありません。数が多いと読み取りのたびに全件を取得することになります。
+- **ドメインの `PUT` で `certificateId` を省略したときの扱いが書かれていない（2026-12-13）**：証明書を外せるのか、残るのかが仕様にありません（sakumock では外れます）。このプロバイダは、設定から外されたときに省略して送っています。
 
 - **ルート認可のリクエストが判別子のない `oneOf`（2026-12-13）**：`RouteAuthorizationDetail` は `isACLEnabled: false` だけのものと、`isACLEnabled: true` と `groups` を持つものの `oneOf` で、`discriminator` がありません。`isACLEnabled` の `enum` で区別はできますが、生成されたクライアント（typify）は先頭の型として読んでしまい、`groups` を捨てます。このプロバイダはリクエストの型を直接組み立てて回避しています。`isACLEnabled` を `discriminator` として書くと、生成ツールで正しく扱えます。
 - **JWT の `key` も機密扱いになっている（2026-12-13）**：`Jwt.key` には `x-oapi-codegen-extra-tags: {mask: "true"}` が付いていますが、`writeOnly` ではなく、取得 API でも返ります。このプロバイダは `key` を秘密ではない値（state に平文で残る値）として扱っています。`key` が秘密かどうかを仕様に書いてください。

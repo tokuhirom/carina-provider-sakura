@@ -41,6 +41,8 @@ fn resource_schemas_validate() {
             "apigw.Route",
             "apigw.Group",
             "apigw.User",
+            "apigw.Domain",
+            "apigw.Cert",
         ]
     );
 }

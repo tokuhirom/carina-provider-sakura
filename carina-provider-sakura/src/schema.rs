@@ -1304,6 +1304,10 @@ pub(crate) const APIGW_ROUTE: &str = "apigw.Route";
 pub(crate) const APIGW_GROUP: &str = "apigw.Group";
 /// `sakura.apigw.User`.
 pub(crate) const APIGW_USER: &str = "apigw.User";
+/// `sakura.apigw.Domain`.
+pub(crate) const APIGW_DOMAIN: &str = "apigw.Domain";
+/// `sakura.apigw.Cert`.
+pub(crate) const APIGW_CERT: &str = "apigw.Cert";
 
 /// Every HTTP method, the API's default for routes and CORS.
 pub(crate) const APIGW_ALL_METHODS: [&str; 9] = [
@@ -1758,6 +1762,117 @@ pub(crate) fn apigw_user() -> ValidatedResourceSchema {
                     .with_description("User ID assigned by SAKURA Cloud")
                     .build(),
             )
+            .attribute(
+                AttributeSchema::provider_populated("created_at", AttributeType::string())
+                    .with_description("Creation time (RFC 3339)")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn apigw_domain() -> ValidatedResourceSchema {
+    expect_diagnostic(
+        ResourceSchema::new(APIGW_DOMAIN)
+            .with_description(
+                "API Gateway custom domain: a host name that routes can be served at.",
+            )
+            .attribute(
+                AttributeSchema::required("domain_name", AttributeType::string())
+                    .create_only()
+                    .with_description("Domain name, in lower case. Changing it replaces the domain")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("certificate_id", AttributeType::string())
+                    .with_description(
+                        "ID of the certificate (sakura.apigw.Cert) served for the domain",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("domain_id", AttributeType::string())
+                    .with_description("Domain ID assigned by SAKURA Cloud")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("certificate_name", AttributeType::string())
+                    .with_description("Name of the certificate")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("created_at", AttributeType::string())
+                    .with_description("Creation time (RFC 3339)")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn apigw_cert() -> ValidatedResourceSchema {
+    let pair = |name: &str| {
+        AttributeType::struct_(
+            name,
+            vec![
+                StructField::required("cert", AttributeType::string())
+                    .write_only()
+                    .with_description(
+                        "Certificate chain in PEM. Never read back; write it with secret(...)",
+                    )
+                    .build(),
+                StructField::required("key", AttributeType::string())
+                    .write_only()
+                    .with_description(
+                        "Private key in PEM. Never read back; write it with secret(...)",
+                    )
+                    .build(),
+            ],
+        )
+    };
+    let expiry = |name: &str, d: &str| {
+        AttributeSchema::provider_populated(name, AttributeType::string())
+            .with_description(d)
+            .build()
+    };
+    expect_diagnostic(
+        ResourceSchema::new(APIGW_CERT)
+            .with_description(
+                "API Gateway certificate: an uploaded TLS certificate for custom domains.",
+            )
+            .attribute(
+                AttributeSchema::required("name", AttributeType::string())
+                    .create_only()
+                    .with_description(
+                        "Certificate name: letters, digits, hyphens, underscores and periods. \
+                         Changing it replaces the certificate",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("rsa", pair("RsaCertificate"))
+                    .with_description("RSA certificate and key")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("ecdsa", pair("EcdsaCertificate"))
+                    .with_description("ECDSA certificate and key")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("certificate_id", AttributeType::string())
+                    .with_description("Certificate ID assigned by SAKURA Cloud")
+                    .build(),
+            )
+            .attribute(expiry(
+                "rsa_expired_at",
+                "When the RSA certificate expires (RFC 3339)",
+            ))
+            .attribute(expiry(
+                "ecdsa_expired_at",
+                "When the ECDSA certificate expires (RFC 3339)",
+            ))
             .attribute(
                 AttributeSchema::provider_populated("created_at", AttributeType::string())
                     .with_description("Creation time (RFC 3339)")
