@@ -22,6 +22,9 @@ fn resource_schemas_validate() {
             "simple_notification.Destination",
             "simple_notification.Group",
             "simple_notification.Routing",
+            "eventbus.ProcessConfiguration",
+            "eventbus.Schedule",
+            "eventbus.Trigger",
         ]
     );
 }

@@ -42,6 +42,15 @@ webhook.
 | [sakura.simple_notification.Group](resources/simple_notification_group.md) | The destinations a notification is sent to |
 | [sakura.simple_notification.Routing](resources/simple_notification_routing.md) | Which notifications of a service reach a group |
 
+EventBus runs a process (a notification, a SimpleMQ message or an
+autoscale action) on a schedule or when an event matches.
+
+| Resource | What it manages |
+| -------- | --------------- |
+| [sakura.eventbus.ProcessConfiguration](resources/eventbus_process_configuration.md) | What runs, and the credentials it uses |
+| [sakura.eventbus.Schedule](resources/eventbus_schedule.md) | When a process runs periodically |
+| [sakura.eventbus.Trigger](resources/eventbus_trigger.md) | Which events run a process |
+
 ## Installing
 
 Install a release from
@@ -163,6 +172,7 @@ Things to know:
 | KMS | `https://secure.sakura.ad.jp/cloud/zone/tk1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_KMS` |
 | Secret Manager | `https://secure.sakura.ad.jp/cloud/zone/tk1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_SECRETMANAGER` |
 | Simple Notification | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_SIMPLE_NOTIFICATION` |
+| EventBus | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_EVENTBUS` |
 
 The override variables are honoured only when the provider runs
 outside Carina (its tests). Carina passes no environment variables to

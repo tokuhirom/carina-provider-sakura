@@ -11,3 +11,5 @@ pub mod kms;
 pub mod secretmanager;
 #[rustfmt::skip]
 pub mod simple_notification;
+#[rustfmt::skip]
+pub mod eventbus;

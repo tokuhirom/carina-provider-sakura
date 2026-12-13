@@ -471,6 +471,9 @@ async fn resources_through_carina_host() {
         "simple_notification.Destination",
         "simple_notification.Group",
         "simple_notification.Routing",
+        "eventbus.ProcessConfiguration",
+        "eventbus.Schedule",
+        "eventbus.Trigger",
     ] {
         assert!(
             host.schemas
@@ -488,6 +491,7 @@ async fn resources_through_carina_host() {
     simple_mq_queue(&host).await;
     kms_and_secretmanager(&host).await;
     simple_notification(&host).await;
+    eventbus(&host).await;
     authentication_used_the_provider_block_token();
 }
 
@@ -886,4 +890,98 @@ async fn simple_notification(host: &Host) {
             .await
             .is_none()
     );
+}
+
+async fn eventbus(host: &Host) {
+    // Process configuration with write-only credentials, then a schedule
+    // and a trigger that run it.
+    let process = resource(
+        "eventbus.ProcessConfiguration",
+        "notify",
+        &[
+            ("name", string("notify ops")),
+            ("destination", enum_identifier("simplenotification")),
+            (
+                "parameters",
+                block(&[
+                    ("group_id", string("123456789012")),
+                    ("message", string("nightly job")),
+                ]),
+            ),
+            ("sakura_access_token", secret("token")),
+            ("sakura_access_token_secret", secret("token-secret")),
+        ],
+    );
+    let process_id = process.id.clone();
+    let (process_identifier, created) = host.create(process).await;
+    assert!(attribute(&created, "process_configuration_id").contains(process_identifier.as_str()));
+    assert!(attribute(&created, "parameters").contains("nightly job"));
+    assert_eq!(attribute(&created, "sakura_access_token"), "None");
+
+    let schedule_resource = |recurring_step: i64| {
+        resource(
+            "eventbus.Schedule",
+            "nightly",
+            &[
+                ("name", string("nightly")),
+                (
+                    "process_configuration_id",
+                    string(process_identifier.as_str()),
+                ),
+                ("starts_at", int(1_700_000_000_000)),
+                ("recurring_step", int(recurring_step)),
+                ("recurring_unit", enum_identifier("hour")),
+            ],
+        )
+    };
+    let schedule_id = schedule_resource(1).id.clone();
+    let (schedule_identifier, created) = host.create(schedule_resource(1)).await;
+    assert!(attribute(&created, "starts_at").contains("1700000000000"));
+    host.update(
+        &schedule_identifier,
+        schedule_resource(6),
+        &created,
+        &["recurring_step"],
+    )
+    .await;
+    let read = host
+        .read(&schedule_id, &schedule_identifier)
+        .await
+        .expect("schedule exists");
+    assert!(attribute(&read, "recurring_step").contains('6'));
+
+    let trigger = resource(
+        "eventbus.Trigger",
+        "alerts",
+        &[
+            ("name", string("alerts")),
+            (
+                "process_configuration_id",
+                string(process_identifier.as_str()),
+            ),
+            ("source", string("monitoring")),
+            (
+                "conditions",
+                Value::Concrete(ConcreteValue::List(vec![block(&[
+                    ("key", string("level")),
+                    ("op", enum_identifier("eq")),
+                    ("values", strings(&["error"])),
+                ])])),
+            ),
+        ],
+    );
+    let trigger_id = trigger.id.clone();
+    let (trigger_identifier, created) = host.create(trigger).await;
+    assert!(attribute(&created, "conditions").contains("error"));
+
+    host.delete(&trigger_id, &trigger_identifier).await;
+    assert!(host.read(&trigger_id, &trigger_identifier).await.is_none());
+    host.delete(&schedule_id, &schedule_identifier).await;
+    assert!(
+        host.read(&schedule_id, &schedule_identifier)
+            .await
+            .is_none()
+    );
+    host.delete(&process_id, &process_identifier).await;
+    assert!(host.read(&process_id, &process_identifier).await.is_none());
 }
