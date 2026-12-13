@@ -15,3 +15,5 @@ pub mod simple_notification;
 pub mod eventbus;
 #[rustfmt::skip]
 pub mod iam;
+#[rustfmt::skip]
+pub mod objectstorage;

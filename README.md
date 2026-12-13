@@ -46,6 +46,10 @@ is verified against [sakumock](https://github.com/sacloud/sakumock).
 | [`sakura.iam.ServicePrincipalKey`](docs/registry/resources/iam_service_principal_key.md) | A public key a service principal signs in with |
 | [`sakura.iam.Policy`](docs/registry/resources/iam_policy.md) | Who holds which IAM roles on a project, folder or the organization |
 | [`sakura.iam.OrganizationIdPolicy`](docs/registry/resources/iam_organization_id_policy.md) | Who holds the organization's ID roles |
+| [`sakura.object_storage.Bucket`](docs/registry/resources/object_storage_bucket.md) | An Object Storage bucket in a site |
+| [`sakura.object_storage.BucketEncryptionConfig`](docs/registry/resources/object_storage_bucket_encryption_config.md) | Encryption of a bucket with a KMS key |
+| [`sakura.object_storage.BucketReplicationConfig`](docs/registry/resources/object_storage_bucket_replication_config.md) | Replication of a bucket to another site |
+| [`sakura.object_storage.Permission`](docs/registry/resources/object_storage_permission.md) | Which buckets a permission's access keys can use |
 
 Start with the [provider overview](docs/registry/index.md) (installing,
 authentication, endpoints) and the
@@ -53,8 +57,9 @@ examples for [Security Control](examples/security-control/main.crn),
 [SimpleMQ](examples/simple-mq/main.crn),
 [KMS and Secret Manager](examples/secret-manager/main.crn),
 [Simple Notification](examples/simple-notification/main.crn),
-[EventBus](examples/eventbus/main.crn) and
-[IAM](examples/iam/main.crn).
+[EventBus](examples/eventbus/main.crn),
+[IAM](examples/iam/main.crn) and
+[Object Storage](examples/object-storage/main.crn).
 Contributors adding resources should read
 [docs/adding-a-resource.md](docs/adding-a-resource.md).
 

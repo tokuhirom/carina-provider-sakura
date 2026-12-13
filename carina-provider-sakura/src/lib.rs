@@ -18,6 +18,8 @@ mod iam_policy;
 mod iam_resource;
 pub mod kms;
 mod kms_key;
+mod object_storage_resource;
+pub mod objectstorage;
 pub mod openapi_runtime;
 mod schema;
 mod secret_manager_secret;
@@ -68,6 +70,10 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
         schema::iam_service_principal_key(),
         schema::iam_policy(),
         schema::iam_organization_id_policy(),
+        schema::object_storage_bucket(),
+        schema::object_storage_bucket_encryption_config(),
+        schema::object_storage_bucket_replication_config(),
+        schema::object_storage_permission(),
     ]
 }
 
@@ -81,6 +87,7 @@ pub struct SakuraProvider<T = HostTransport> {
     simple_notification_endpoint: String,
     eventbus_endpoint: String,
     iam_endpoint: String,
+    object_storage_endpoint: String,
 }
 
 impl Default for SakuraProvider<HostTransport> {
@@ -104,6 +111,7 @@ impl Default for SakumockE2eProvider {
             .with_simple_notification_endpoint(transport::SAKUMOCK_E2E_SIMPLE_NOTIFICATION_ENDPOINT)
             .with_eventbus_endpoint(transport::SAKUMOCK_E2E_EVENTBUS_ENDPOINT)
             .with_iam_endpoint(transport::SAKUMOCK_E2E_IAM_ENDPOINT)
+            .with_object_storage_endpoint(transport::SAKUMOCK_E2E_OBJECT_STORAGE_ENDPOINT)
     }
 }
 
@@ -120,6 +128,7 @@ impl<T> std::fmt::Debug for SakuraProvider<T> {
             )
             .field("eventbus_endpoint", &self.eventbus_endpoint)
             .field("iam_endpoint", &self.iam_endpoint)
+            .field("object_storage_endpoint", &self.object_storage_endpoint)
             .finish_non_exhaustive()
     }
 }
@@ -136,6 +145,7 @@ impl<T: Transport> SakuraProvider<T> {
             simple_notification_endpoint: simple_notification::DEFAULT_ENDPOINT.into(),
             eventbus_endpoint: eventbus::DEFAULT_ENDPOINT.into(),
             iam_endpoint: iam::DEFAULT_ENDPOINT.into(),
+            object_storage_endpoint: objectstorage::DEFAULT_ENDPOINT.into(),
         }
     }
 
@@ -174,6 +184,23 @@ impl<T: Transport> SakuraProvider<T> {
     }
 
     /// Override the Simple Notification endpoint.
+    /// Override the Object Storage API root (the federation and site
+    /// APIs live under it).
+    pub fn with_object_storage_endpoint(mut self, endpoint: impl Into<String>) -> Self {
+        self.object_storage_endpoint = endpoint.into();
+        self
+    }
+
+    pub(crate) fn object_storage_root(&self) -> &str {
+        &self.object_storage_endpoint
+    }
+
+    /// An Object Storage client for a base built from
+    /// [`Self::object_storage_root`].
+    pub(crate) fn object_storage<'a>(&'a self, endpoint: &'a str) -> objectstorage::Client<'a, T> {
+        objectstorage::Client::new(&self.transport, endpoint)
+    }
+
     /// Override the IAM endpoint.
     pub fn with_iam_endpoint(mut self, endpoint: impl Into<String>) -> Self {
         self.iam_endpoint = endpoint.into();
@@ -293,6 +320,10 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
             ),
             (eventbus::ENDPOINT_ENV, &mut self.eventbus_endpoint),
             (iam::ENDPOINT_ENV, &mut self.iam_endpoint),
+            (
+                objectstorage::ENDPOINT_ENV,
+                &mut self.object_storage_endpoint,
+            ),
         ] {
             if let Ok(value) = std::env::var(variable)
                 && !value.is_empty()
@@ -320,6 +351,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = iam_policy::Kind::of(&id.resource_type) {
             return iam_policy::read(self, kind, id, identifier);
+        }
+        if let Some(kind) = object_storage_resource::Kind::of(&id.resource_type) {
+            return object_storage_resource::read(self, kind, id, identifier);
         }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::read(self, id, identifier),
@@ -357,6 +391,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = iam_policy::Kind::of(&id.resource_type) {
             return iam_policy::create(self, kind, request, attempt);
+        }
+        if let Some(kind) = object_storage_resource::Kind::of(&id.resource_type) {
+            return object_storage_resource::create(self, kind, request, attempt);
         }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::create(self, id, request, attempt),
@@ -416,6 +453,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         if let Some(kind) = iam_policy::Kind::of(&id.resource_type) {
             return iam_policy::update(self, kind, id, identifier, request);
         }
+        if let Some(kind) = object_storage_resource::Kind::of(&id.resource_type) {
+            return object_storage_resource::update(self, kind, id, identifier, request);
+        }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::update(self, id, identifier, request),
             schema::EVALUATION_RULE => evaluation_rule::update(self, id, identifier, request),
@@ -462,6 +502,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = iam_policy::Kind::of(&id.resource_type) {
             return iam_policy::delete(self, kind, identifier);
+        }
+        if let Some(kind) = object_storage_resource::Kind::of(&id.resource_type) {
+            return object_storage_resource::delete(self, kind, identifier);
         }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::delete(self, id, identifier, request),

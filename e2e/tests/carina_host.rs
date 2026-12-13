@@ -481,6 +481,10 @@ async fn resources_through_carina_host() {
         "iam.ServicePrincipalKey",
         "iam.Policy",
         "iam.OrganizationIdPolicy",
+        "object_storage.Bucket",
+        "object_storage.BucketEncryptionConfig",
+        "object_storage.BucketReplicationConfig",
+        "object_storage.Permission",
     ] {
         assert!(
             host.schemas
@@ -500,6 +504,7 @@ async fn resources_through_carina_host() {
     simple_notification(&host).await;
     eventbus(&host).await;
     iam(&host).await;
+    object_storage(&host).await;
     authentication_used_the_provider_block_token();
 }
 
@@ -1179,4 +1184,115 @@ async fn iam(host: &Host) {
     assert!(host.read(&project_id, &project_identifier).await.is_none());
     host.delete(&folder_id, &folder_identifier).await;
     assert!(host.read(&folder_id, &folder_identifier).await.is_none());
+}
+
+async fn object_storage(host: &Host) {
+    // Two buckets in different sites, encryption and replication on the
+    // first, and a permission for it.
+    let source = resource(
+        "object_storage.Bucket",
+        "data",
+        &[
+            ("site_id", string("isk01")),
+            ("name", string("carina-e2e-data")),
+        ],
+    );
+    let source_id = source.id.clone();
+    let (source_identifier, created) = host.create(source).await;
+    assert_eq!(source_identifier.as_str(), "isk01/carina-e2e-data");
+    assert!(attribute(&created, "plan").contains("standard"));
+
+    let replica = resource(
+        "object_storage.Bucket",
+        "replica",
+        &[
+            ("site_id", string("tky01")),
+            ("name", string("carina-e2e-replica")),
+        ],
+    );
+    let replica_id = replica.id.clone();
+    let (replica_identifier, _) = host.create(replica).await;
+
+    let encryption_resource = |key: &str| {
+        resource(
+            "object_storage.BucketEncryptionConfig",
+            "data",
+            &[
+                ("site_id", string("isk01")),
+                ("bucket_name", string("carina-e2e-data")),
+                ("kms_key_id", string(key)),
+            ],
+        )
+    };
+    let encryption_id = encryption_resource("110000000001").id.clone();
+    let (encryption_identifier, created) = host.create(encryption_resource("110000000001")).await;
+    host.update(
+        &encryption_identifier,
+        encryption_resource("110000000002"),
+        &created,
+        &["kms_key_id"],
+    )
+    .await;
+    let read = host
+        .read(&encryption_id, &encryption_identifier)
+        .await
+        .expect("encryption exists");
+    assert!(attribute(&read, "kms_key_id").contains("110000000002"));
+
+    let replication = resource(
+        "object_storage.BucketReplicationConfig",
+        "data",
+        &[
+            ("site_id", string("isk01")),
+            ("bucket_name", string("carina-e2e-data")),
+            ("dest_bucket", string("carina-e2e-replica")),
+        ],
+    );
+    let replication_id = replication.id.clone();
+    let (replication_identifier, created) = host.create(replication).await;
+    assert!(attribute(&created, "dest_site_id").contains("tky01"));
+
+    let permission_resource = |write: bool| {
+        resource(
+            "object_storage.Permission",
+            "ci",
+            &[
+                ("site_id", string("isk01")),
+                ("display_name", string("ci")),
+                (
+                    "bucket_controls",
+                    Value::Concrete(ConcreteValue::List(vec![block(&[
+                        ("bucket_name", string("carina-e2e-data")),
+                        ("can_read", boolean(true)),
+                        ("can_write", boolean(write)),
+                    ])])),
+                ),
+            ],
+        )
+    };
+    let permission_id = permission_resource(false).id.clone();
+    let (permission_identifier, created) = host.create(permission_resource(false)).await;
+    host.update(
+        &permission_identifier,
+        permission_resource(true),
+        &created,
+        &["bucket_controls"],
+    )
+    .await;
+    let read = host
+        .read(&permission_id, &permission_identifier)
+        .await
+        .expect("permission exists");
+    assert!(attribute(&read, "bucket_controls").contains("can_write"));
+
+    for (id, identifier) in [
+        (&permission_id, &permission_identifier),
+        (&replication_id, &replication_identifier),
+        (&encryption_id, &encryption_identifier),
+        (&replica_id, &replica_identifier),
+        (&source_id, &source_identifier),
+    ] {
+        host.delete(id, identifier).await;
+        assert!(host.read(id, identifier).await.is_none());
+    }
 }

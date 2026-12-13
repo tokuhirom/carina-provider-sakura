@@ -1,0 +1,45 @@
+# Object Storage: a bucket in Ishikari encrypted with a KMS key and
+# replicated to Tokyo, and a permission whose keys can deploy to it.
+# Issue access keys for the permission in the control panel.
+#
+# Build the provider with `mise run wasm` and fix the `source` path.
+
+provider sakura {
+  source       = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
+  # Run carina through `carina-sakura` to set this from your SAKURA profile.
+  bearer_token = env('SAKURA_BEARER_TOKEN')
+}
+
+let data_key = sakura.kms.Key {
+  name = 'object storage'
+}
+
+let data = sakura.object_storage.Bucket {
+  site_id = 'isk01'
+  name    = 'example-data'
+}
+
+let data_replica = sakura.object_storage.Bucket {
+  site_id = 'tky01'
+  name    = 'example-data-replica'
+}
+
+let data_encryption = sakura.object_storage.BucketEncryptionConfig {
+  site_id     = data.site_id
+  bucket_name = data.name
+  kms_key_id  = data_key.key_id
+}
+
+let data_replication = sakura.object_storage.BucketReplicationConfig {
+  site_id     = data.site_id
+  bucket_name = data.name
+  dest_bucket = data_replica.name
+}
+
+let deploy = sakura.object_storage.Permission {
+  site_id         = 'isk01'
+  display_name    = 'deploy'
+  bucket_controls = [
+    { bucket_name = data.name, can_read = true, can_write = true },
+  ]
+}
