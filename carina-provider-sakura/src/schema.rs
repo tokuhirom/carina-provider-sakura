@@ -130,6 +130,21 @@ pub(crate) fn evaluation_rule() -> ValidatedResourceSchema {
     )
 }
 
+/// Name of the recursive JSON value definition used by `workflow.args`.
+const JSON_VALUE: &str = "JsonValue";
+
+/// Any JSON value except `null`: a scalar, a list or a map of JSON values.
+fn json_value() -> AttributeType {
+    AttributeType::union(vec![
+        AttributeType::string(),
+        AttributeType::int(),
+        AttributeType::float(),
+        AttributeType::bool(),
+        AttributeType::list(AttributeType::ref_(JSON_VALUE)),
+        AttributeType::map(AttributeType::ref_(JSON_VALUE)),
+    ])
+}
+
 pub(crate) fn automated_action() -> ValidatedResourceSchema {
     let simple_notification = AttributeType::struct_(
         "SimpleNotification",
@@ -156,10 +171,10 @@ pub(crate) fn automated_action() -> ValidatedResourceSchema {
             StructField::required("workflow_id", AttributeType::string())
                 .with_description("ID of the workflow to run")
                 .build(),
-            StructField::optional("args", AttributeType::string())
+            StructField::optional("args", AttributeType::map(AttributeType::ref_(JSON_VALUE)))
                 .with_description(
-                    "Arguments passed to the workflow, as a JSON string. Required when the \
-                     workflow takes arguments",
+                    "Arguments passed to the workflow, written as a map; the provider sends \
+                     them as a JSON object. Required when the workflow takes arguments",
                 )
                 .build(),
             StructField::optional("name", AttributeType::string())
@@ -177,6 +192,7 @@ pub(crate) fn automated_action() -> ValidatedResourceSchema {
     );
     expect_diagnostic(
         ResourceSchema::new(AUTOMATED_ACTION)
+            .with_def(JSON_VALUE, json_value())
             .with_description(
                 "Security Control automated action: a notification or workflow run triggered \
                  by findings that match a CEL condition.",

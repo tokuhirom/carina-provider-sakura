@@ -263,7 +263,27 @@ fn automated_action_create_read_update_delete() {
         ("service_principal_id".into(), Value::String("100".into())),
         ("workflow_id".into(), Value::String("300".into())),
         ("revision_id".into(), Value::Int(2)),
-        ("args".into(), Value::String(r#"{"server_id": 1}"#.into())),
+        (
+            "args".into(),
+            Value::Map(BTreeMap::from([
+                ("server_id".into(), Value::Int(1)),
+                ("dry_run".into(), Value::Bool(true)),
+                (
+                    "tags".into(),
+                    Value::List(vec![
+                        Value::String("web".into()),
+                        Value::Float(1.5.try_into().unwrap()),
+                    ]),
+                ),
+                (
+                    "options".into(),
+                    Value::Map(BTreeMap::from([(
+                        "reason".into(),
+                        Value::String("finding".into()),
+                    )])),
+                ),
+            ])),
+        ),
     ]));
     let updated = update(
         &provider,

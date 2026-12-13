@@ -106,6 +106,11 @@ Shapes:
   one optional struct attribute per member plus a
   `FieldGroup::new(FieldGroupKind::ExactlyOne, [...])`. Users then write
   a block named after the kind instead of a type tag.
+- JSON carried inside a string field (workflow `args`): expose it as a
+  map of a recursive `JsonValue` definition (`with_def` + `ref_`, see
+  `json_value()` in `schema.rs`), encode it on the way out and decode it
+  on read. Compare decoded values, not strings, so spacing and key
+  order are not drift.
 - Write a `with_description` for every attribute. The descriptions are
   what users see in the editor.
 

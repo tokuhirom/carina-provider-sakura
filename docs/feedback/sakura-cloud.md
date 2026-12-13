@@ -89,6 +89,20 @@ Entries are dated (JST).
   and docs do not list the roles per rule, so a user cannot prepare the
   service principal before applying.
 
+- **Automated action conditions are documented only in the control
+  panel manual (2026-12-13).** `AutomatedActionInput.executionCondition`
+  says only "CEL". The variables (`event.evaluationResult.status`,
+  `.severity`, `.evaluation_rule_id`) and their values are listed in the
+  control panel manual
+  (<https://manual.sakura.ad.jp/cloud/controlpanel/eventlog/security-control.html>),
+  not in the API spec, and the full list of severities is not given. A
+  schema of the evaluated event in the spec would let tools check
+  conditions before they are sent.
+- **Workflow arguments are JSON inside a string (2026-12-13).**
+  `SakuraWorkflows.args` is `type: string` holding a JSON document. IaC
+  has to encode it and compare it semantically to avoid diffs from
+  spacing or key order. An object-typed field would avoid both.
+
 ## Error responses
 
 - **`title` and `detail` are swapped relative to RFC 7807 (2026-12-13).**

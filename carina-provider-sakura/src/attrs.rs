@@ -92,6 +92,15 @@ impl Attrs {
         }
     }
 
+    /// A map attribute, as a JSON object.
+    pub(crate) fn object(&self, key: &str) -> Result<Option<Map<String, Json>>, ProviderError> {
+        match self.get(key) {
+            None => Ok(None),
+            Some(Json::Object(map)) => Ok(Some(map.clone())),
+            Some(_) => Err(invalid(format!("{key} must be a map"))),
+        }
+    }
+
     /// A nested block (struct attribute), prefixed with its key in errors.
     pub(crate) fn block(&self, key: &str) -> Result<Option<Attrs>, ProviderError> {
         match self.get(key) {
