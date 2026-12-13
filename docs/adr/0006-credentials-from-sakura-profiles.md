@@ -1,6 +1,6 @@
 # ADR 0006: Read credentials from SAKURA Cloud profiles
 
-- Status: Accepted (proposal shape; implementation depends on Carina)
+- Status: Superseded in part by [ADR 0007](0007-credentials-through-provider-block.md): credentials now come through the provider block, and the `carina-sakura` wrapper reads the profile. The source order below still holds; host resolution remains a long-term proposal.
 - Date: 2026-12-13
 - Amends: [ADR 0002](0002-service-principal-keys-only.md)
 

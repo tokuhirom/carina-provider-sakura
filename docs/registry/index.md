@@ -3,11 +3,9 @@
 The `sakura` provider manages [SAKURA Cloud](https://cloud.sakura.ad.jp/)
 resources with [Carina](https://github.com/carina-rs/carina).
 
-> **Status: pre-release.** The provider cannot authenticate to SAKURA
-> Cloud from Carina yet, because Carina has no way to pass SAKURA Cloud
-> credentials to a provider. Until that is supported, every API call
-> fails with an error that says so. The resource logic is tested against
-> [sakumock](https://github.com/sacloud/sakumock).
+> **Status: pre-release.** The resource logic and authentication are
+> tested against [sakumock](https://github.com/sacloud/sakumock),
+> including inside Carina's plugin host.
 
 ## Resources
 
@@ -83,23 +81,41 @@ The provider supports **service principal keys only**. API keys (access
 token and secret) are not supported. A service principal key is used
 wherever SAKURA Cloud documentation says an API key works.
 
-The provider will read the same settings as the SAKURA Cloud SDKs:
+Run Carina through **`carina-sakura`**. It finds your service principal
+key the same way usacloud, Terraform and the SAKURA Cloud SDKs do,
+exchanges it for a short-lived access token, and runs `carina` with the
+token in `SAKURA_BEARER_TOKEN`. Every argument goes to `carina`
+unchanged:
 
-| Variable | Meaning |
-| -------- | ------- |
-| `SAKURA_SERVICE_PRINCIPAL_ID` | ID of the service principal |
-| `SAKURA_SERVICE_PRINCIPAL_KEY_KID` | Key ID (`kid`) of the service principal key |
-| `SAKURA_PRIVATE_KEY` | The key's RSA private key, PEM encoded |
-| `SAKURA_PRIVATE_KEY_PATH` | Path to the private key file, instead of `SAKURA_PRIVATE_KEY` |
-| `SAKURA_TOKEN_ENDPOINT` | Token endpoint override (optional) |
+```bash
+carina-sakura plan
+carina-sakura apply
+SAKURA_PROFILE=staging carina-sakura plan
+```
 
-It will also read your SAKURA Cloud profile, the same file usacloud and
-Terraform use, so a service principal key configured there needs no
-extra setup:
+The provider block passes the token on:
+
+```crn
+provider sakura {
+  source       = 'github.com/tokuhirom/carina-provider-sakura'
+  version      = '~0.1'
+  bearer_token = env('SAKURA_BEARER_TOKEN')
+}
+```
+
+| Attribute | Meaning |
+| --------- | ------- |
+| `bearer_token` | A SAKURA Cloud access token, normally set by `carina-sakura` |
+
+`carina-sakura` reads the key from (sacloud-sdk-go decides the details):
+
+1. `SAKURA_SERVICE_PRINCIPAL_ID`, `SAKURA_SERVICE_PRINCIPAL_KEY_KID`,
+   `SAKURA_PRIVATE_KEY` or `SAKURA_PRIVATE_KEY_PATH`.
+2. The selected SAKURA Cloud profile: `SAKURA_PROFILE`, else the name in
+   `~/.config/sakura/current`, else `default`.
 
 ```yaml
-# ~/.config/sakura/default/config.yaml (select another profile with
-# SAKURA_PROFILE, or with ~/.config/sakura/current)
+# ~/.config/sakura/default/config.yaml
 version: 1
 credentials:
   service_principal_id: "113700000000"
@@ -107,15 +123,36 @@ credentials:
   private_key_path: /path/to/private-key.pem
 ```
 
-Environment variables take precedence over the profile. A profile that
-holds only an API key (`access_token`) is rejected; create a service
-principal key. See the
+The profile directory can be moved with `SAKURA_PROFILE_DIR`, and v0
+profiles (`~/.usacloud/<name>/config.json`) are read too. A profile with
+only an API key is rejected. See the
 [profile specification](https://github.com/sacloud/guide/blob/main/profile/README.md).
+Set `CARINA_BIN` to run a `carina` that is not on `PATH`. If
+`SAKURA_BEARER_TOKEN` is already set, `carina-sakura` passes it through
+unchanged, so CI can provide a token another way.
 
-These settings take effect once Carina can pass SAKURA Cloud
-credentials to providers (see the status note above). Carina does not
-pass environment variables to third-party providers today, so setting
-them has no effect yet.
+Install `carina-sakura` from a release
+(`carina-sakura-<version>-<os>-<arch>.tar.gz` on
+[GitHub releases](https://github.com/tokuhirom/carina-provider-sakura/releases))
+or with Go:
+
+```bash
+go install github.com/tokuhirom/carina-provider-sakura/cmd/carina-sakura@latest
+```
+
+Things to know:
+
+- **The token expires.** `carina-sakura` prints when. A run that outlives
+  it (a very long `apply`, or a saved plan applied later) fails with an
+  error asking you to run `carina-sakura` again.
+- **`env()` needs its variable.** `carina validate` and `carina plan`
+  fail if `SAKURA_BEARER_TOKEN` is unset, so run them through
+  `carina-sakura` too. Without `bearer_token` in the block they work
+  without credentials, and the first API call fails with a message.
+- **Plans show the token.** Carina does not hide provider block values
+  yet: `carina plan --json` and saved plan files contain the access token
+  in plain text (the normal `carina plan` output does not). Do not share
+  or commit them. Carina plans to protect these values.
 
 ## Endpoints
 
@@ -133,4 +170,4 @@ third-party providers and limits the component to
 `secure.sakura.ad.jp`, so an override has no effect under `carina`
 yet.
 
-The provider block has no attributes yet.
+The provider block's only attributes are the credentials above.

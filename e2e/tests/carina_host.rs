@@ -6,10 +6,12 @@
 //! export and admission by the host, the host's request preparation from
 //! `carina-core` values, egress policy, and the real wasi:http transport.
 //!
-//! What it does not cover: SAKURA Cloud authentication. Carina cannot pass
-//! SAKURA Cloud credentials to a provider yet, so the component under test
-//! is built with the test-only `sakumock-e2e` feature, which sends a dummy
-//! bearer token (see `carina-provider-sakura/src/transport.rs`). The host
+//! Authentication runs the production path: the provider block carries an
+//! access token (what `carina-sakura` passes), which the component
+//! registers with the host and sends as a bearer token. The component under
+//! test is built with the test-only `sakumock-e2e` feature, which only
+//! moves the endpoints to sakumock (see
+//! `carina-provider-sakura/src/transport.rs`). The host
 //! reaches sakumock through its integration-test HTTP route, which maps
 //! `secure.sakura.ad.jp:18951` to a loopback proxy in front of
 //! `sakumock all`, which serves every API under its path prefix
@@ -90,8 +92,8 @@ fn start_sakumock() -> (Sakumock, SocketAddr) {
 /// A loopback HTTP/1.1 proxy that turns the component's bearer token into
 /// HTTP Basic credentials.
 ///
-/// The `sakumock-e2e` component can only send a bearer token (the SDK's
-/// GitHub-token material), as a service-principal client would. sakumock's
+/// The component sends a bearer token, as a service-principal client
+/// does. sakumock's
 /// SimpleMQ control plane accepts only HTTP Basic, so requests are
 /// rewritten here before they reach it. Each request is forwarded on a
 /// fresh upstream connection with `Connection: close`, which keeps the
@@ -110,6 +112,10 @@ fn basic_auth_proxy(upstream: SocketAddr) -> SocketAddr {
     addr
 }
 
+/// `(method and path, Authorization)` of every request the proxy forwarded.
+static SEEN_AUTHORIZATION: std::sync::Mutex<Vec<(String, String)>> =
+    std::sync::Mutex::new(Vec::new());
+
 fn proxy_one(mut client: TcpStream, upstream: SocketAddr) -> std::io::Result<()> {
     use std::io::{Read, Write};
     // Read the request head.
@@ -124,9 +130,15 @@ fn proxy_one(mut client: TcpStream, upstream: SocketAddr) -> std::io::Result<()>
     let head = String::from_utf8_lossy(&head).into_owned();
     let mut lines: Vec<String> = Vec::new();
     let mut content_length = 0usize;
+    let target = head.split(' ').take(2).collect::<Vec<_>>().join(" ");
+    let mut authorization = String::new();
     for line in head.split("\r\n").filter(|line| !line.is_empty()) {
         let lower = line.to_ascii_lowercase();
-        if lower.starts_with("authorization:") || lower.starts_with("connection:") {
+        if lower.starts_with("authorization:") {
+            authorization = line["authorization:".len()..].trim().to_string();
+            continue;
+        }
+        if lower.starts_with("connection:") {
             continue;
         }
         if let Some(value) = lower.strip_prefix("content-length:") {
@@ -143,6 +155,10 @@ fn proxy_one(mut client: TcpStream, upstream: SocketAddr) -> std::io::Result<()>
     lines.push("Connection: close".into());
     let mut body = vec![0u8; content_length];
     client.read_exact(&mut body)?;
+    SEEN_AUTHORIZATION
+        .lock()
+        .unwrap()
+        .push((target, authorization));
 
     let mut server = TcpStream::connect(upstream)?;
     server.write_all(format!("{}\r\n\r\n", lines.join("\r\n")).as_bytes())?;
@@ -248,9 +264,15 @@ fn provider_config() -> carina_core::parser::ResolvedProviderConfig {
     let mut parsed = carina_core::parser::ExpandedInferredFile::default();
     parsed.providers = vec![carina_core::parser::ProviderConfig {
         name: PROVIDER.to_string(),
-        attributes: indexmap::IndexMap::<String, Value>::new()
-            .try_into()
-            .unwrap(),
+        // The production credential path: the access token that
+        // `carina-sakura` would pass, registered by the component and sent
+        // as a bearer token.
+        attributes: indexmap::IndexMap::<String, Value>::from_iter([(
+            "bearer_token".to_string(),
+            string(E2E_TOKEN),
+        )])
+        .try_into()
+        .unwrap(),
         default_tags: Default::default(),
         source: None,
         version: None,
@@ -368,6 +390,9 @@ impl Host {
 
 // -- Values -------------------------------------------------------------------
 
+/// The access token the provider block passes in this test.
+const E2E_TOKEN: &str = "e2e-access-token";
+
 fn string(value: &str) -> Value {
     Value::Concrete(ConcreteValue::String(value.into()))
 }
@@ -463,6 +488,16 @@ async fn resources_through_carina_host() {
     simple_mq_queue(&host).await;
     kms_and_secretmanager(&host).await;
     simple_notification(&host).await;
+    authentication_used_the_provider_block_token();
+}
+
+/// Every request carried the provider block's token as a bearer token.
+fn authentication_used_the_provider_block_token() {
+    let seen = SEEN_AUTHORIZATION.lock().unwrap();
+    assert!(!seen.is_empty(), "requests reached the proxy");
+    for (target, auth) in seen.iter() {
+        assert_eq!(auth, &format!("Bearer {E2E_TOKEN}"), "{target}");
+    }
 }
 
 async fn security_control(host: &Host) {

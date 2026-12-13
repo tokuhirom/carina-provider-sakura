@@ -1,6 +1,6 @@
 # ADR 0002: Authenticate with service principal keys only
 
-- Status: Accepted; amended by [ADR 0006](0006-credentials-from-sakura-profiles.md)
+- Status: Accepted; amended by [ADR 0006](0006-credentials-from-sakura-profiles.md) and [ADR 0007](0007-credentials-through-provider-block.md)
 - Date: 2026-12-13
 
 ## Context

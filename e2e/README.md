@@ -21,17 +21,18 @@ the pinned revision into `target/carina` once.
 
 ## Gaps
 
-- **Authentication.** Carina cannot pass SAKURA Cloud credentials to a
-  provider yet. `carina_host.rs` therefore runs a component built with
-  the test-only `sakumock-e2e` feature, which sends a dummy bearer token
-  through the SDK's GitHub-token material (the only bearer kind it
-  offers) to a fixed endpoint, `http://secure.sakura.ad.jp:18951`.
-  Carina's integration-test route maps that host and port to a small
-  proxy in the test, which replaces the bearer token with sakumock's
-  dummy HTTP Basic credentials (the SimpleMQ control plane accepts only
-  Basic) and forwards to `sakumock all` on the next port. `sakumock all`
-  serves each API under its path prefix (`/security-control`,
-  `/simplemq`). The release component never contains this transport.
+- **Endpoints.** `carina_host.rs` runs a component built with the
+  test-only `sakumock-e2e` feature. It ships the production transport
+  (the provider block's `bearer_token`, registered with the host and sent
+  as a bearer token) and only moves the endpoints to
+  `http://secure.sakura.ad.jp:18951`. Carina's integration-test route maps
+  that host and port to a small proxy in the test, which records each
+  `Authorization` header (the test checks every request carried the
+  token), replaces it with sakumock's dummy HTTP Basic credentials (the
+  SimpleMQ control plane accepts only Basic) and forwards to
+  `sakumock all` on the next port, which serves each API under its path
+  prefix. Obtaining the token from a service principal key is tested in
+  `cmd/carina-sakura` against sakumock's IAM token endpoint.
 - **`carina apply` through the CLI.** The CLI denies loopback egress and
   has no test route, so it cannot reach sakumock. `docs_examples.rs`
   stops at `plan`; `carina_host.rs` drives create/update/delete through

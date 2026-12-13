@@ -1,6 +1,6 @@
 use super::*;
 use carina_plugin_sdk::dispatch_create;
-use transport::HOST_CREDENTIALS_UNSUPPORTED;
+use transport::MISSING_CREDENTIALS;
 
 #[test]
 fn resource_schemas_validate() {
@@ -36,7 +36,7 @@ fn activation_prevents_destroy_by_default() {
 }
 
 #[test]
-fn host_transport_refuses_requests_without_sending_them() {
+fn requests_without_credentials_fail_without_being_sent() {
     let provider = SakuraProvider::default();
     let id = ResourceId {
         provider: PROVIDER_NAME.into(),
@@ -53,13 +53,13 @@ fn host_transport_refuses_requests_without_sending_them() {
             directives: Default::default(),
         },
     };
-    // The host transport never transmits, so the verdict must be NotCreated.
+    // No key is configured, so nothing is sent and the verdict is NotCreated.
     let verdict = dispatch_create(&provider, &id, request).unwrap_err();
     assert!(
         format!("{verdict:?}").starts_with("NotCreated("),
         "{verdict:?}"
     );
-    assert!(HOST_CREDENTIALS_UNSUPPORTED.contains("SAKURA Cloud credentials"));
+    assert!(MISSING_CREDENTIALS.contains("bearer_token"));
 }
 
 #[test]
@@ -84,4 +84,104 @@ fn activation_rejects_foreign_identifiers() {
     };
     let identifier = AppliedIdentifier::new("other").unwrap();
     assert!(provider.read(&id, &identifier, ReadRequest).is_err());
+}
+
+#[test]
+fn provider_config_declares_the_bearer_token() {
+    let config = SakuraProvider::default().provider_config_attribute_types();
+    let names: Vec<&String> = config.parts().keys().collect();
+    assert_eq!(names, ["bearer_token"]);
+}
+
+#[test]
+fn validate_config_accepts_a_token_or_nothing() {
+    let provider = SakuraProvider::default();
+    assert!(provider.validate_config(&BTreeMap::new()).is_ok());
+    let token = BTreeMap::from([("bearer_token".to_string(), Value::String("t".into()))]);
+    assert!(provider.validate_config(&token).is_ok());
+    let wrong = BTreeMap::from([("bearer_token".to_string(), Value::Int(1))]);
+    assert!(provider.validate_config(&wrong).is_err());
+}
+
+mod bearer_token_transport {
+    use crate::transport::{
+        BearerSender, BearerToken, BearerTokenTransport, TOKEN_REJECTED, Transport, TransportError,
+    };
+    use http::{Request, Response};
+    use std::sync::Mutex;
+
+    /// Records what would have been sent.
+    #[derive(Default)]
+    struct FakeSender {
+        sent: Mutex<Vec<String>>,
+        protected: Mutex<Vec<String>>,
+        status: Mutex<u16>,
+    }
+
+    impl BearerSender for &FakeSender {
+        type Protected = String;
+
+        fn protect(&self, value: String) -> Result<String, TransportError> {
+            self.protected.lock().unwrap().push(value.clone());
+            Ok(value)
+        }
+
+        fn send(
+            &self,
+            bearer: &String,
+            request: Request<Vec<u8>>,
+        ) -> Result<Response<Vec<u8>>, TransportError> {
+            assert!(!request.headers().contains_key(http::header::AUTHORIZATION));
+            self.sent.lock().unwrap().push(bearer.clone());
+            let status = *self.status.lock().unwrap();
+            Ok(Response::builder()
+                .status(if status == 0 { 200 } else { status })
+                .body(Vec::new())
+                .unwrap())
+        }
+    }
+
+    fn get() -> Request<Vec<u8>> {
+        Request::get("https://secure.sakura.ad.jp/api")
+            .body(Vec::new())
+            .unwrap()
+    }
+
+    #[test]
+    fn registers_once_and_sends_the_token() {
+        let sender = FakeSender::default();
+        let transport =
+            BearerTokenTransport::new(&sender).with_token(BearerToken::new(" token-1 ").unwrap());
+        transport.send(get()).unwrap();
+        transport.send(get()).unwrap();
+        assert_eq!(*sender.sent.lock().unwrap(), ["token-1", "token-1"]);
+        assert_eq!(*sender.protected.lock().unwrap(), ["token-1"]);
+    }
+
+    #[test]
+    fn unauthorized_tells_the_user_to_refresh() {
+        let sender = FakeSender::default();
+        *sender.status.lock().unwrap() = 401;
+        let transport =
+            BearerTokenTransport::new(&sender).with_token(BearerToken::new("old").unwrap());
+        let error = transport.send(get()).unwrap_err();
+        assert_eq!(
+            error,
+            TransportError::Unauthenticated(TOKEN_REJECTED.into())
+        );
+    }
+
+    #[test]
+    fn missing_token_is_unauthenticated_and_sends_nothing() {
+        let sender = FakeSender::default();
+        let transport = BearerTokenTransport::new(&sender);
+        let error = transport.send(get()).unwrap_err();
+        assert!(
+            matches!(error, TransportError::Unauthenticated(_)),
+            "{error:?}"
+        );
+        assert!(sender.sent.lock().unwrap().is_empty());
+        assert!(BearerToken::new("  ").is_none());
+        assert!(!format!("{:?}", BearerToken::new("secret").unwrap()).contains("secret"));
+    }
 }

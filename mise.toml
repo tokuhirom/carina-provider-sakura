@@ -8,22 +8,29 @@ lockfile = true
 [tools]
 # Keep in sync with rust-toolchain.toml, which rustup reads.
 rust = { version = "1.99.1", profile = "minimal", components = "clippy,rustfmt", targets = "wasm32-wasip2" }
+# carina-sakura (cmd/carina-sakura) is Go, on sacloud-sdk-go (ADR 0008).
+go = "1.27.5"
 "github:sacloud/sakumock" = "0.17.0"
 
 [tasks.test]
-description = "Run unit tests and the sakumock-backed tests (sakumock is required)"
+description = "Run unit tests and the sakumock-backed tests, Rust and Go (sakumock is required)"
 env = { SAKUMOCK_REQUIRED = "1" }
-run = "cargo test --locked --workspace"
+run = [
+  "cargo test --locked --workspace",
+  "cd cmd/carina-sakura && go test ./...",
+]
 
 [tasks.fmt]
 description = "Format the code"
-run = "cargo fmt"
+run = ["cargo fmt", "gofmt -w cmd/carina-sakura"]
 
 [tasks.lint]
 description = "Check formatting and run clippy"
 run = [
   "cargo fmt --check",
   "cargo clippy --locked --workspace --all-targets -- -D warnings",
+  "test -z \"$(gofmt -l cmd/carina-sakura)\"",
+  "cd cmd/carina-sakura && go vet ./...",
 ]
 
 [tasks.wasm]
@@ -68,6 +75,10 @@ depends = ["lint", "test", "wasm", "codegen-check", "release-check"]
 [tasks.lock]
 description = "Refresh mise.lock (all platforms)"
 run = "mise lock"
+
+[tasks.wrapper]
+description = "Build the carina-sakura wrapper into target/carina-sakura"
+run = "cd cmd/carina-sakura && go build -trimpath -o ../../target/carina-sakura ."
 
 [tasks.codegen]
 description = "Regenerate API clients in carina-provider-sakura/src/generated from openapi/"
