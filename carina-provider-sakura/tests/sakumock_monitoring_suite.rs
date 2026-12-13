@@ -223,3 +223,213 @@ fn trace_storage_lifecycle() {
     assert_eq!(updated["retention_period_days"], PersistedValue::Int(7));
     delete_twice(&provider, &storage_id, &storage);
 }
+
+const ALERT_PROJECT: &str = "monitoring_suite.AlertProject";
+const ALERT_RULE: &str = "monitoring_suite.AlertRule";
+const ALERT_LOG_MEASURE_RULE: &str = "monitoring_suite.AlertLogMeasureRule";
+const ALERT_TARGET: &str = "monitoring_suite.AlertNotificationTarget";
+const ALERT_ROUTING: &str = "monitoring_suite.AlertNotificationRouting";
+
+fn label(name: &str, value: &str) -> Value {
+    Value::Map(BTreeMap::from([
+        ("name".to_string(), string(name)),
+        ("value".to_string(), string(value)),
+    ]))
+}
+
+#[test]
+fn alert_lifecycle() {
+    let Some((_mock, provider)) = monitoring_suite() else {
+        return;
+    };
+
+    let project_id = resource_id(ALERT_PROJECT, "app");
+    let desired = attributes(&[
+        ("name", string("app-alerts")),
+        ("description", string("alerts for app")),
+    ]);
+    let (project, created) = create(&provider, &project_id, desired.clone());
+    assert_has(&created, &desired);
+    assert_eq!(created["project_id"], string(project.as_str()));
+    assert!(created.contains_key("created_at"));
+    assert_eq!(
+        read(&provider, &project_id, &project),
+        Some(created.clone())
+    );
+    let updated = update(
+        &provider,
+        &project_id,
+        &project,
+        &created,
+        vec![PatchOp::Remove {
+            key: "description".into(),
+        }],
+    )
+    .unwrap();
+    assert!(!updated.contains_key("description"));
+
+    let (storage, _) = create(
+        &provider,
+        &resource_id(METRIC_STORAGE, "alerts"),
+        attributes(&[("name", string("m")), ("is_system", Value::Bool(false))]),
+    );
+
+    // Schema defaults filled in, as Carina sends them.
+    let rule_id = resource_id(ALERT_RULE, "cpu");
+    let desired = attributes(&[
+        ("project_id", string(project.as_str())),
+        ("metrics_storage_id", string(storage.as_str())),
+        ("query", string("avg(cpu_usage)")),
+        ("name", string("cpu")),
+        ("enabled_warning", Value::Bool(true)),
+        ("enabled_critical", Value::Bool(false)),
+        ("threshold_warning", string(">80")),
+        ("threshold_duration_warning", Value::Int(300)),
+        ("threshold_duration_critical", Value::Int(0)),
+    ]);
+    let (rule, created) = create(&provider, &rule_id, desired.clone());
+    assert_has(&created, &desired);
+    assert!(rule.as_str().starts_with(&format!("{}/", project.as_str())));
+    assert!(created.contains_key("rule_id"));
+    assert_eq!(read(&provider, &rule_id, &rule), Some(created.clone()));
+    let updated = update(
+        &provider,
+        &rule_id,
+        &rule,
+        &created,
+        vec![PatchOp::Replace {
+            key: "threshold_warning".into(),
+            value: string(">70"),
+        }],
+    )
+    .unwrap();
+    assert_eq!(
+        updated["threshold_warning"],
+        PersistedValue::from(string(">70"))
+    );
+    // The project cannot change in place.
+    assert!(
+        update(
+            &provider,
+            &rule_id,
+            &rule,
+            &created,
+            vec![PatchOp::Replace {
+                key: "project_id".into(),
+                value: string("1"),
+            }],
+        )
+        .is_err()
+    );
+
+    let (logs, _) = create(
+        &provider,
+        &resource_id(LOG_STORAGE, "alerts"),
+        attributes(&[
+            ("name", string("l")),
+            ("is_system", Value::Bool(false)),
+            ("classification", string("shared")),
+            ("expire_day", Value::Int(31)),
+        ]),
+    );
+    let matcher = |field: &str, value: &str| {
+        Value::Map(BTreeMap::from([
+            ("type".to_string(), string("string")),
+            ("field".to_string(), string(field)),
+            ("operator".to_string(), string("like")),
+            ("value".to_string(), string(value)),
+            ("value_list".to_string(), Value::List(vec![])),
+        ]))
+    };
+    let measure_id = resource_id(ALERT_LOG_MEASURE_RULE, "errors");
+    let desired = attributes(&[
+        ("project_id", string(project.as_str())),
+        ("log_storage_id", string(logs.as_str())),
+        ("metrics_storage_id", string(storage.as_str())),
+        ("name", string("errors")),
+        ("version", string("v1")),
+        (
+            "matchers",
+            Value::List(vec![Value::Map(BTreeMap::from([
+                ("type".to_string(), string("or")),
+                (
+                    "matchers".to_string(),
+                    Value::List(vec![
+                        matcher("log_name", "%error%"),
+                        matcher("resource_type", "apprun"),
+                    ]),
+                ),
+            ]))]),
+        ),
+    ]);
+    let (measure, created) = create(&provider, &measure_id, desired.clone());
+    assert_has(&created, &desired);
+    assert!(created.contains_key("log_measure_rule_id"));
+    assert_eq!(
+        read(&provider, &measure_id, &measure),
+        Some(created.clone())
+    );
+    let updated = update(
+        &provider,
+        &measure_id,
+        &measure,
+        &created,
+        vec![PatchOp::Replace {
+            key: "matchers".into(),
+            value: Value::List(vec![matcher("log_name", "%warn%")]),
+        }],
+    )
+    .unwrap();
+    assert_eq!(
+        updated["matchers"],
+        PersistedValue::from(Value::List(vec![matcher("log_name", "%warn%")]))
+    );
+
+    let target_id = resource_id(ALERT_TARGET, "notice");
+    let desired = attributes(&[
+        ("project_id", string(project.as_str())),
+        ("service_type", string("SAKURA_SIMPLE_NOTICE")),
+        ("url", string("https://example.com/hook")),
+        ("description", string("ops")),
+    ]);
+    let (target, created) = create(&provider, &target_id, desired.clone());
+    assert_has(&created, &desired);
+    let target_uid = created["notification_target_id"].clone();
+    assert_eq!(read(&provider, &target_id, &target), Some(created.clone()));
+
+    let routing_id = resource_id(ALERT_ROUTING, "all");
+    let desired = attributes(&[
+        ("project_id", string(project.as_str())),
+        ("notification_target_id", target_uid),
+        (
+            "match_labels",
+            Value::List(vec![label("severity", "critical")]),
+        ),
+        ("resend_interval_minutes", Value::Int(60)),
+    ]);
+    let (routing, created) = create(&provider, &routing_id, desired.clone());
+    assert_has(&created, &desired);
+    assert!(created.contains_key("order"));
+    assert_eq!(
+        read(&provider, &routing_id, &routing),
+        Some(created.clone())
+    );
+    let updated = update(
+        &provider,
+        &routing_id,
+        &routing,
+        &created,
+        vec![PatchOp::Replace {
+            key: "match_labels".into(),
+            value: Value::List(vec![]),
+        }],
+    )
+    .unwrap();
+    assert_eq!(updated["match_labels"], PersistedValue::List(vec![]));
+
+    delete_twice(&provider, &routing_id, &routing);
+    delete_twice(&provider, &target_id, &target);
+    delete_twice(&provider, &rule_id, &rule);
+    delete_twice(&provider, &measure_id, &measure);
+    delete_twice(&provider, &project_id, &project);
+}

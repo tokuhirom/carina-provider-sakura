@@ -373,6 +373,19 @@ fn normalize_schema(mut schema: Value) -> Value {
                 {
                     map.remove("title");
                 }
+                // A union member pins its tag with a single-value enum
+                // (Monitoring Suite's matchers: `type: {title: Type, enum:
+                // [and]}`, `{title: Type, enum: [or]}`, ...). typify names
+                // every such enum `Type` and keeps only the first, so no
+                // other member could be read or sent. Drop the title so
+                // each tag is named after its position.
+                if map
+                    .get("enum")
+                    .and_then(Value::as_array)
+                    .is_some_and(|values| values.len() == 1)
+                {
+                    map.remove("title");
+                }
                 drop_required_only_unions(map);
                 collapse_null_union(map);
                 map.values_mut().for_each(walk);
