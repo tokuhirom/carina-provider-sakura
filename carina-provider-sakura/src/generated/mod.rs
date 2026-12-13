@@ -9,3 +9,5 @@ pub mod simple_mq_queue;
 pub mod kms;
 #[rustfmt::skip]
 pub mod secretmanager;
+#[rustfmt::skip]
+pub mod simple_notification;

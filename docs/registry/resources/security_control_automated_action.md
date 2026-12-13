@@ -59,7 +59,7 @@ let remediate = sakura.security_control.AutomatedAction {
 | Name | Type | Required | Description |
 | ---- | ---- | -------- | ----------- |
 | `service_principal_id` | string | yes | Service principal with the create/delete role, used to send the notification |
-| `notification_group_id` | string | yes | Simple notification group to notify |
+| `notification_group_id` | string | yes | [Simple notification group](simple_notification_group.md) to notify, for example `ops.group_id` |
 
 ### `workflow`
 

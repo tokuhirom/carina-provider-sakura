@@ -497,3 +497,153 @@ pub(crate) fn secret_manager_secret() -> ValidatedResourceSchema {
             .map_err(ProviderDiagnostic::new),
     )
 }
+
+/// `sakura.simple_notification.Destination`.
+pub(crate) const SIMPLE_NOTIFICATION_DESTINATION: &str = "simple_notification.Destination";
+/// `sakura.simple_notification.Group`.
+pub(crate) const SIMPLE_NOTIFICATION_GROUP: &str = "simple_notification.Group";
+/// `sakura.simple_notification.Routing`.
+pub(crate) const SIMPLE_NOTIFICATION_ROUTING: &str = "simple_notification.Routing";
+
+/// Attributes every Simple Notification resource has.
+fn simple_notification_common(
+    schema: ResourceSchema,
+    noun: &str,
+    id_attribute: &str,
+) -> ResourceSchema {
+    schema
+        .attribute(
+            AttributeSchema::required("name", AttributeType::string())
+                .with_description(format!(
+                    "Name of the {noun}. Names do not have to be unique"
+                ))
+                .build(),
+        )
+        .attribute(
+            AttributeSchema::optional("description", AttributeType::string())
+                .with_description(format!("Description of the {noun}"))
+                .build(),
+        )
+        .attribute(
+            AttributeSchema::optional("tags", string_list())
+                .with_description(format!("Tags of the {noun}"))
+                .build(),
+        )
+        .attribute(
+            AttributeSchema::provider_populated(id_attribute, AttributeType::string())
+                .with_description("Resource ID assigned by SAKURA Cloud")
+                .build(),
+        )
+        .attribute(
+            AttributeSchema::provider_populated("created_at", AttributeType::string())
+                .with_description("Creation time (RFC 3339)")
+                .build(),
+        )
+}
+
+pub(crate) fn simple_notification_destination() -> ValidatedResourceSchema {
+    let destination_type = AttributeType::enum_(
+        TypeIdentity::new(
+            Some("sakura"),
+            ["simple_notification", "Destination"],
+            "DestinationType",
+        ),
+        Some(
+            crate::simple_notification_resource::DESTINATION_TYPES
+                .iter()
+                .map(|ty| ty.to_string())
+                .collect(),
+        ),
+        Vec::new(),
+        None,
+        None,
+    );
+    let schema = ResourceSchema::new(SIMPLE_NOTIFICATION_DESTINATION).with_description(
+        "Simple Notification destination: an email address or a webhook URL that \
+         notification groups send to.",
+    );
+    expect_diagnostic(
+        simple_notification_common(schema, "destination", "destination_id")
+            .attribute(
+                AttributeSchema::required("type", destination_type)
+                    .with_description("Kind of destination: email or webhook")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("value", AttributeType::string())
+                    .with_description("Email address or webhook URL")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn simple_notification_group() -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(SIMPLE_NOTIFICATION_GROUP).with_description(
+        "Simple Notification group: the destinations a notification is sent to. Services \
+         such as Security Control and Monitoring Suite notify a group.",
+    );
+    expect_diagnostic(
+        simple_notification_common(schema, "group", "group_id")
+            .attribute(
+                AttributeSchema::required("destinations", string_list())
+                    .with_description("IDs of the destinations in the group")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn simple_notification_routing() -> ValidatedResourceSchema {
+    let match_label = AttributeType::struct_(
+        "MatchLabel",
+        vec![
+            StructField::required("name", AttributeType::string())
+                .with_description("Label name: up to 64 letters, digits, '_' and '-'")
+                .build(),
+            StructField::required("value", AttributeType::string())
+                .with_description("Label value: up to 64 printable ASCII characters")
+                .build(),
+        ],
+    );
+    let schema = ResourceSchema::new(SIMPLE_NOTIFICATION_ROUTING).with_description(
+        "Simple Notification routing: sends notifications from a source service whose \
+         labels match to a group.",
+    );
+    expect_diagnostic(
+        simple_notification_common(schema, "routing", "routing_id")
+            .attribute(
+                AttributeSchema::required("source_id", AttributeType::string())
+                    .with_description(
+                        "ID of the service that sends the notifications (GET \
+                         /commonserviceitem/simplenotification/sources lists them)",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("match_labels", AttributeType::list(match_label))
+                    .with_description(
+                        "Labels a notification must carry to be routed. Omit to route every \
+                         notification of the source",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("target_group_id", AttributeType::string())
+                    .with_description("ID of the group that receives the notifications")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("priority_rank", AttributeType::int())
+                    .with_description(
+                        "Evaluation order among routings (1 is first). Assigned by SAKURA \
+                         Cloud; not managed by this resource",
+                    )
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}

@@ -1,0 +1,32 @@
+# Simple Notification: an email destination, a group, and a routing that
+# sends production alerts from Monitoring Suite to the group.
+#
+# Build the provider with `mise run wasm` and fix the `source` path.
+
+provider sakura {
+  source = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
+}
+
+let ops_mail = sakura.simple_notification.Destination {
+  name  = 'ops mail'
+  type  = email
+  value = 'ops@example.com'
+}
+
+let ops = sakura.simple_notification.Group {
+  name         = 'ops'
+  description  = 'On-call team'
+  destinations = [ops_mail.destination_id]
+}
+
+let prod_alerts = sakura.simple_notification.Routing {
+  name            = 'prod alerts'
+  source_id       = '2'
+  target_group_id = ops.group_id
+  match_labels    = [
+    {
+      name  = 'environment'
+      value = 'production'
+    },
+  ]
+}

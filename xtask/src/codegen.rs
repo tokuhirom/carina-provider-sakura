@@ -32,6 +32,7 @@ const APIS: &[(&str, &str)] = &[
     ("simple_mq_queue", "simple-mq-queue-api.yaml"),
     ("kms", "kms-api.json"),
     ("secretmanager", "secretmanager-api.json"),
+    ("simple_notification", "simple-notification-api.yaml"),
 ];
 
 const METHODS: &[&str] = &["get", "put", "post", "delete", "patch"];

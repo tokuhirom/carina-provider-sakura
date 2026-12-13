@@ -468,6 +468,9 @@ async fn resources_through_carina_host() {
         "kms.Key",
         "secret_manager.Vault",
         "secret_manager.Secret",
+        "simple_notification.Destination",
+        "simple_notification.Group",
+        "simple_notification.Routing",
     ] {
         assert!(
             host.schemas
@@ -484,6 +487,7 @@ async fn resources_through_carina_host() {
     security_control(&host).await;
     simple_mq_queue(&host).await;
     kms_and_secretmanager(&host).await;
+    simple_notification(&host).await;
     authentication_used_the_provider_block_token();
 }
 
@@ -807,4 +811,79 @@ async fn kms_and_secretmanager(host: &Host) {
 
     host.delete(&key_id, &key_identifier).await;
     assert!(host.read(&key_id, &key_identifier).await.is_none());
+}
+
+async fn simple_notification(host: &Host) {
+    // Destination -> group -> routing, as a configuration chains them.
+    let destination = resource(
+        "simple_notification.Destination",
+        "ops_mail",
+        &[
+            ("name", string("ops mail")),
+            ("type", enum_identifier("email")),
+            ("value", string("ops@example.com")),
+        ],
+    );
+    let destination_id = destination.id.clone();
+    let (destination_identifier, created) = host.create(destination).await;
+    assert!(attribute(&created, "destination_id").contains(destination_identifier.as_str()));
+    assert!(attribute(&created, "type").contains("email"));
+
+    let group_resource = |tags: &[&str]| {
+        let mut attributes = vec![
+            ("name", string("ops")),
+            ("destinations", strings(&[destination_identifier.as_str()])),
+        ];
+        if !tags.is_empty() {
+            attributes.push(("tags", strings(tags)));
+        }
+        resource("simple_notification.Group", "ops", &attributes)
+    };
+    let group_id = group_resource(&[]).id.clone();
+    let (group_identifier, created) = host.create(group_resource(&[])).await;
+    assert!(attribute(&created, "destinations").contains(destination_identifier.as_str()));
+    host.update(
+        &group_identifier,
+        group_resource(&["team"]),
+        &created,
+        &["tags"],
+    )
+    .await;
+    let read = host
+        .read(&group_id, &group_identifier)
+        .await
+        .expect("group exists");
+    assert!(attribute(&read, "tags").contains("team"));
+
+    let routing = resource(
+        "simple_notification.Routing",
+        "prod_alerts",
+        &[
+            ("name", string("prod alerts")),
+            ("source_id", string("1")),
+            ("target_group_id", string(group_identifier.as_str())),
+            (
+                "match_labels",
+                Value::Concrete(ConcreteValue::List(vec![block(&[
+                    ("name", string("environment")),
+                    ("value", string("production")),
+                ])])),
+            ),
+        ],
+    );
+    let routing_id = routing.id.clone();
+    let (routing_identifier, created) = host.create(routing).await;
+    assert!(attribute(&created, "match_labels").contains("production"));
+    assert!(attribute(&created, "priority_rank").contains('1'));
+
+    host.delete(&routing_id, &routing_identifier).await;
+    assert!(host.read(&routing_id, &routing_identifier).await.is_none());
+    host.delete(&group_id, &group_identifier).await;
+    assert!(host.read(&group_id, &group_identifier).await.is_none());
+    host.delete(&destination_id, &destination_identifier).await;
+    assert!(
+        host.read(&destination_id, &destination_identifier)
+            .await
+            .is_none()
+    );
 }
