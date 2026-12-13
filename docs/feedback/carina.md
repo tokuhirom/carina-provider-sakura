@@ -1,5 +1,7 @@
 # Feedback for Carina: building a third-party provider
 
+> **Note:** This feedback was drafted by AI (Claude) from observations made while building this provider. It may contain mistakes or guesses.
+
 Observed while building this provider against Carina v0.18.0
 (`carina-rs/carina` at `eabef884e1930c70041b9140c5ea9a7d3346fde0`,
 provider protocol 28), using `carina-rs/carina-provider-github` as the

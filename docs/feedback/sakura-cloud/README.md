@@ -1,280 +1,204 @@
-# Feedback for SAKURA Cloud: APIs and specs for IaC
+# さくらのクラウドへのフィードバック：IaC から見た API と仕様
 
-Observations and proposals from building this provider, written so the
-maintainer can relay them upstream. This file holds the index and the
-issues that cut across APIs; each API has its own file:
+> **注記**：このディレクトリのフィードバックは、このプロバイダの開発中の観察をもとに AI（Claude）が作成したものです。誤りや推測が含まれている可能性があります。
 
-| File | Covers |
-| ---- | ------ |
-| [security-control.md](security-control.md) | Security Control |
-| [simple-mq.md](simple-mq.md) | SimpleMQ queues |
-| [kms-secret-manager.md](kms-secret-manager.md) | KMS and Secret Manager |
-| [simple-notification.md](simple-notification.md) | Simple Notification |
-| [eventbus.md](eventbus.md) | EventBus |
+このプロバイダを作る中で気づいた点と改善提案です。メンテナがさくらインターネットへそのまま伝えられる形で書いています（さくらインターネットの方々は日本語話者なので、このディレクトリは日本語で書きます）。このファイルには提案の一覧と、複数の API にまたがる話をまとめています。API ごとの話はそれぞれのファイルにあります。
+
+| ファイル | 対象 |
+| -------- | ---- |
+| [security-control.md](security-control.md) | セキュリティコントロール |
+| [simple-mq.md](simple-mq.md) | シンプル MQ のキュー |
+| [kms-secret-manager.md](kms-secret-manager.md) | KMS とシークレットマネージャ |
+| [simple-notification.md](simple-notification.md) | シンプル通知 |
+| [eventbus.md](eventbus.md) | イベントバス |
 | [iam.md](iam.md) | IAM |
-| [tooling.md](tooling.md) | sakumock, sacloud/guide, sacloud-sdk-go |
+| [tooling.md](tooling.md) | sakumock、sacloud/guide、sacloud-sdk-go |
 
-Each file has two parts:
+各ファイルは 2 部構成です。
 
-- **Proposals**: concrete changes, each with the problem, its impact on
-  infrastructure as code, and the suggested API or spec change. Ready to
-  relay as they are.
-- **Observations**: the dated log (JST) they come from, with spec
-  references. Spec references are to the portal OpenAPI documents
-  (<https://manual.sakura.ad.jp/api/cloud/portal/>) as vendored under
-  `openapi/` (from sacloud/sakumock v0.17.0).
+- **提案**：具体的な変更案です。「問題」「IaC への影響」「提案」の 3 点で書いているので、そのまま伝えられます。
+- **観察記録**：提案の元になった、日付（JST）付きの記録です。仕様の参照先はポータルの OpenAPI ドキュメント（<https://manual.sakura.ad.jp/api/cloud/portal/>）で、`openapi/` に置いたもの（sacloud/sakumock v0.17.0 から取得）を指します。
 
-Add an observation when you hit something, and a proposal once the fix
-is clear. Put it in the API's file, or here when it affects several APIs.
+気づいたことは観察記録に追加し、直し方が見えたら提案も書いてください。特定の API の話はその API のファイルに、複数の API にまたがる話はこのファイルに書きます。
 
-Priorities: **P1** makes declarative management unsafe or impossible;
-**P2** forces workarounds, extra requests or spurious diffs; **P3** is
-specification hygiene that breaks code generators.
+優先度は次のとおりです。**P1**：宣言的な管理が危険、または不可能になるもの。**P2**：回避策や余計なリクエストが必要になるもの、または不要な差分が出るもの。**P3**：コード生成器を壊す仕様上の不備。
 
-## All proposals
+## 提案の一覧
 
-| # | Proposal | API | Priority |
-| - | -------- | --- | -------- |
-| 1 | [Declare service principal (bearer) authentication in every spec](#1-declare-service-principal-bearer-authentication-in-every-spec) | all | P1 |
-| 2 | [Idempotent creates](#2-idempotent-creates) | Security Control, `/commonserviceitem`, IAM | P1 |
-| 3 | [Create-only writes for secrets](kms-secret-manager.md#3-create-only-writes-for-secrets) | Secret Manager | P1 |
-| 4 | [Per-binding writes, or concurrency control, for IAM policies](iam.md#4-per-binding-writes-or-concurrency-control-for-iam-policies) | IAM | P1 |
-| 5 | [Service principal credentials for EventBus](eventbus.md#5-service-principal-credentials-for-eventbus) | EventBus | P1 |
-| 6 | [Readable, clearable write-only credentials](eventbus.md#6-readable-clearable-write-only-credentials) | EventBus | P2 |
-| 7 | [Full resource state in create requests](#7-full-resource-state-in-create-requests) | SimpleMQ, IAM | P2 |
-| 8 | [Defined `PUT` semantics for omitted fields](#8-defined-put-semantics-for-omitted-fields) | `/commonserviceitem` | P2 |
-| 9 | [Do not require read-only or unmanaged fields in requests](simple-notification.md#9-do-not-require-read-only-or-unmanaged-fields-in-requests) | Simple Notification | P2 |
-| 10 | [Explicit delete semantics and 404s](security-control.md#10-explicit-delete-semantics-and-404s) | Security Control, KMS | P2 |
-| 11 | [Configurable or documented KMS destruction](kms-secret-manager.md#11-configurable-or-documented-kms-destruction) | KMS | P2 |
-| 12 | [One documented endpoint per API](#12-one-documented-endpoint-per-api) | Security Control, KMS, Secret Manager, `/cloud/1.1` | P2 |
-| 13 | [Filters as real query parameters](#13-filters-as-real-query-parameters) | `/commonserviceitem` | P2 |
-| 14 | [Single-item reads](#14-single-item-reads) | IAM, Secret Manager | P2 |
-| 15 | [Structured fields instead of JSON in strings](#15-structured-fields-instead-of-json-in-strings) | EventBus, Security Control | P2 |
-| 16 | [One type per field, in both directions](#16-one-type-per-field-in-both-directions) | EventBus, `/commonserviceitem`, IAM | P2 |
-| 17 | [Canonical forms for "all"](security-control.md#17-canonical-forms-for-all) | Security Control | P2 |
-| 18 | [Discriminated unions](#18-discriminated-unions) | Security Control, Simple Notification | P3 |
-| 19 | [Valid, consistent schemas](#19-valid-consistent-schemas) | IAM, KMS, Secret Manager, errors | P3 |
-| 20 | [A versioned, single-version spec distribution](#20-a-versioned-single-version-spec-distribution) | all | P3 |
-| 21 | [Bearer tokens in sakumock](tooling.md#21-bearer-tokens-in-sakumock) | sakumock | P3 |
+| # | 提案 | API | 優先度 |
+| - | ---- | --- | ------ |
+| 1 | [すべての仕様にサービスプリンシパル（Bearer）認証を記載する](#p1) | すべて | P1 |
+| 2 | [作成を冪等にする](#p2) | セキュリティコントロール、`/commonserviceitem`、IAM | P1 |
+| 3 | [シークレットの「新規作成のみ」の書き込み](kms-secret-manager.md#p3) | シークレットマネージャ | P1 |
+| 4 | [IAM ポリシーのバインディング単位の更新、または同時更新の制御](iam.md#p4) | IAM | P1 |
+| 5 | [イベントバスでサービスプリンシパルの認証情報を使えるようにする](eventbus.md#p5) | イベントバス | P1 |
+| 6 | [書き込み専用の認証情報を、有無の確認と削除ができるようにする](eventbus.md#p6) | イベントバス | P2 |
+| 7 | [作成リクエストでリソースの状態をすべて指定できるようにする](#p7) | シンプル MQ、IAM | P2 |
+| 8 | [`PUT` で省略したフィールドの扱いを定める](#p8) | `/commonserviceitem` | P2 |
+| 9 | [読み取り専用・管理対象外のフィールドをリクエストで必須にしない](simple-notification.md#p9) | シンプル通知 | P2 |
+| 10 | [削除の意味と 404 を明示する](security-control.md#p10) | セキュリティコントロール、KMS | P2 |
+| 11 | [KMS の鍵破棄を設定可能にする、または仕様を明記する](kms-secret-manager.md#p11) | KMS | P2 |
+| 12 | [API ごとにエンドポイントを 1 つに定めて明記する](#p12) | セキュリティコントロール、KMS、シークレットマネージャ、`/cloud/1.1` | P2 |
+| 13 | [絞り込みを通常のクエリパラメータにする](#p13) | `/commonserviceitem` | P2 |
+| 14 | [1 件ずつ取得できる API](#p14) | IAM、シークレットマネージャ | P2 |
+| 15 | [文字列に埋め込んだ JSON をやめ、構造化したフィールドにする](#p15) | イベントバス、セキュリティコントロール | P2 |
+| 16 | [フィールドの型を 1 つにし、送受信で揃える](#p16) | イベントバス、`/commonserviceitem`、IAM | P2 |
+| 17 | [「すべて」の表現を 1 つに決める](security-control.md#p17) | セキュリティコントロール | P2 |
+| 18 | [判別子付きの union にする](#p18) | セキュリティコントロール、シンプル通知 | P3 |
+| 19 | [妥当で一貫したスキーマにする](#p19) | IAM、KMS、シークレットマネージャ、エラー | P3 |
+| 20 | [バージョン管理された、OpenAPI のバージョンを揃えた仕様の配布](#p20) | すべて | P3 |
+| 21 | [sakumock で Bearer トークンを受け付ける](tooling.md#p21) | sakumock | P3 |
 
-## Cross-cutting proposals
+## 複数の API にまたがる提案
 
-### 1. Declare service principal (bearer) authentication in every spec
+<a id="p1"></a>
 
-**Problem.** Every API accepts service principal tokens, but the specs
-declare only `BasicAuth` (for example `security: [BasicAuth]` in the
-Security Control spec). The RFC 7523 token exchange is described only in
-the prose of `POST /service-principals/oauth2/token` (IAM), and its
-claims differ from sacloud-sdk-go (`exp` 5 vs 10 minutes, `nbf`, which
-lifetime field to trust).
+### 1. すべての仕様にサービスプリンシパル（Bearer）認証を記載する
 
-**Impact on IaC.** Generated clients only support API keys, and every
-tool reverse-engineers the token flow from the Go SDK.
+**問題**：どの API もサービスプリンシパルのトークンを受け付けますが、仕様に書かれているのは `BasicAuth` だけです（たとえばセキュリティコントロールの仕様は `security: [BasicAuth]`）。RFC 7523 によるトークン交換は IAM の `POST /service-principals/oauth2/token` の説明文にしか書かれておらず、そのクレームも sacloud-sdk-go と食い違っています（`exp` が 5 分か 10 分か、`nbf` の有無、有効期限をどのフィールドで判断するか）。
 
-**Proposal.** Add a bearer (or OAuth2 JWT-bearer) security scheme next to
-`BasicAuth` in every document, and publish a short normative page for the
-token exchange: required claims, allowed lifetimes and clock skew, which
-response field gives the lifetime, and whether one token works across
-APIs and zones.
+**IaC への影響**：仕様から生成したクライアントは API キーにしか対応できず、どのツールも Go SDK を読んでトークンの流れを再現しています。
 
-### 2. Idempotent creates
+**提案**：すべてのドキュメントで、`BasicAuth` と並べて Bearer（または OAuth2 の JWT Bearer）のセキュリティスキームを記載してください。あわせて、トークン交換の規範となる短いページを用意してください。必須のクレーム、許される有効期間と時刻のずれ、有効期限を示すレスポンスのフィールド、1 つのトークンを複数の API やゾーンで使えるかどうか、を書いていただけると助かります。
 
-**Problem.** Creates take no client token: `POST /automated_actions`,
-`POST /commonserviceitem` (queues, notification destinations, groups,
-routings, EventBus items), and IAM `POST /folders`, `/groups`,
-`/service-principals`, `/service-principals/{id}/keys/upload-key`. Names
-are not unique.
+<a id="p2"></a>
 
-**Impact on IaC.** When a create times out, the tool cannot tell whether
-the resource exists. Retrying can create duplicates (and count them
-against limits such as `automatedActionLimit`). This provider lists and
-adopts exactly one match, and gives up otherwise; for uploaded keys it
-cannot even do that.
+### 2. 作成を冪等にする
 
-**Proposal.** Accept an `Idempotency-Key` header (or a client token
-field) on every create, returning the original result for a repeated
-key for at least 24 hours.
+**問題**：作成 API がクライアント側のトークンを受け付けません。対象は `POST /automated_actions`、`POST /commonserviceitem`（キュー、通知先、通知グループ、ルーティング、イベントバスの各リソース）、IAM の `POST /folders`、`/groups`、`/service-principals`、`/service-principals/{id}/keys/upload-key` です。名前も一意ではありません。
 
-### 7. Full resource state in create requests
+**IaC への影響**：作成がタイムアウトすると、リソースができたかどうかをツールが判断できません。再試行すると重複して作られることがあり、`automatedActionLimit` のような上限も消費します。このプロバイダは一覧を取得して完全に一致するものが 1 件だけあれば採用し、それ以外は諦めています。アップロードした鍵ではそれすらできません。
 
-**Problem.** SimpleMQ `CreateQueueRequest` cannot carry
-`VisibilityTimeoutSeconds` and `ExpireSeconds`; a second `PUT` sets
-them. IAM `PUT /projects/{id}` and `PUT /folders/{id}` cannot change the
-parent: `move-projects` / `move-folders` must be called separately, and
-`Project.parent_folder_id` is `readOnly`.
+**提案**：すべての作成 API で `Idempotency-Key` ヘッダ（またはクライアントトークンのフィールド）を受け付け、同じキーでの再送には少なくとも 24 時間、最初の結果を返すようにしてください。
 
-**Impact on IaC.** Creating or updating to a desired state takes several
-requests, and a failure between them leaves a half-configured resource
-that the tool must record and repair.
+<a id="p7"></a>
 
-**Proposal.** Accept `Settings` on queue create, and accept
-`parent_folder_id` / `parent_id` in the project and folder `PUT`
-bodies. State defaults with the `default` keyword (the queue defaults
-`30` and `345600` are only `example`s today).
+### 7. 作成リクエストでリソースの状態をすべて指定できるようにする
 
-### 8. Defined `PUT` semantics for omitted fields
+**問題**：シンプル MQ の `CreateQueueRequest` では `VisibilityTimeoutSeconds` と `ExpireSeconds` を指定できず、続けて `PUT` で設定する必要があります。IAM の `PUT /projects/{id}` と `PUT /folders/{id}` では親フォルダを変更できず、`move-projects` / `move-folders` を別に呼ぶ必要があります。`Project.parent_folder_id` は `readOnly` です。
 
-**Problem.** `/commonserviceitem` `PUT` bodies (SimpleMQ, Simple
-Notification, EventBus) mark `Description`, `Tags` and `Icon` optional
-without saying whether omitting them keeps or clears the current value.
-sakumock clears them.
+**IaC への影響**：あるべき状態に作成・更新するのに複数のリクエストが必要です。途中で失敗すると設定が中途半端なリソースが残り、ツールがそれを記録して修復しなければなりません。
 
-**Impact on IaC.** Tools must always send every field, and generated
-clients that omit empty arrays cannot clear tags.
+**提案**：キューの作成で `Settings` を受け付け、プロジェクトとフォルダの `PUT` で `parent_folder_id` / `parent_id` を受け付けてください。既定値は `default` キーワードで明記してください（キューの既定値 `30` と `345600` は、現在は `example` として書かれているだけです）。
 
-**Proposal.** Document `PUT` as full replacement (omitted = cleared) or
-add `PATCH` with merge semantics, and say which applies in each
-operation's description.
+<a id="p8"></a>
 
-### 12. One documented endpoint per API
+### 8. `PUT` で省略したフィールドの扱いを定める
 
-**Problem.** Security Control is served under `/cloud/zone/is1a/...`
-with no word on other zones. KMS and Secret Manager list five zone
-servers with `is1a` first, while sacloud-sdk-go and Terraform use
-`tk1a`. Whether keys, vaults and the activation are per zone or global
-is not documented. IAM has no zone at all.
+**問題**：`/commonserviceitem` の `PUT` リクエスト（シンプル MQ、シンプル通知、イベントバス）では `Description`、`Tags`、`Icon` が省略可能ですが、省略したときに現在の値が残るのか消えるのかが書かれていません。sakumock では消えます。
 
-**Impact on IaC.** A tool that picks the first server sees different
-resources from the official tools.
+**IaC への影響**：ツールは毎回すべてのフィールドを送る必要があります。空の配列を省略する生成クライアントでは、タグを消せません。
 
-**Proposal.** For each API, document one canonical endpoint and whether
-its resources are global or per zone; list only valid servers.
+**提案**：`PUT` を全置き換え（省略したものは消える）と明記するか、マージ動作の `PATCH` を追加してください。どちらなのかを各オペレーションの説明に書いてください。
 
-### 13. Filters as real query parameters
+<a id="p12"></a>
 
-**Problem.** Listing SimpleMQ queues, notification items and EventBus
-items needs `/commonserviceitem?{"Filter":{"Provider.Class":"..."}}`, a
-bare JSON query string documented only in prose. Without it the list
-mixes other services' items, which fail the response schema.
+### 12. API ごとにエンドポイントを 1 つに定めて明記する
 
-**Impact on IaC.** Generated clients cannot send it (sacloud-sdk-go
-patches its generated code; this provider hand-writes the request).
+**問題**：セキュリティコントロールは `/cloud/zone/is1a/...` で提供されていますが、他のゾーンについての記述がありません。KMS とシークレットマネージャの仕様には 5 つのゾーンのサーバが並び、先頭は `is1a` ですが、sacloud-sdk-go と Terraform は `tk1a` を使っています。鍵、ボールト、セキュリティコントロールの有効化がゾーンごとなのか全体で 1 つなのかも書かれていません。IAM にはゾーンがありません。
 
-**Proposal.** Add a named parameter (`?provider_class=simplemq`) or
-per-service paths (`/simplemq/queues`).
+**IaC への影響**：先頭のサーバを選んだツールは、公式ツールとは別のリソースを見ることになります。
 
-### 14. Single-item reads
+**提案**：API ごとに正規のエンドポイントを 1 つ明記し、そのリソースが全体で共通なのかゾーンごとなのかを書いてください。servers には有効なものだけを載せてください。
 
-**Problem.** There is no `GET /service-principals/{id}/keys/{key_id}`
-(IAM), and no `GET .../secrets/{name}` returning a secret's metadata
-without its value (Secret Manager).
+<a id="p13"></a>
 
-**Impact on IaC.** Every refresh pages through whole lists.
+### 13. 絞り込みを通常のクエリパラメータにする
 
-**Proposal.** Add those item reads.
+**問題**：シンプル MQ のキュー、シンプル通知、イベントバスの一覧取得には `/commonserviceitem?{"Filter":{"Provider.Class":"..."}}` という、名前のない JSON をそのままクエリ文字列にしたものが必要で、説明文にしか書かれていません。付けないと他のサービスの項目が混ざり、レスポンスのスキーマに合いません。
 
-### 15. Structured fields instead of JSON in strings
+**IaC への影響**：生成クライアントからは送れません（sacloud-sdk-go は生成コードにパッチを当て、このプロバイダはリクエストを手書きしています）。
 
-**Problem.** EventBus `ProcessConfigurationSettings.Parameters` and
-Security Control `SakuraWorkflows.args` hold JSON documents in strings.
-EventBus parameter keys per destination are documented only in prose.
-Automated action conditions are "CEL" with the variables listed only in
-the control panel manual.
+**提案**：名前付きのパラメータ（`?provider_class=simplemq` など）か、サービスごとのパス（`/simplemq/queues` など）を用意してください。
 
-**Impact on IaC.** Tools must compare JSON semantically to avoid diffs
-from spacing or key order, and cannot validate parameters or conditions
-before sending them.
+<a id="p14"></a>
 
-**Proposal.** Use object-typed fields with a schema per destination, and
-publish the schema of the event a CEL condition is evaluated against.
+### 14. 1 件ずつ取得できる API
 
-### 16. One type per field, in both directions
+**問題**：IAM には `GET /service-principals/{id}/keys/{key_id}` がなく、シークレットマネージャには値を返さずにメタデータだけを返す `GET .../secrets/{name}` がありません。
 
-**Problem.** EventBus `ScheduleSettings.StartsAt` is an integer in
-requests and a string in responses. `CommonServiceItem.ID` is
-`oneOf: [string, integer]`. IAM IDs are integers while other APIs use
-strings.
+**IaC への影響**：状態の確認のたびに一覧を全ページたどる必要があります。
 
-**Impact on IaC.** Per-field conversions, and references between
-services look different.
+**提案**：これらの 1 件取得 API を追加してください。
 
-**Proposal.** One type per field in both directions; string IDs
-everywhere (or integers everywhere).
+<a id="p15"></a>
 
-### 18. Discriminated unions
+### 15. 文字列に埋め込んだ JSON をやめ、構造化したフィールドにする
 
-**Problem.** `EvaluationRule.rule` is a `oneOf` of 14 schemas told apart
-only by a one-value enum; Simple Notification `Settings` is an
-undiscriminated `oneOf` while `Provider.Class` says which applies.
+**問題**：イベントバスの `ProcessConfigurationSettings.Parameters` と、セキュリティコントロールの `SakuraWorkflows.args` は、JSON を文字列として持っています。イベントバスの送信先ごとのパラメータのキーは説明文にしか書かれていません。自動アクションの条件は「CEL」とだけあり、使える変数はコントロールパネルのマニュアルにしか載っていません。
 
-**Impact on IaC.** Unclear validation errors, and generators produce
-untagged enums.
+**IaC への影響**：空白やキーの順序による差分を避けるため、ツールが JSON を意味的に比較する必要があります。送信前にパラメータや条件を検証することもできません。
 
-**Proposal.** Add `discriminator` mappings, and one sentence per rule on
-which parameters apply.
+**提案**：送信先ごとのスキーマを持つオブジェクト型のフィールドにしてください。また、CEL の条件が評価されるイベントのスキーマを公開してください。
 
-### 19. Valid, consistent schemas
+<a id="p16"></a>
 
-**Problem.** IAM `Folder` requires an undeclared `type` property;
-`default: null` on nullable fields fails JSON Schema tools; IAM policy
-schemas declare no required fields; KMS / Secret Manager titles are in
-Japanese (generators turn them into identifiers); `CreateVault.ID` is
-optional; error `status` is `type: number`; RFC 7807 `title` and
-`detail` are swapped in Security Control; `/cloud/1.1` uses a second
-error format; the maximum `page_size` is not stated; the project create
-body rejects `parent_folder_id: null` while the move body uses `null`
-for "top level".
+### 16. フィールドの型を 1 つにし、送受信で揃える
 
-**Impact on IaC.** Each generator needs local patches (this repository's
-`xtask/src/codegen.rs` carries several) and responses can fail
-validation.
+**問題**：イベントバスの `ScheduleSettings.StartsAt` は、リクエストでは整数、レスポンスでは文字列です。`CommonServiceItem.ID` は `oneOf: [string, integer]` です。IAM の ID は整数ですが、他の API は文字列です。
 
-**Proposal.** Lint the specs (for example with Spectral and a JSON
-Schema validator) in CI before publishing; use English `title`s;
-`type: integer` for status codes; RFC 7807 field meanings; one error
-format; one "top level" convention.
+**IaC への影響**：フィールドごとに変換が必要になり、サービスをまたぐ参照の見た目も揃いません。
 
-### 20. A versioned, single-version spec distribution
+**提案**：各フィールドの型を 1 つにし、送受信で揃えてください。ID はすべて文字列（またはすべて整数）にしてください。
 
-**Problem.** Specs are published as portal files with no repository,
-version or changelog; 11 documents are OpenAPI 3.0 and 7 are 3.1; the
-IaaS API (servers, disks, switches) has no OpenAPI document at all.
+<a id="p18"></a>
 
-**Impact on IaC.** Tools cannot pin or diff a spec revision, need
-generators for two OpenAPI versions, and must hand-write the core IaaS
-resources.
+### 18. 判別子付きの union にする
 
-**Proposal.** Publish the specs in a versioned repository with a
-changelog, in one OpenAPI version, and publish an OpenAPI document for
-the IaaS API.
+**問題**：`EvaluationRule.rule` は 14 個のスキーマの `oneOf` で、値が 1 つだけの enum でしか区別できません。シンプル通知の `Settings` も判別子のない `oneOf` で、どれが当てはまるかは `Provider.Class` で決まります。
 
-## Observations
+**IaC への影響**：検証エラーがわかりにくく、生成器はタグなしの enum を作ります。
 
-### Distribution of the specifications
+**提案**：`discriminator` の mapping を追加し、ルールごとにどのパラメータが使えるかを一文で書いてください。
 
-- **No versioned source or changelog (2026-12-13).** Specs are only
-  available as files on the portal. There is no repository, version tag or
-  changelog, so tooling cannot pin a spec revision or see what changed.
-  sakumock and this repository each keep their own copies.
-- **Mixed OpenAPI versions (2026-12-13).** Of the 18 portal documents
-  sakumock ships, 11 are OpenAPI 3.0.x and 7 are 3.1.0 (Security Control,
-  SimpleMQ, EventBus, Networking Suite, SEG, ...). Generators often support
-  only one of them (for example Rust's `progenitor` reads 3.0 only), which
-  shaped ADR 0003.
-- **The IaaS API has no OpenAPI document (2026-12-13).** Servers, disks,
-  switches and other core resources are defined only by a Go DSL inside
-  sacloud-sdk-go (`api/iaas/internal/define`). Non-Go IaC tools must
-  hand-write them.
+<a id="p19"></a>
 
-### Authentication
+### 19. 妥当で一貫したスキーマにする
 
-- **Specs do not describe service principal authentication (2026-12-13).**
-  Security Control declares only `securitySchemes.BasicAuth`
-  (`security: [BasicAuth]`), yet every API that accepts API keys also
-  accepts service principal bearer tokens. Generated clients and readers
-  of the spec cannot know this. Declaring a bearer scheme (or an OAuth2
-  `clientCredentials`/JWT-bearer flow) next to Basic in every spec would
-  fix it.
-- **The token exchange is documented only in prose (2026-12-13).** The
-  RFC 7523 flow is described in the description of
-  `POST /service-principals/oauth2/token` in the IAM spec. Details differ
-  from the official Go SDK (`sacloud-sdk-go/common/saclient/rfc7523.go`):
+**問題**：次のような不備があります。
 
-  | | IAM spec description | sacloud-sdk-go |
+- IAM の `Folder` が、定義されていない `type` プロパティを必須にしている。
+- nullable なフィールドの `default: null` が JSON Schema のツールで弾かれる。
+- IAM のポリシーのスキーマに必須フィールドがない。
+- KMS / シークレットマネージャの `title` が日本語で、生成器がそれを識別子にしてしまう。
+- `CreateVault.ID` が省略可能になっている。
+- エラーの `status` が `type: number` になっている。
+- セキュリティコントロールで RFC 7807 の `title` と `detail` の役割が逆になっている。
+- `/cloud/1.1` だけ別のエラー形式を使っている。
+- `page_size` の上限が書かれていない。
+- プロジェクト作成のリクエストは `parent_folder_id: null` を受け付けないのに、移動のリクエストでは最上位を `null` で表す。
+
+**IaC への影響**：生成器ごとに手元でのパッチが必要になり（このリポジトリの `xtask/src/codegen.rs` にもいくつかあります）、レスポンスが検証に通らないこともあります。
+
+**提案**：公開前に CI で仕様を lint してください（Spectral と JSON Schema のバリデータなど）。`title` は英語にし、ステータスコードは `type: integer`、RFC 7807 のフィールドの意味に従い、エラー形式を 1 つにし、「最上位」の表し方を 1 つに揃えてください。
+
+<a id="p20"></a>
+
+### 20. バージョン管理された、OpenAPI のバージョンを揃えた仕様の配布
+
+**問題**：仕様はポータル上のファイルとしてしか公開されておらず、リポジトリ、バージョン、変更履歴がありません。11 個のドキュメントが OpenAPI 3.0、7 個が 3.1 です。IaaS の API（サーバ、ディスク、スイッチ）には OpenAPI ドキュメント自体がありません。
+
+**IaC への影響**：仕様のリビジョンを固定したり差分を見たりできず、2 つの OpenAPI バージョンに対応した生成器が必要で、IaaS の中核リソースは手書きするしかありません。
+
+**提案**：変更履歴付きのバージョン管理されたリポジトリで、OpenAPI のバージョンを揃えて仕様を公開してください。IaaS の API の OpenAPI ドキュメントも公開してください。
+
+## 観察記録
+
+### 仕様の配布
+
+- **バージョン管理された配布元や変更履歴がない（2026-12-13）**：仕様はポータル上のファイルとしてしか手に入りません。リポジトリ、バージョンタグ、変更履歴がないので、ツールは仕様のリビジョンを固定することも、何が変わったかを知ることもできません。sakumock とこのリポジトリは、それぞれ独自にコピーを持っています。
+- **OpenAPI のバージョンが混在している（2026-12-13）**：sakumock が同梱するポータルのドキュメント 18 個のうち、11 個が OpenAPI 3.0.x、7 個が 3.1.0 です（セキュリティコントロール、シンプル MQ、イベントバス、ネットワーキングスイート、SEG など）。生成器はどちらか一方にしか対応しないことが多く（たとえば Rust の `progenitor` は 3.0 のみ）、ADR 0003 の判断にも影響しました。
+- **IaaS の API に OpenAPI ドキュメントがない（2026-12-13）**：サーバ、ディスク、スイッチなどの中核リソースは、sacloud-sdk-go の中の Go の DSL（`api/iaas/internal/define`）でしか定義されていません。Go 以外の IaC ツールは手書きするしかありません。
+
+### 認証
+
+- **仕様にサービスプリンシパル認証が書かれていない（2026-12-13）**：セキュリティコントロールの仕様は `securitySchemes.BasicAuth`（`security: [BasicAuth]`）しか宣言していませんが、API キーを受け付ける API はすべてサービスプリンシパルの Bearer トークンも受け付けます。生成クライアントも仕様の読み手もそれを知ることができません。すべての仕様で、Basic と並べて Bearer スキーム（または OAuth2 の `clientCredentials` / JWT Bearer フロー）を宣言すれば解決します。
+- **トークン交換が説明文にしか書かれていない（2026-12-13）**：RFC 7523 のフローは、IAM の仕様の `POST /service-principals/oauth2/token` の説明に書かれています。細部が公式の Go SDK（`sacloud-sdk-go/common/saclient/rfc7523.go`）と異なります。
+
+  | | IAM の仕様の説明 | sacloud-sdk-go |
   | - | - | - |
-  | `exp` | iat + 5 min | iat + 10 min |
-  | `nbf` | not mentioned | iat − 60 s |
-  | Token lifetime field | `token_expired_at` required, `expires_in` optional | uses `expires_in`; comments that `token_expired_at` "is non-standard but it seems the server returns" it |
+  | `exp` | iat + 5 分 | iat + 10 分 |
+  | `nbf` | 記載なし | iat − 60 秒 |
+  | トークンの有効期限のフィールド | `token_expired_at` が必須、`expires_in` は任意 | `expires_in` を使う。`token_expired_at` は「非標準だがサーバは返すようだ」とコメントしている |
 
-  A short normative page (claims, limits, clock skew, which lifetime field
-  to trust, token reuse across APIs and zones) would remove guesswork.
+  規範となる短いページ（クレーム、制限、時刻のずれ、どの有効期限フィールドを信じるか、API やゾーンをまたいだトークンの再利用）があれば、推測が不要になります。

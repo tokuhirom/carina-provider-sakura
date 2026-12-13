@@ -1,111 +1,51 @@
-# Feedback for SAKURA Cloud: Security Control (`/securitycontrol/1.0`)
+# さくらのクラウドへのフィードバック：セキュリティコントロール（`/securitycontrol/1.0`）
 
-Part of the [SAKURA Cloud feedback](README.md). Proposals give the
-problem, its impact on infrastructure as code and the suggested change;
-observations are the dated log (JST) behind them.
+> **注記**：このフィードバックは、このプロバイダの開発中の観察をもとに AI（Claude）が作成したものです。誤りや推測が含まれている可能性があります。
 
-## Proposals
+[さくらのクラウドへのフィードバック](README.md)の一部です。提案には「問題」「IaC への影響」「提案」を、観察記録にはその元になった日付（JST）付きの記録を書いています。
 
-### 10. Explicit delete semantics and 404s
+## 提案
 
-**Problem.** Security Control's `/activation` has no `DELETE`;
-`DELETE /automated_actions/{actionId}` declares no 404; evaluation rules
-are a fixed set that can only be read and updated.
+<a id="p10"></a>
 
-**Impact on IaC.** Tools model destroy as "turn off" and cannot tell
-"already gone" from "deleted now", which drift handling needs.
+### 10. 削除の意味と 404 を明示する
 
-**Proposal.** Declare 404 on every item operation, and either add
-`DELETE /activation` or state in the spec that an activation is
-permanent and `isActive: false` is its "deleted" state. State that
-evaluation rules are predefined.
+**問題**：セキュリティコントロールの `/activation` には `DELETE` がありません。`DELETE /automated_actions/{actionId}` には 404 が宣言されていません。評価ルールは決まった集合で、取得と更新しかできません。
 
-### 17. Canonical forms for "all"
+**IaC への影響**：ツールは削除を「無効化」として扱うしかなく、ドリフトの処理に必要な「すでに存在しない」と「今削除した」の区別もできません。
 
-**Problem.** In Security Control evaluation targets, "unspecified or
-empty array" both mean all zones / sites.
+**提案**：すべての個別リソースのオペレーションに 404 を宣言してください。また、`DELETE /activation` を追加するか、有効化は削除できず `isActive: false` が「削除済み」の状態だと仕様に明記してください。評価ルールがあらかじめ定義されたものであることも明記してください。
 
-**Impact on IaC.** Two encodings of one state cause spurious diffs.
+<a id="p17"></a>
 
-**Proposal.** Return one canonical form on read (always omit, or always
-list) and document it.
+### 17. 「すべて」の表現を 1 つに決める
 
-## Observations
+**問題**：セキュリティコントロールの評価対象では、「指定なし」と「空の配列」がどちらも「すべてのゾーン / サイト」を意味します。
 
-### Resource lifecycle semantics (Security Control)
+**IaC への影響**：同じ状態に 2 つの表現があるため、不要な差分が出ます。
 
-- **Activation cannot be deleted (2026-12-13).** `/activation` has `POST`
-  (409 on the second call), `GET` and `PUT`, but no `DELETE`. IaC has to
-  model destroy as "turn off" (`isActive: false`). The spec could state the
-  intended lifecycle explicitly.
-- **Evaluation rules are a fixed set (2026-12-13).** They can only be read
-  and updated (`GET`/`PUT /evaluation_rules/{id}`); IaC must "adopt" them
-  rather than create them. Worth stating in the spec.
-- **Deleting an automated action declares no 404 (2026-12-13).** `DELETE
-  /automated_actions/{actionId}` lists only 204, 401, 403 and 429. A client
-  cannot tell "deleted now" from "already gone" or "never existed", which
-  IaC needs for drift handling. (sakumock answers 204 for unknown IDs,
-  following the spec.)
-- **Two encodings mean "all zones" / "all sites" (2026-12-13).**
-  `EvaluationRuleParameters.ZonedEvaluationTarget.zones` and
-  `ObjectStorageEvaluationTarget.sites`: "unspecified or empty array means
-  all". IaC diffing needs a single canonical form; the API should state
-  which one it returns on read.
-- **Zone in a project-scoped endpoint (2026-12-13).** The Security Control
-  server URL is
-  `https://secure.sakura.ad.jp/cloud/zone/is1a/api/securitycontrol/1.0/`.
-  It is not documented whether other zones are valid or whether the
-  activation is per project or per zone.
+**提案**：取得時には 1 つの正規形（常に省略する、または常に列挙する）で返し、それを明記してください。
 
-- **No idempotency key for creates (2026-12-13).** `POST
-  /automated_actions` has no client token or `Idempotency-Key`. When a
-  create times out, a client cannot tell whether the action exists, and
-  names are not unique, so retrying can register duplicates against the
-  `automatedActionLimit`. The provider can only list actions and adopt
-  an exact match. An idempotency key (or unique names) would make this
-  safe.
-- **Rule parameters depend on the rule, but only via an untagged union
-  (2026-12-13).** `EvaluationRule.rule` is a `oneOf` of 14 schemas
-  distinguished only by a one-value `evaluationRuleId` enum, with no
-  `discriminator`. `addon-threat-detections` and
-  `addon-vulnerability-detections` take no `parameter` at all, which is
-  visible only by reading each member. A `discriminator` mapping, and a
-  sentence per rule saying which parameters apply, would let generators
-  and users get this right without trial and error.
-- **The rules' IAM requirements are only discoverable at runtime
-  (2026-12-13).** `iamRolesRequired` is returned by `GET`, but the spec
-  and docs do not list the roles per rule, so a user cannot prepare the
-  service principal before applying.
+## 観察記録
 
-- **Automated action conditions are documented only in the control
-  panel manual (2026-12-13).** `AutomatedActionInput.executionCondition`
-  says only "CEL". The variables (`event.evaluationResult.status`,
-  `.severity`, `.evaluation_rule_id`) and their values are listed in the
-  control panel manual
-  (<https://manual.sakura.ad.jp/cloud/controlpanel/eventlog/security-control.html>),
-  not in the API spec, and the full list of severities is not given. A
-  schema of the evaluated event in the spec would let tools check
-  conditions before they are sent.
-- **Workflow arguments are JSON inside a string (2026-12-13).**
-  `SakuraWorkflows.args` is `type: string` holding a JSON document. IaC
-  has to encode it and compare it semantically to avoid diffs from
-  spacing or key order. An object-typed field would avoid both.
+### リソースのライフサイクル
 
-### Error responses
+- **有効化を削除できない（2026-12-13）**：`/activation` には `POST`（2 回目は 409）、`GET`、`PUT` がありますが、`DELETE` がありません。IaC では削除を「無効化」（`isActive: false`）として扱うしかありません。意図されたライフサイクルを仕様に明記していただけると助かります。
+- **評価ルールは決まった集合（2026-12-13）**：取得と更新（`GET` / `PUT /evaluation_rules/{id}`）しかできないので、IaC では作成ではなく「取り込み」として扱う必要があります。仕様に明記する価値があります。
+- **自動アクションの削除に 404 がない（2026-12-13）**：`DELETE /automated_actions/{actionId}` には 204、401、403、429 しか書かれていません。IaC がドリフトの処理に必要とする「今削除した」「すでに存在しない」「最初から存在しない」の区別ができません（sakumock も仕様に従い、存在しない ID に 204 を返します）。
+- **「すべてのゾーン / サイト」に 2 つの表現がある（2026-12-13）**：`EvaluationRuleParameters.ZonedEvaluationTarget.zones` と `ObjectStorageEvaluationTarget.sites` は「指定なし、または空の配列はすべて」です。IaC の差分計算には正規形が 1 つ必要です。取得時にどちらを返すかを API で明記していただきたいです。
+- **プロジェクト単位のエンドポイントにゾーンが含まれる（2026-12-13）**：セキュリティコントロールのサーバ URL は `https://secure.sakura.ad.jp/cloud/zone/is1a/api/securitycontrol/1.0/` です。他のゾーンが使えるのか、有効化がプロジェクト単位なのかゾーン単位なのかが書かれていません。
+- **作成に冪等性キーがない（2026-12-13）**：`POST /automated_actions` にはクライアントトークンも `Idempotency-Key` もありません。作成がタイムアウトするとアクションができたかどうかがわからず、名前も一意ではないので、再試行すると `automatedActionLimit` の枠を使って重複登録されることがあります。プロバイダにできるのは、一覧を取得して完全に一致するものを採用することだけです。冪等性キー（または一意な名前）があれば安全になります。
+- **ルールごとのパラメータが、判別子のない union でしか表されていない（2026-12-13）**：`EvaluationRule.rule` は 14 個のスキーマの `oneOf` で、値が 1 つだけの `evaluationRuleId` の enum でしか区別できず、`discriminator` がありません。`addon-threat-detections` と `addon-vulnerability-detections` は `parameter` を一切取りませんが、それは各メンバーを読まないとわかりません。`discriminator` の mapping と、ルールごとに使えるパラメータの一文があれば、生成器も利用者も試行錯誤なしで正しく扱えます。
+- **ルールに必要な IAM ロールが実行時にしかわからない（2026-12-13）**：`iamRolesRequired` は `GET` で返りますが、仕様にもドキュメントにもルールごとのロールが載っていないので、適用前にサービスプリンシパルを準備できません。
+- **自動アクションの条件がコントロールパネルのマニュアルにしか書かれていない（2026-12-13）**：`AutomatedActionInput.executionCondition` には「CEL」とあるだけです。変数（`event.evaluationResult.status`、`.severity`、`.evaluation_rule_id`）とその値はコントロールパネルのマニュアル（<https://manual.sakura.ad.jp/cloud/controlpanel/eventlog/security-control.html>）に載っていて、API の仕様にはなく、severity の全種類も示されていません。評価されるイベントのスキーマが仕様にあれば、ツールが送信前に条件を検証できます。
+- **ワークフローの引数が文字列に埋め込まれた JSON（2026-12-13）**：`SakuraWorkflows.args` は JSON を持つ `type: string` です。IaC はエンコードしたうえで、空白やキーの順序による差分を避けるために意味的に比較する必要があります。オブジェクト型のフィールドならどちらも不要になります。
 
-- **`title` and `detail` are swapped relative to RFC 7807 (2026-12-13).**
-  In Security Control errors, `detail` is a fixed enum value per status
-  (`invalid`, `not_found`, `conflict`, ...) and the occurrence-specific
-  reason is in `title`. RFC 7807 uses `title` for the problem type summary
-  and `detail` for the occurrence. Tools that display `detail` show only
-  `invalid`.
-- **`status` is a `number` with an enum (2026-12-13).** Error schemas such
-  as `BadRequest.status` are `type: number, enum: [400]`, so generators
-  produce floating-point fields. `type: integer` would match HTTP.
+### エラーレスポンス
 
-### Pagination
+- **`title` と `detail` が RFC 7807 と逆になっている（2026-12-13）**：セキュリティコントロールのエラーでは、`detail` がステータスごとの固定の enum 値（`invalid`、`not_found`、`conflict` など）で、個々の理由は `title` に入っています。RFC 7807 では `title` が問題の種類の要約、`detail` が個々の事象の説明です。`detail` を表示するツールでは `invalid` としか表示されません。
+- **`status` が enum 付きの `number`（2026-12-13）**：`BadRequest.status` などのエラースキーマは `type: number, enum: [400]` なので、生成器は浮動小数点のフィールドを作ります。`type: integer` なら HTTP と一致します。
 
-- **Token pagination rules are strict but under-specified (2026-12-13).**
-  List operations take `page_size`, `next` and `prev`; `next` and `prev`
-  together, or a token replayed with a different `page_size`, are `400`.
-  The maximum `page_size` (100 in sakumock) is not stated in the spec.
+### ページング
+
+- **トークン方式のページングの規則が厳しいのに説明が足りない（2026-12-13）**：一覧の取得は `page_size`、`next`、`prev` を取ります。`next` と `prev` を同時に指定したり、別の `page_size` でトークンを再利用したりすると `400` になります。`page_size` の上限（sakumock では 100）は仕様に書かれていません。

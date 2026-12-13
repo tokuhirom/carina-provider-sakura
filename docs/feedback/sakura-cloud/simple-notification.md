@@ -1,45 +1,26 @@
-# Feedback for SAKURA Cloud: Simple Notification (`/commonserviceitem`)
+# さくらのクラウドへのフィードバック：シンプル通知（`/commonserviceitem`）
 
-Part of the [SAKURA Cloud feedback](README.md). Proposals give the
-problem, its impact on infrastructure as code and the suggested change;
-observations are the dated log (JST) behind them.
+> **注記**：このフィードバックは、このプロバイダの開発中の観察をもとに AI（Claude）が作成したものです。誤りや推測が含まれている可能性があります。
 
-## Proposals
+[さくらのクラウドへのフィードバック](README.md)の一部です。提案には「問題」「IaC への影響」「提案」を、観察記録にはその元になった日付（JST）付きの記録を書いています。
 
-Cross-cutting proposals that also apply here: [Defined `PUT` semantics for omitted fields](README.md#8-defined-put-semantics-for-omitted-fields), [Filters as real query parameters](README.md#13-filters-as-real-query-parameters), [Discriminated unions](README.md#18-discriminated-unions).
+## 提案
 
-### 9. Do not require read-only or unmanaged fields in requests
+ここにも当てはまる、複数の API にまたがる提案：[`PUT` で省略したフィールドの扱いを定める](README.md#p8)、[絞り込みを通常のクエリパラメータにする](README.md#p13)、[判別子付きの union にする](README.md#p18)。
 
-**Problem.** Simple Notification `CommonServiceItemRoutingSettings`
-requires `PriorityRank`, which is `readOnly: true`, in `POST` and `PUT`.
-`Icon` is required in `POST` and `PUT`.
+<a id="p9"></a>
 
-**Impact on IaC.** Tools must send a rank they do not manage (Terraform
-and this provider send `1`), and must send `Icon: null`, which clears an
-icon set in the control panel.
+### 9. 読み取り専用・管理対象外のフィールドをリクエストで必須にしない
 
-**Proposal.** Use separate request schemas without `PriorityRank` (or
-document what a sent rank does), and make `Icon` optional on `PUT`,
-meaning "keep".
+**問題**：シンプル通知の `CommonServiceItemRoutingSettings` は、`readOnly: true` の `PriorityRank` を `POST` と `PUT` で必須にしています。`Icon` も `POST` と `PUT` で必須です。
 
-## Observations
+**IaC への影響**：ツールは管理していない優先順位を送らなければならず（Terraform もこのプロバイダも `1` を送っています）、`Icon: null` を送るとコントロールパネルで設定したアイコンが消えてしまいます。
 
-- **A read-only field is required in requests (2026-12-13).**
-  `CommonServiceItemRoutingSettings` in
-  `openapi/simple-notification-api.yaml` lists `PriorityRank` under
-  `required` and marks it `readOnly: true`, and the same schema is used
-  in `POST` and `PUT` bodies. Generated clients then make every caller
-  send a rank: this provider's typify types do, and the Terraform
-  provider sends `1` through its Go client. Either the request schemas should not
-  require it, or the docs should say what a sent rank does.
-- **`Settings` is an undiscriminated `oneOf` (2026-12-13).** The three
-  settings shapes are told apart only by their required fields, while
-  `Provider.Class` on the item says which one applies. A discriminator,
-  or one request/response schema per class, would give clearer errors.
-- **`Icon` is required in `POST` and `PUT` (2026-12-13).** A client
-  that does not manage icons has to send `Icon: null`, which clears an
-  icon set in the control panel. Making it optional on `PUT` (keep when
-  omitted) would let tools leave it alone.
-- **The list filter lives in the description again (2026-12-13).** As
-  for SimpleMQ, `?{"Filter":{"Provider.Class":"saknoticegroup"}}` is
-  documented only in prose.
+**提案**：`PriorityRank` を含まないリクエスト用のスキーマを分ける（または、送った優先順位がどう扱われるかを明記する）こと、`PUT` では `Icon` を省略可能にして「省略時は現状維持」とすることをお願いします。
+
+## 観察記録
+
+- **読み取り専用のフィールドがリクエストで必須（2026-12-13）**：`openapi/simple-notification-api.yaml` の `CommonServiceItemRoutingSettings` は `PriorityRank` を `required` に入れつつ `readOnly: true` にしていて、同じスキーマが `POST` と `PUT` のリクエストにも使われています。そのため生成クライアントはすべての呼び出し側に優先順位を送らせます。このプロバイダの typify の型もそうですし、Terraform プロバイダも Go クライアント経由で `1` を送っています。リクエストのスキーマで必須にしないか、送った優先順位の意味をドキュメントに書いていただきたいです。
+- **`Settings` が判別子のない `oneOf`（2026-12-13）**：3 種類の設定は必須フィールドの違いでしか区別できませんが、どれが当てはまるかは項目の `Provider.Class` で決まります。判別子か、クラスごとのリクエスト / レスポンスのスキーマがあれば、エラーがわかりやすくなります。
+- **`Icon` が `POST` と `PUT` で必須（2026-12-13）**：アイコンを管理しないクライアントも `Icon: null` を送る必要があり、コントロールパネルで設定したアイコンが消えてしまいます。`PUT` で省略可能（省略時は現状維持）にすれば、ツールはアイコンに触れずに済みます。
+- **一覧の絞り込みがまた説明文にある（2026-12-13）**：シンプル MQ と同じく、`?{"Filter":{"Provider.Class":"saknoticegroup"}}` が説明文にしか書かれていません。
