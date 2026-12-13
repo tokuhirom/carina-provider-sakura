@@ -11,14 +11,19 @@ resource.
 
 ## Commands
 
+Tools and tasks live in `mise.toml`; versions are pinned in `mise.lock`.
+
 ```bash
-rustup toolchain install                     # pinned toolchain from rust-toolchain.toml
-cargo test                                   # unit + sakumock tests (skipped without sakumock)
-SAKUMOCK_REQUIRED=1 SAKUMOCK_BIN=/path/to/sakumock cargo test
-cargo clippy --all-targets -- -D warnings
-cargo fmt --check
-cargo build -p carina-provider-sakura --target wasm32-wasip2 --release
+mise install      # Rust toolchain + sakumock
+mise run test     # unit + sakumock tests (SAKUMOCK_REQUIRED=1)
+mise run lint     # fmt --check + clippy -D warnings
+mise run wasm     # wasm32-wasip2 release build
+mise run ci       # all of the above
+mise run lock     # refresh mise.lock after changing a tool version
 ```
+
+Add new developer commands as mise tasks. Keep the Rust version in
+`mise.toml` and `rust-toolchain.toml` equal.
 
 ## Rules
 
