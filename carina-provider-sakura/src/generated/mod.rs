@@ -4,4 +4,8 @@
 #[rustfmt::skip]
 pub mod security_control;
 #[rustfmt::skip]
-pub mod simplemq_queue;
+pub mod simple_mq_queue;
+#[rustfmt::skip]
+pub mod kms;
+#[rustfmt::skip]
+pub mod secretmanager;

@@ -66,6 +66,12 @@ alternative.
 | ---------------- | --------------------------------------------------------------------- | ----------------------------------- |
 | Security Control | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/securitycontrol/1.0` | `SAKURA_ENDPOINTS_SECURITY_CONTROL` |
 | SimpleMQ queues  | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/cloud/1.1`           | `SAKURA_ENDPOINTS_SIMPLE_MQ_QUEUE`  |
+| KMS              | `https://secure.sakura.ad.jp/cloud/zone/tk1a/api/cloud/1.1`           | `SAKURA_ENDPOINTS_KMS`              |
+| Secret Manager   | `https://secure.sakura.ad.jp/cloud/zone/tk1a/api/cloud/1.1`           | `SAKURA_ENDPOINTS_SECRETMANAGER`    |
+
+KMS and Secret Manager use `tk1a`, the endpoint sacloud-sdk-go and the
+Terraform provider use, rather than the first server of their specs
+(`is1a`), so that keys and vaults are the ones those tools see.
 
 The override variable is the one the SAKURA Cloud SDKs and `sakumock env`
 use. It only works in native tests: the Carina host gives third-party

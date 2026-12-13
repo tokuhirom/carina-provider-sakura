@@ -1,13 +1,16 @@
-# sakura.simplemq.Queue
+# sakura.simple_mq.Queue
 
 A [SimpleMQ](https://manual.sakura.ad.jp/cloud/appliance/simplemq/index.html)
 message queue. Applications send and receive messages through the
 SimpleMQ API with an API key issued for the queue.
 
+The Terraform provider calls this resource `sakura_simple_mq`. Provider
+v0.1.1 named it `sakura.simplemq.Queue`.
+
 ## Example
 
 ```crn
-let jobs = sakura.simplemq.Queue {
+let jobs = sakura.simple_mq.Queue {
   name        = 'background-jobs'
   description = 'Jobs for the worker pool'
   tags        = ['app', 'jobs']
@@ -76,11 +79,11 @@ The identifier is `queue_id`:
 
 ```crn
 import {
-  to = sakura.simplemq.Queue 'jobs'
+  to = sakura.simple_mq.Queue 'jobs'
   id = '113700000020'
 }
 
-let jobs = sakura.simplemq.Queue {
+let jobs = sakura.simple_mq.Queue {
   name = 'background-jobs'
 }
 ```
