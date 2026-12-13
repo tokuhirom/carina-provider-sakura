@@ -1,0 +1,112 @@
+# Feedback for Carina: building a third-party provider
+
+Observed while building this provider against Carina v0.18.0
+(`carina-rs/carina` at `eabef884e1930c70041b9140c5ea9a7d3346fde0`,
+provider protocol 28), using `carina-rs/carina-provider-github` as the
+template. Entries are dated (JST).
+
+## What worked well
+
+- **A small, current template exists.** `carina-provider-github` is a
+  single-resource HTTP provider with native fake-API tests, CI and pinned
+  toolchain. Copying its layout got a buildable component quickly.
+- **The SDK owns the WIT.** `carina_plugin_sdk::export_provider!(T, http,
+  egress: [...])` is the whole guest boundary; no `wit-bindgen` setup.
+- **Typed create outcomes.** `CreateAttempt` → `not_created` / `issued(..)
+  .succeeded` / `identifier_reported(observation, error)` forces the
+  provider to say whether a failed request may have created something. This
+  maps cleanly onto "4xx proves rejection, anything else is uncertain".
+- **Schemas are validated when built.** `ResourceSchema::...validate()`
+  plus `expect_diagnostic` catches schema mistakes at startup and in unit
+  tests.
+- **Provider logic is testable natively.** `dispatch_create`, `read`,
+  `update` and `delete` can be called directly from `cargo test`, so the
+  whole lifecycle runs against a local mock (sakumock) without the CLI.
+- **Explicit egress.** Declaring the hosts a component may reach is easy
+  and reviewable.
+
+## What was hard
+
+### Credentials: no way for a third party to add a credential kind (2026-12-13)
+
+The SDK only transmits requests through `RegisteredRequest`, which only the
+SDK can construct, from credential material registered with the host for
+redaction. The material set is closed:
+
+- `carina-plugin-wit/wit/diagnostics.wit`: `variant material {
+  aws-session(aws-session), github-token(string) }`
+- `carina-provider-protocol/src/diagnostics.rs`: `enum ProtectedMaterial`
+- `carina-plugin-sdk/src/protected_material.rs`: only
+  `RegisteredGithubToken::authorize` (sets `Bearer`) and the AWS session
+
+A provider for any other cloud cannot send an authenticated request at all
+without changing Carina's WIT, protocol and SDK. SAKURA Cloud needs either
+a bearer token obtained by an RFC 7523 JWT exchange (service principal
+keys) or HTTP Basic. Ideas, in order of preference:
+
+1. Host-resolved credentials per provider kind, like the AWS world (the
+   host performs the exchange and caches/refreshes the token).
+2. A generic registered "bearer token" and "basic credentials" material,
+   so providers can register what they obtain.
+3. Documentation saying that new credential kinds require an upstream
+   change, so authors know before starting.
+
+### Local emulators cannot be reached through the CLI (2026-12-13)
+
+`carina-plugin-host/src/wasm_factory.rs` (`check_host`,
+`vet_resolved_destination`) denies loopback, private and IP-literal
+destinations, and the egress list is fixed at compile time by
+`export_provider!`. The only bypass is `with_http_test_route`, behind the
+`test-utils` feature, plain HTTP only. So `carina plan` cannot be pointed at
+sakumock / LocalStack-style emulators for manual end-to-end testing. A
+documented developer override (for example, a CLI flag that maps a declared
+egress host to a loopback address for trusted local providers) would help.
+
+### Endpoint overrides vs. static egress (2026-12-13)
+
+Cloud SDKs commonly allow endpoint overrides (here
+`SAKURA_ENDPOINTS_SECURITY_CONTROL`). With a compile-time egress list, an
+override to another host is always denied. It is unclear whether this is
+intended; guidance would help.
+
+### No guide for third-party provider authors (2026-12-13)
+
+`docs/protocol.md` is a precise changelog of protocol versions but not an
+introduction. Questions that needed source reading:
+
+- How to model a **singleton resource with no server-assigned ID** (here the
+  per-project Security Control activation). `AppliedIdentifier` must be
+  non-empty; we used a fixed string.
+- How to model a resource the API **cannot delete** (activation can only be
+  turned off; evaluation rules are a fixed set that can only be
+  configured). Is "delete = reset to default" the expected pattern?
+- When `normalize_desired` is needed versus schema defaults.
+- Which `ProviderError` kind maps to which CLI behaviour (for example,
+  whether `not_found` on read is treated as absent).
+
+### API discoverability papercuts (2026-12-13)
+
+- Two `Value` types: protocol `types::Value` for attributes, but
+  `AttributeSchema::with_default` takes `carina_core::resource::Value`
+  (`Value::Concrete(ConcreteValue::Bool(true))`).
+- `Retryability` lives in `carina_core::provider_text`, not in
+  `carina_plugin_sdk::types` next to `ProviderError`.
+- `ValidatedResourceSchema` exposes the resource type only through
+  `as_schema()`.
+- `Debug` of a create verdict renders messages as `<provider text>` in
+  native tests, so asserting on an error message needs the
+  `test_utils::provider_text` binding machinery.
+
+### Upgrade cadence (2026-12-13)
+
+The minimum supported provider protocol equals the current one (28), so
+every protocol bump requires every provider to rebuild against a new SDK
+revision. The SDK is consumed by git `rev` (not crates.io) and brings in
+`carina-core`. That is workable for first-party providers released in
+lockstep, but a stated compatibility policy (how long a protocol stays
+supported) would help third parties plan.
+
+### Minor (2026-12-13)
+
+- `carina-provider-github` README still says it "requires Carina protocol
+  25 (`carina:provider@0.2.0`)" while it pins the v0.18.0 SDK (protocol 28).
