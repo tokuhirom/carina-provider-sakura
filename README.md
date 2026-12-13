@@ -27,6 +27,7 @@ the Carina plugin SDK (Carina v0.18.0, protocol 28). See
 | [`sakura.simple_mq.Queue`](docs/registry/resources/simple_mq_queue.md) | A SimpleMQ message queue and its delivery settings |
 | [`sakura.kms.Key`](docs/registry/resources/kms_key.md) | A KMS encryption key and whether it can be used |
 | [`sakura.secret_manager.Vault`](docs/registry/resources/secret_manager_vault.md) | A Secret Manager vault, encrypted with a KMS key |
+| [`sakura.secret_manager.Secret`](docs/registry/resources/secret_manager_secret.md) | A secret in a Secret Manager vault |
 
 Start with the [provider overview](docs/registry/index.md) (installing,
 authentication, endpoints) and the

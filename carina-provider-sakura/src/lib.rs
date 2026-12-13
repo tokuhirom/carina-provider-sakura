@@ -15,6 +15,7 @@ pub mod kms;
 mod kms_key;
 pub mod openapi_runtime;
 mod schema;
+mod secret_manager_secret;
 mod secret_manager_vault;
 pub mod secretmanager;
 pub mod security_control;
@@ -46,6 +47,7 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
         schema::simple_mq_queue(),
         schema::kms_key(),
         schema::secret_manager_vault(),
+        schema::secret_manager_secret(),
     ]
 }
 
@@ -223,6 +225,7 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
             schema::SIMPLE_MQ_QUEUE => simple_mq_queue_resource::read(self, id, identifier),
             schema::KMS_KEY => kms_key::read(self, id, identifier),
             schema::SECRET_MANAGER_VAULT => secret_manager_vault::read(self, id, identifier),
+            schema::SECRET_MANAGER_SECRET => secret_manager_secret::read(self, id, identifier),
             other => Err(unknown_resource_type(other)),
         }
     }
@@ -248,6 +251,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
             schema::KMS_KEY => kms_key::create(self, id, request, attempt),
             schema::SECRET_MANAGER_VAULT => {
                 secret_manager_vault::create(self, id, request, attempt)
+            }
+            schema::SECRET_MANAGER_SECRET => {
+                secret_manager_secret::create(self, id, request, attempt)
             }
             other => Err(attempt.not_created(unknown_resource_type(other))),
         }
@@ -294,6 +300,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
             schema::SECRET_MANAGER_VAULT => {
                 secret_manager_vault::update(self, id, identifier, request)
             }
+            schema::SECRET_MANAGER_SECRET => {
+                secret_manager_secret::update(self, id, identifier, request)
+            }
             other => Err(unknown_resource_type(other)),
         }
     }
@@ -325,6 +334,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
             schema::KMS_KEY => kms_key::delete(self, id, identifier, request),
             schema::SECRET_MANAGER_VAULT => {
                 secret_manager_vault::delete(self, id, identifier, request)
+            }
+            schema::SECRET_MANAGER_SECRET => {
+                secret_manager_secret::delete(self, id, identifier, request)
             }
             other => Err(unknown_resource_type(other)),
         }

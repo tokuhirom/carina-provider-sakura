@@ -181,6 +181,19 @@ Entries are dated (JST).
   (through `status`?) or listed after destruction, which IaC needs to
   know to treat "deleted" consistently.
 
+- **Creating a secret on an existing name adds a version (2026-12-13).**
+  `POST /secretmanager/vaults/{vault_resource_id}/secrets` in
+  `openapi/secretmanager-api.json` is both "create" and "write a new
+  version", and secrets have no ID of their own, only a name in the vault.
+  A declarative tool cannot tell "create" from "overwrite someone else's
+  secret" without listing the vault first, which races with other
+  writers. A create-only flag (or `If-None-Match: *`) would make this
+  safe. The provider lists first and refuses existing names.
+- **Secret listing pages by `Count`/`From` only (2026-12-13).** Finding
+  one secret by name means walking the vault's list; a
+  `GET .../secrets/{name}` that returns metadata without unveiling the
+  value would make reads cheap.
+
 ## sakumock coverage
 
 - **The SimpleMQ control plane accepts only HTTP Basic (2026-12-13).**

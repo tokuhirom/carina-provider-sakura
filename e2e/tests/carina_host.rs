@@ -379,6 +379,13 @@ fn enum_identifier(value: &str) -> Value {
     ))
 }
 
+/// A value as the DSL's `secret(...)` writes it.
+fn secret(value: &str) -> Value {
+    Value::Deferred(carina_core::resource::DeferredValue::Secret(
+        carina_core::resource::SecretPayload::from_observation(string(value)),
+    ))
+}
+
 fn int(value: i64) -> Value {
     Value::Concrete(ConcreteValue::Int(value))
 }
@@ -435,6 +442,7 @@ async fn resources_through_carina_host() {
         "simple_mq.Queue",
         "kms.Key",
         "secret_manager.Vault",
+        "secret_manager.Secret",
     ] {
         assert!(
             host.schemas
@@ -721,6 +729,44 @@ async fn kms_and_secretmanager(host: &Host) {
         .expect("vault exists");
     assert!(attribute(&read, "name").contains("app-secrets-2"));
     assert_eq!(attribute(&read, "tags"), "None");
+    // Secret in the vault, its value written with secret(...).
+    let secret_resource = |value: &str| {
+        resource(
+            "secret_manager.Secret",
+            "db_password",
+            &[
+                ("vault_id", string(vault_identifier.as_str())),
+                ("name", string("db-password")),
+                ("value", secret(value)),
+            ],
+        )
+    };
+    let secret_id = secret_resource("s3cr3t").id.clone();
+    let (secret_identifier, created) = host.create(secret_resource("s3cr3t")).await;
+    assert_eq!(
+        secret_identifier.as_str(),
+        format!("{}/db-password", vault_identifier.as_str())
+    );
+    assert!(attribute(&created, "latest_version").contains('1'));
+    let read = host
+        .read(&secret_id, &secret_identifier)
+        .await
+        .expect("secret exists");
+    host.update(
+        &secret_identifier,
+        secret_resource("n3w"),
+        &read,
+        &["value"],
+    )
+    .await;
+    let read = host
+        .read(&secret_id, &secret_identifier)
+        .await
+        .expect("secret exists");
+    assert!(attribute(&read, "latest_version").contains('2'));
+    host.delete(&secret_id, &secret_identifier).await;
+    assert!(host.read(&secret_id, &secret_identifier).await.is_none());
+
     host.delete(&vault_id, &vault_identifier).await;
     assert!(host.read(&vault_id, &vault_identifier).await.is_none());
 

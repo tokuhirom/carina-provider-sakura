@@ -55,7 +55,8 @@ Removing `description` or `tags` from the configuration clears them.
   only when exactly one vault has the requested name, KMS key,
   description and tags. Otherwise it reports that nothing was created
   and names the vault to check for.
-- Secrets in the vault are not managed yet.
+- Manage the secrets in a vault with
+  [`sakura.secret_manager.Secret`](secret_manager_secret.md).
 
 ## Import
 

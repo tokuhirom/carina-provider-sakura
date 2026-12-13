@@ -212,3 +212,127 @@ fn vault_create_read_update_delete() {
         .delete(&id, &identifier, DeleteRequest::default())
         .unwrap();
 }
+
+// -- sakura.secret_manager.Secret ---------------------------------------------
+
+const SECRET: &str = "secret_manager.Secret";
+
+#[test]
+fn secret_create_read_update_delete() {
+    let Some((_mock, provider)) = secretmanager() else {
+        return;
+    };
+    let (vault, _) = create(
+        &provider,
+        &resource_id(VAULT, "app"),
+        BTreeMap::from([
+            ("name".into(), string("app-secrets")),
+            ("kms_key_id".into(), string("110000000001")),
+        ]),
+    );
+    let vault_id = vault.as_str().to_string();
+    let id = resource_id(SECRET, "db_password");
+    let (identifier, attributes) = create(
+        &provider,
+        &id,
+        BTreeMap::from([
+            ("vault_id".into(), string(&vault_id)),
+            ("name".into(), string("db/password")),
+            ("value".into(), string("s3cr3t")),
+        ]),
+    );
+    assert_eq!(identifier.as_str(), format!("{vault_id}/db/password"));
+    assert_eq!(attributes["latest_version"], Value::Int(1));
+    assert!(
+        !attributes.contains_key("value"),
+        "the value is never reported"
+    );
+    assert_eq!(read(&provider, &id, &identifier), Some(attributes.clone()));
+
+    // A new value stores version 2.
+    let updated = update(
+        &provider,
+        &id,
+        &identifier,
+        &attributes,
+        vec![PatchOp::Replace {
+            key: "value".into(),
+            value: string("n3w"),
+        }],
+    )
+    .unwrap();
+    assert_eq!(updated["latest_version"], PersistedValue::Int(2));
+    // A reasserted value is sent again like a replacement.
+    let reasserted = update(
+        &provider,
+        &id,
+        &identifier,
+        &attributes,
+        vec![PatchOp::Reassert {
+            key: "value".into(),
+            value: string("n3w"),
+        }],
+    )
+    .unwrap();
+    assert_eq!(reasserted["latest_version"], PersistedValue::Int(3));
+    // The name cannot change in place.
+    assert!(
+        update(
+            &provider,
+            &id,
+            &identifier,
+            &attributes,
+            vec![PatchOp::Replace {
+                key: "name".into(),
+                value: string("other"),
+            }],
+        )
+        .is_err()
+    );
+
+    provider
+        .delete(&id, &identifier, DeleteRequest::default())
+        .unwrap();
+    assert_eq!(read(&provider, &id, &identifier), None);
+    provider
+        .delete(&id, &identifier, DeleteRequest::default())
+        .unwrap();
+}
+
+#[test]
+fn secret_create_refuses_to_overwrite_an_existing_name() {
+    let Some((_mock, provider)) = secretmanager() else {
+        return;
+    };
+    let attributes = BTreeMap::from([
+        ("vault_id".into(), string("110000000050")),
+        ("name".into(), string("token")),
+        ("value".into(), string("first")),
+    ]);
+    create(&provider, &resource_id(SECRET, "first"), attributes.clone());
+    let id = resource_id(SECRET, "second");
+    let verdict = dispatch_create(
+        &provider,
+        &id,
+        CreateRequest {
+            resource: Resource {
+                id: id.clone(),
+                attributes,
+                directives: Default::default(),
+            },
+        },
+    )
+    .unwrap_err();
+    assert!(
+        format!("{verdict:?}").starts_with("NotCreated(InvalidInput("),
+        "{verdict:?}"
+    );
+    // The first value was not overwritten.
+    let read = read(
+        &provider,
+        &resource_id(SECRET, "first"),
+        &AppliedIdentifier::new("110000000050/token").unwrap(),
+    )
+    .unwrap();
+    assert_eq!(read["latest_version"], Value::Int(1));
+}

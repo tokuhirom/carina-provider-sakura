@@ -1,4 +1,6 @@
-# A KMS key and a Secret Manager vault encrypted with it.
+# A KMS key, a Secret Manager vault encrypted with it, and a secret.
+#
+# Set DB_PASSWORD before running `carina apply`.
 #
 # Build the provider with `mise run wasm` and fix the `source` path.
 
@@ -17,4 +19,10 @@ let app_secrets = sakura.secret_manager.Vault {
   description = 'Secrets of the application'
   kms_key_id  = app_key.key_id
   tags        = ['app']
+}
+
+let db_password = sakura.secret_manager.Secret {
+  vault_id = app_secrets.vault_id
+  name     = 'db-password'
+  value    = secret(env('DB_PASSWORD'))
 }
