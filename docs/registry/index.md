@@ -22,7 +22,16 @@ SimpleMQ (シンプルMQ) is a managed message queue.
 
 | Resource | What it manages |
 | -------- | --------------- |
-| [sakura.simplemq.Queue](resources/simplemq_queue.md) | A message queue and its delivery settings |
+| [sakura.simple_mq.Queue](resources/simple_mq_queue.md) | A message queue and its delivery settings |
+
+KMS (鍵管理) holds encryption keys, and Secret Manager
+(シークレットマネージャ) stores secrets encrypted with them.
+
+| Resource | What it manages |
+| -------- | --------------- |
+| [sakura.kms.Key](resources/kms_key.md) | An encryption key and whether it can be used |
+| [sakura.secret_manager.Vault](resources/secret_manager_vault.md) | A vault for secrets, encrypted with a KMS key |
+| [sakura.secret_manager.Secret](resources/secret_manager_secret.md) | A secret in a vault, and its current value |
 
 ## Installing
 
@@ -140,6 +149,8 @@ cargo install --git https://github.com/tokuhirom/carina-provider-sakura carina-s
 | --- | ---------------- | ----------------- |
 | Security Control | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/securitycontrol/1.0` | `SAKURA_ENDPOINTS_SECURITY_CONTROL` |
 | SimpleMQ queues | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_SIMPLE_MQ_QUEUE` |
+| KMS | `https://secure.sakura.ad.jp/cloud/zone/tk1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_KMS` |
+| Secret Manager | `https://secure.sakura.ad.jp/cloud/zone/tk1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_SECRETMANAGER` |
 
 The override variables are honoured only when the provider runs
 outside Carina (its tests). Carina passes no environment variables to

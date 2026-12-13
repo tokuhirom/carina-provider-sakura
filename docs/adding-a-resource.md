@@ -11,7 +11,7 @@ implementation:
 | `security_control.AutomatedAction` | Ordinary CRUD with a server-assigned ID | `src/automated_action.rs` |
 | `security_control.EvaluationRule` | A fixed, server-defined object that can only be configured | `src/evaluation_rule.rs` |
 | `security_control.Activation` | A per-project singleton that cannot be removed | `src/activation.rs` |
-| `simplemq.Queue` | A `/cloud/1.1` common service item; create needs a follow-up `PUT` for settings | `src/simplemq_queue_resource.rs` |
+| `simple_mq.Queue` | A `/cloud/1.1` common service item; create needs a follow-up `PUT` for settings | `src/simple_mq_queue_resource.rs` |
 
 Read [design.md](design.md) first for the layering. The short version:
 a generated API client builds unsigned requests, a `Transport` signs and
@@ -79,9 +79,13 @@ in `src/lib.rs`.
 
 Naming:
 
-- Resource type: `<api>.<PascalCaseNoun>`, for example
-  `security_control.AutomatedAction`. Users write
-  `sakura.<api>.<Noun>`.
+- Resource type: `<service>.<PascalCaseNoun>`, named after
+  terraform-provider-sakura ([ADR 0007](adr/0007-name-resources-after-terraform.md)):
+  `sakura_security_control_automated_action` becomes
+  `security_control.AutomatedAction`, and `sakura_simple_mq` (no noun)
+  becomes `simple_mq.Queue`. Users write `sakura.<service>.<Noun>`.
+  Generated client modules and endpoint variables keep the
+  sacloud/guide endpoint key (`simple_mq_queue`, `secretmanager`).
 - Attributes: snake_case versions of the API fields
   (`executionCondition` becomes `execution_condition`). Keep the API's
   vocabulary so users can map errors and the SAKURA Cloud docs back to

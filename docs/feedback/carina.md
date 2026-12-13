@@ -298,10 +298,20 @@ cannot be `write_only` (`site/.../providers/writing/schemas.md`, "Write-only
 values") and are stored in plain text
 (`site/.../guides/state-management.md`, "State contains the following"),
 and the GitHub backend keeps every state version in Git history. So
-`sakura.simplemq.Queue` does not manage the key; users run
+`sakura.simple_mq.Queue` does not manage the key; users run
 `skr simplemq-api rotate-api-key` instead. A sensitive provider-populated
 mode, kept out of state or encrypted and readable only through an
 explicit output, would let providers manage these keys.
+
+### Delete gets no attributes (2026-12-13)
+
+`DeleteRequest` carries only `directives`
+(`carina-provider-protocol/src/types.rs`), not the resource's state. A
+delete that takes options can therefore not be configured per resource.
+SAKURA Cloud KMS deletes a key by scheduling its destruction after 7 to
+90 days; the Terraform provider exposes that as an attribute, but
+`sakura.kms.Key` always uses 7 days. Passing the persisted state (or the
+desired attributes of the deleted resource) to delete would allow it.
 
 ### Minor (2026-12-13)
 

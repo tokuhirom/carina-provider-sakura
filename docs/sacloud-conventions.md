@@ -89,14 +89,15 @@ choosing the profile itself, sacloud-sdk-go uses a CLI flag, then
 | Precedence: explicit config, environment, profile, default | Followed | Provider block, then `SAKURA_*` variables field by field, then the profile. |
 | Provider block attribute names | Follow the profile keys | `service_principal_id`, `service_principal_key_kid`, `private_key`. `private_key_path` is not an attribute: the component cannot read files, so the wrapper reads it. |
 | `SAKURA_ENDPOINTS_<SERVICE>` and profile `endpoints` | Native tests only | Under Carina the variables do not reach the component and egress is fixed to `secure.sakura.ad.jp`. |
-| Snake_case service keys | Followed | Module and resource prefixes use the same keys (`security_control.*`). Use the guide's key when adding a service. |
+| Snake_case service keys | Followed | Client modules and endpoint variables use the guide's keys. Resource prefixes use terraform-provider-sakura's service names, which differ for some services (`simple_mq`, `secret_manager`); see [ADR 0007](adr/0007-name-resources-after-terraform.md). |
 | OpenAPI from the portal, generated clients | Followed | `openapi/` and `xtask` ([ADR 0003](adr/0003-generate-api-clients-in-repo.md)). |
 | Verify with sakumock | Followed | Native tests and `e2e/` run against sakumock. |
 | Tool-specific profile section | Not needed yet | If the provider ever needs its own settings in a profile, use a section named `carina-provider-sakura`. |
 
 ## When adding something
 
-- Name new services with the guide's endpoint key.
+- Name client modules and endpoint variables with the guide's endpoint
+  key, and resources after terraform-provider-sakura (ADR 0007).
 - Look up a setting in sacloud-sdk-go `common/saclient` before inventing
   a name, and use the same name in the provider block, docs and errors.
 - Prefer behaviour users already know from usacloud and Terraform over a

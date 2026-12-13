@@ -407,6 +407,13 @@ fn enum_identifier(value: &str) -> Value {
     ))
 }
 
+/// A value as the DSL's `secret(...)` writes it.
+fn secret(value: &str) -> Value {
+    Value::Deferred(carina_core::resource::DeferredValue::Secret(
+        carina_core::resource::SecretPayload::from_observation(string(value)),
+    ))
+}
+
 fn int(value: i64) -> Value {
     Value::Concrete(ConcreteValue::Int(value))
 }
@@ -460,7 +467,10 @@ async fn resources_through_carina_host() {
         "security_control.Activation",
         "security_control.EvaluationRule",
         "security_control.AutomatedAction",
-        "simplemq.Queue",
+        "simple_mq.Queue",
+        "kms.Key",
+        "secret_manager.Vault",
+        "secret_manager.Secret",
     ] {
         assert!(
             host.schemas
@@ -475,7 +485,8 @@ async fn resources_through_carina_host() {
     }
 
     security_control(&host).await;
-    simplemq_queue(&host).await;
+    simple_mq_queue(&host).await;
+    kms_and_secretmanager(&host).await;
     authentication_used_the_exchanged_token();
 }
 
@@ -636,10 +647,10 @@ async fn security_control(host: &Host) {
     assert!(attribute(&read, "is_active").contains("false"));
 }
 
-async fn simplemq_queue(host: &Host) {
+async fn simple_mq_queue(host: &Host) {
     // Create with non-default settings (POST, then PUT), update, delete.
     let queue = resource(
-        "simplemq.Queue",
+        "simple_mq.Queue",
         "jobs",
         &[
             ("name", string("jobs-queue")),
@@ -659,7 +670,7 @@ async fn simplemq_queue(host: &Host) {
     host.update(
         &identifier,
         resource(
-            "simplemq.Queue",
+            "simple_mq.Queue",
             "jobs",
             &[
                 ("name", string("jobs-queue")),
@@ -684,4 +695,127 @@ async fn simplemq_queue(host: &Host) {
     assert_eq!(attribute(&read, "description"), "None");
     host.delete(&id, &identifier).await;
     assert!(host.read(&id, &identifier).await.is_none());
+}
+
+async fn kms_and_secretmanager(host: &Host) {
+    // KMS key: create suspended (POST, then status), update, delete
+    // (schedules destruction, after which the key reads as gone).
+    let key = resource(
+        "kms.Key",
+        "app_key",
+        &[
+            ("name", string("app-key")),
+            ("status", enum_identifier("suspended")),
+        ],
+    );
+    let key_id = key.id.clone();
+    let (key_identifier, created) = host.create(key).await;
+    assert!(attribute(&created, "key_id").contains(key_identifier.as_str()));
+    assert!(attribute(&created, "status").contains("suspended"));
+    let read = host
+        .read(&key_id, &key_identifier)
+        .await
+        .expect("key exists");
+    host.update(
+        &key_identifier,
+        resource(
+            "kms.Key",
+            "app_key",
+            &[
+                ("name", string("app-key")),
+                ("description", string("Application data")),
+                ("status", enum_identifier("active")),
+            ],
+        ),
+        &read,
+        &["description", "status"],
+    )
+    .await;
+    let read = host
+        .read(&key_id, &key_identifier)
+        .await
+        .expect("key exists");
+    assert!(attribute(&read, "status").contains("active"));
+    assert!(attribute(&read, "description").contains("Application data"));
+
+    // Vault encrypted with the key.
+    let vault = resource(
+        "secret_manager.Vault",
+        "app_secrets",
+        &[
+            ("name", string("app-secrets")),
+            ("kms_key_id", string(key_identifier.as_str())),
+            ("tags", strings(&["app"])),
+        ],
+    );
+    let vault_id = vault.id.clone();
+    let (vault_identifier, created) = host.create(vault).await;
+    assert!(attribute(&created, "kms_key_id").contains(key_identifier.as_str()));
+    let read = host
+        .read(&vault_id, &vault_identifier)
+        .await
+        .expect("vault exists");
+    host.update(
+        &vault_identifier,
+        resource(
+            "secret_manager.Vault",
+            "app_secrets",
+            &[
+                ("name", string("app-secrets-2")),
+                ("kms_key_id", string(key_identifier.as_str())),
+            ],
+        ),
+        &read,
+        &["name", "tags"],
+    )
+    .await;
+    let read = host
+        .read(&vault_id, &vault_identifier)
+        .await
+        .expect("vault exists");
+    assert!(attribute(&read, "name").contains("app-secrets-2"));
+    assert_eq!(attribute(&read, "tags"), "None");
+    // Secret in the vault, its value written with secret(...).
+    let secret_resource = |value: &str| {
+        resource(
+            "secret_manager.Secret",
+            "db_password",
+            &[
+                ("vault_id", string(vault_identifier.as_str())),
+                ("name", string("db-password")),
+                ("value", secret(value)),
+            ],
+        )
+    };
+    let secret_id = secret_resource("s3cr3t").id.clone();
+    let (secret_identifier, created) = host.create(secret_resource("s3cr3t")).await;
+    assert_eq!(
+        secret_identifier.as_str(),
+        format!("{}/db-password", vault_identifier.as_str())
+    );
+    assert!(attribute(&created, "latest_version").contains('1'));
+    let read = host
+        .read(&secret_id, &secret_identifier)
+        .await
+        .expect("secret exists");
+    host.update(
+        &secret_identifier,
+        secret_resource("n3w"),
+        &read,
+        &["value"],
+    )
+    .await;
+    let read = host
+        .read(&secret_id, &secret_identifier)
+        .await
+        .expect("secret exists");
+    assert!(attribute(&read, "latest_version").contains('2'));
+    host.delete(&secret_id, &secret_identifier).await;
+    assert!(host.read(&secret_id, &secret_identifier).await.is_none());
+
+    host.delete(&vault_id, &vault_identifier).await;
+    assert!(host.read(&vault_id, &vault_identifier).await.is_none());
+
+    host.delete(&key_id, &key_identifier).await;
+    assert!(host.read(&key_id, &key_identifier).await.is_none());
 }

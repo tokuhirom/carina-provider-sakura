@@ -146,3 +146,30 @@ pub(crate) fn check_patch_keys(
     }
     Ok(())
 }
+
+/// The `tags` attribute observed from an API list, or `None` when there
+/// are no tags (a missing, null and empty list all mean "no tags").
+pub(crate) fn observed_tags<T: std::ops::Deref<Target = String>>(
+    tags: Option<&Vec<T>>,
+) -> Option<Value> {
+    tags.filter(|tags| !tags.is_empty())
+        .map(|tags| Value::StringList(tags.iter().map(|tag| (**tag).clone()).collect()))
+}
+
+/// A non-empty string, or `None` for an empty one.
+pub(crate) fn non_empty(value: &str) -> Option<Value> {
+    (!value.is_empty()).then(|| Value::String(value.to_string()))
+}
+
+/// Decode a request body built as JSON into a generated request type.
+///
+/// Generated types check the spec's constraints (lengths, patterns) while
+/// they deserialize, so this is also where those violations surface as
+/// invalid input.
+pub(crate) fn request<T: serde::de::DeserializeOwned>(
+    resource_type: &str,
+    body: Json,
+) -> Result<T, ProviderError> {
+    serde_json::from_value(body)
+        .map_err(|error| invalid(format!("invalid {resource_type} request: {error}")))
+}
