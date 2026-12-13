@@ -8,7 +8,8 @@ this repository.
 SAKURA Cloud provider for [Carina](https://github.com/carina-rs/carina),
 written in Rust (see `docs/adr/0001-implement-in-rust.md`) and shipped as
 a `wasm32-wasip2` component. Read `docs/design.md` before changing a
-resource.
+resource, and follow `docs/adding-a-resource.md` when adding one. Every
+resource needs a user-facing page under `docs/registry/resources/`.
 
 ## Commands
 

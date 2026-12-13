@@ -19,9 +19,17 @@ the Carina plugin SDK (Carina v0.18.0, protocol 28). See
 
 ## Resources
 
-| Carina resource                         | Wraps |
-| --------------------------------------- | ----- |
-| `sakura.security_control.Activation`    | `POST` / `GET` / `PUT /activation` |
+| Carina resource | What it manages |
+| --------------- | --------------- |
+| [`sakura.security_control.Activation`](docs/registry/resources/security_control_activation.md) | Turning Security Control on for the project |
+| [`sakura.security_control.EvaluationRule`](docs/registry/resources/security_control_evaluation_rule.md) | Which Security Control checks run, and on what |
+| [`sakura.security_control.AutomatedAction`](docs/registry/resources/security_control_automated_action.md) | Notifications or workflow runs triggered by findings |
+
+Start with the [provider overview](docs/registry/index.md) (installing,
+authentication, endpoints) and the
+[Security Control example](examples/security-control/main.crn).
+Contributors adding resources should read
+[docs/adding-a-resource.md](docs/adding-a-resource.md).
 
 ## Development
 

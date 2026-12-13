@@ -69,10 +69,14 @@ Cloud SDKs commonly allow endpoint overrides (here
 override to another host is always denied. It is unclear whether this is
 intended; guidance would help.
 
-### No guide for third-party provider authors (2026-12-13)
+### Provider-author guide gaps (2026-12-13, revised)
 
-`docs/protocol.md` is a precise changelog of protocol versions but not an
-introduction. Questions that needed source reading:
+The provider-writing guide under `site/src/content/providers/writing/`
+(getting started, schemas, implementing operations, testing, docs bundle,
+publishing) covers far more than first assumed; an earlier version of this
+entry said there was no guide, which was wrong. It is not linked from the
+repository README or `docs/protocol.md`, which is where we looked first, so
+a pointer there would help. Questions that still needed source reading:
 
 - How to model a **singleton resource with no server-assigned ID** (here the
   per-project Security Control activation). `AppliedIdentifier` must be
@@ -83,6 +87,30 @@ introduction. Questions that needed source reading:
 - When `normalize_desired` is needed versus schema defaults.
 - Which `ProviderError` kind maps to which CLI behaviour (for example,
   whether `not_found` on read is treated as absent).
+
+### Unknown-outcome creates without an identifier (2026-12-13)
+
+When a create request may have reached the cloud but the response is lost,
+and the cloud assigns the identifier (SAKURA Cloud automated actions), the
+synchronous verdicts are `not_created` (claims nothing exists) or
+`issued(identifier, ...)` (needs the identifier we do not have).
+`CreateAttempt::preserve` can express "in flight, no identifier yet", but
+only with a `PhasedToken`, which forces a provider with no async
+operations to implement the poll/resume machinery. A simple "outcome
+unknown, no identifier" verdict, or a documented pattern for it, would
+avoid providers choosing between a false `not_created` and a lot of
+plumbing. We list and adopt an exact match, otherwise report
+`not_created` with a message.
+
+### Enum values that are not identifiers (2026-12-13)
+
+SAKURA Cloud enum values are kebab-case (`server-no-public-ip`). The SDK
+refuses a closed enum with `DslTransform::HyphenToUnderscore`
+(`carina-plugin-sdk/src/lib.rs`,
+`schema_admission_rejects_a_closed_enum_transform_before_guest_serialization`),
+so we declare the raw values. The docs do not say how users then write
+such a value in `.crn` (a quoted string is assumed in our docs), or what
+the recommended shape is for kebab-case API enums.
 
 ### API discoverability papercuts (2026-12-13)
 

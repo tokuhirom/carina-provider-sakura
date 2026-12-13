@@ -8,7 +8,8 @@ language is decided in [ADR 0001](adr/0001-implement-in-rust.md).
 
 ```
 CarinaProvider impl (lib.rs)           resource dispatch, Carina protocol
-  └─ resource modules (activation.rs)  desired/persisted values <-> API models
+  └─ resource modules (activation.rs,  desired/persisted values <-> API models
+     evaluation_rule.rs, …; attrs.rs)
        └─ API clients (generated/*.rs, generated from openapi/ by xtask;
           runtime in openapi_runtime.rs)
             builds *unsigned* http::Request, decodes responses
@@ -66,39 +67,32 @@ host. The Carina host also denies loopback destinations, so a component
 cannot reach a local sakumock through `carina` itself; the native tests
 cover that path instead.
 
-## Resource: `sakura.security_control.Activation`
+## Resources
 
-```crn
-sakura.security_control.Activation {
-  service_principal_id = "113700000000"
-}
-```
+User-facing reference pages live in [registry/](registry/index.md) in the
+Carina docs bundle layout. How to add a resource is described in
+[adding-a-resource.md](adding-a-resource.md). The design points of the
+current resources:
 
-| Attribute                | Shape  | Notes |
-| ------------------------ | ------ | ----- |
-| `service_principal_id`   | string | Required. Updatable. |
-| `is_active`              | bool   | Optional, default `true`. Updatable. |
-| `automated_action_limit` | int    | Provider-populated. |
-
-- The activation is a per-project singleton with no server-assigned ID,
-  so the applied identifier is the fixed string `activation`.
-- Create sends `POST /activation`. A `409` (already activated) is a
-  definite rejection and yields `not_created`; adopt an existing
-  activation with an `import` block instead. When the desired
-  `is_active` is `false`, create follows the `POST` with a `PUT`.
-- Update sends `PUT /activation` with the patched state.
-- The API cannot remove an activation, so delete turns Security Control
-  off (`PUT` with `isActive: false`). Destruction protection is on by
-  default; opting out requires `directives { prevent_destroy = false }`.
-
-## Next resources
-
-- `sakura.security_control.EvaluationRule`: one of the 14 fixed rules
-  (`EvaluationRuleID`); the rule ID is the identifier. "Create" adopts the
-  rule with `PUT`, delete disables it.
-- `sakura.security_control.AutomatedAction`: full CRUD; the
-  server-assigned `automatedActionId` is the identifier. `action` is a
-  union discriminated by `actionType` (`simpleNotification`,
-  `workflows`).
-
-The generated client and its sakumock tests already cover both.
+- `sakura.security_control.Activation` (`activation.rs`): a per-project
+  singleton with no server-assigned ID, so the identifier is the fixed
+  string `activation`. A `409` on create is a definite rejection
+  (`not_created`); adopt an existing activation with `import`. The API
+  cannot remove an activation, so delete sets `isActive: false`, and
+  destruction is prevented by default.
+- `sakura.security_control.EvaluationRule` (`evaluation_rule.rs`): one of
+  the 14 server-defined rules. The rule ID is a create-only enum and the
+  identifier. Create and update both `PUT` the whole configuration;
+  delete disables the rule and keeps its parameters. The rule decides
+  which parameters are allowed (zones, object storage sites, only a
+  service principal, or nothing); the module validates that before any
+  request. Empty and missing zone/site lists both mean "all", so only
+  non-empty lists are observed.
+- `sakura.security_control.AutomatedAction` (`automated_action.rs`):
+  ordinary CRUD with the server-assigned `automatedActionId` as the
+  identifier. The `ActionDefinition` union is exposed as two exclusive
+  blocks, `simple_notification` and `workflow`, enforced by an
+  `ExactlyOne` field group. The API has no idempotency key, so a create
+  with an unknown outcome lists actions and adopts the single exact
+  match; otherwise it reports `not_created` with a message naming the
+  action to check for.

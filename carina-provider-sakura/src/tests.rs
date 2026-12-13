@@ -9,7 +9,14 @@ fn resource_schemas_validate() {
         .iter()
         .map(|schema| schema.as_schema().resource_type())
         .collect();
-    assert_eq!(types, ["security_control.Activation"]);
+    assert_eq!(
+        types,
+        [
+            "security_control.Activation",
+            "security_control.EvaluationRule",
+            "security_control.AutomatedAction",
+        ]
+    );
 }
 
 #[test]
