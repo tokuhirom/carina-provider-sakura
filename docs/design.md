@@ -27,22 +27,30 @@ CarinaProvider impl (lib.rs)           resource dispatch, Carina protocol
 
 ## Credentials (blocked upstream)
 
-SAKURA Cloud authenticates with HTTP Basic auth using an access token and
-access token secret (`SAKURA_ACCESS_TOKEN` / `SAKURA_ACCESS_TOKEN_SECRET`).
+The provider authenticates with service principal keys only
+([ADR 0002](adr/0002-service-principal-keys-only.md)): a JWT signed with
+the service principal's RSA private key is exchanged for a temporary
+bearer token (RFC 7523), which is sent as `Authorization: Bearer …`.
+Configuration follows sacloud-sdk-go (`SAKURA_SERVICE_PRINCIPAL_ID`,
+`SAKURA_SERVICE_PRINCIPAL_KEY_KID`, `SAKURA_PRIVATE_KEY` /
+`SAKURA_PRIVATE_KEY_PATH`, `SAKURA_TOKEN_ENDPOINT`).
 
 Carina's plugin SDK only transmits requests through `RegisteredRequest`,
 which only the SDK can mint from credential material registered with the
 host for redaction. At the pinned revision the material variants are
-`aws-session` and `github-token` (a bearer token). There is no way to
-attach Basic credentials, and sending unregistered secrets would bypass
-the host's redaction of errors and diagnostics.
+`aws-session` and `github-token`. There is no SAKURA Cloud variant, and
+sending unregistered secrets would bypass the host's redaction of errors
+and diagnostics.
 
 Until Carina supports SAKURA Cloud credentials, `HostTransport` refuses
 every request with a clear error, and the provider is exercised only
-through native tests against sakumock. The upstream change needed is a
-new `material` variant in `carina-plugin-wit` (`diagnostics.wit`), the
-matching `ProtectedMaterial` variant in `carina-provider-protocol`, and an
-SDK wrapper whose `authorize` sets `Authorization: Basic …`.
+through native tests against sakumock. The upstream change this project
+would ask Carina for (relayed by the maintainer; this repository does not
+file anything upstream itself) is host-resolved SAKURA Cloud credentials,
+analogous to Carina's AWS world: the host reads the service principal settings, performs and
+caches the token exchange, and the SDK exposes a registered bearer token
+whose `authorize` sets `Authorization: Bearer …`. See ADR 0002 for the
+alternative.
 
 ## Endpoints
 

@@ -47,11 +47,11 @@ pub trait Transport {
 
 /// The transport used inside the Carina host.
 ///
-/// SAKURA Cloud authenticates with HTTP Basic auth (access token and access
-/// token secret). Carina's plugin SDK only lets a provider transmit requests
-/// authorized by credential material the host has registered for redaction,
-/// and at the pinned SDK revision that material is limited to AWS sessions
-/// and GitHub bearer tokens. Until the SDK can register SAKURA Cloud
+/// The provider authenticates with SAKURA Cloud service principal keys
+/// (`docs/adr/0002-service-principal-keys-only.md`). Carina's plugin SDK
+/// only lets a provider transmit requests authorized by credential material
+/// the host has registered for redaction, and at the pinned SDK revision
+/// that material is limited to AWS sessions and GitHub bearer tokens. Until the SDK can register SAKURA Cloud
 /// credentials, this transport refuses every request rather than sending
 /// secrets the host cannot redact. See `docs/design.md`.
 #[derive(Clone, Copy, Debug, Default)]
