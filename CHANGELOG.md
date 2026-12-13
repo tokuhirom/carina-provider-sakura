@@ -5,10 +5,13 @@
 ### New services
 - Add EventBus process configurations, schedules and triggers by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/22
 - Add IAM resources: projects, folders, groups, service principals and their keys by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/27
+- Add Object Storage: buckets, bucket encryption and replication configs, permissions by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/33
 ### New resources and features
 - Add IAM policies: sakura.iam.Policy and sakura.iam.OrganizationIdPolicy by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/29
 ### Documentation
 - Split SAKURA Cloud feedback per API and add proposals to relay upstream by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/30
+- Write SAKURA Cloud feedback in Japanese and mark all feedback as AI-drafted by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/31
+- Remove numbers from Markdown section headings and forbid them by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/32
 
 ## [v0.1.2](https://github.com/tokuhirom/carina-provider-sakura/compare/v0.1.1...v0.1.2) - 2026-12-13
 
