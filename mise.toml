@@ -1,5 +1,6 @@
 # Development tools and tasks. Run `mise install`, then `mise run <task>`
-# (`mise tasks` lists them). Versions are pinned in mise.lock.
+# (`mise tasks` lists them). Versions are pinned in mise.lock; refresh it
+# with `mise run lock`.
 
 [settings]
 lockfile = true
@@ -38,5 +39,5 @@ description = "Run every check CI runs"
 depends = ["lint", "test", "wasm"]
 
 [tasks.lock]
-description = "Refresh mise.lock for every supported platform"
-run = "mise lock --platform linux-x64,linux-arm64,macos-x64,macos-arm64"
+description = "Refresh mise.lock (all platforms)"
+run = "mise lock"
