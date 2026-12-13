@@ -50,6 +50,12 @@ let activation = sakura.security_control.Activation {
   service_principal_id = '113700000000'
 }
 
+sakura.security_control.EvaluationRule {
+  evaluation_rule_id   = server_no_public_ip
+  service_principal_id = activation.service_principal_id
+  zones                = ['is1a', 'tk1a']
+}
+
 sakura.security_control.AutomatedAction {
   name                = 'smoke-notify'
   execution_condition = 'true'
@@ -75,7 +81,7 @@ CARINA_ACCEPT_EGRESS=$source_key "$carina" init
 
 "$carina" validate
 "$carina" plan | tee plan.txt
-grep -q 'Plan: 2 to add, 0 to change, 0 to destroy.' plan.txt
+grep -q 'Plan: 3 to add, 0 to change, 0 to destroy.' plan.txt
 
 set +e
 "$carina" apply --auto-approve > apply.txt 2>&1
