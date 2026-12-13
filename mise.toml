@@ -1,0 +1,42 @@
+# Development tools and tasks. Run `mise install`, then `mise run <task>`
+# (`mise tasks` lists them). Versions are pinned in mise.lock.
+
+[settings]
+lockfile = true
+
+[tools]
+# Keep in sync with rust-toolchain.toml, which rustup reads.
+rust = { version = "1.99.1", profile = "minimal", components = "clippy,rustfmt", targets = "wasm32-wasip2" }
+"github:sacloud/sakumock" = "0.17.0"
+
+[tasks.test]
+description = "Run unit tests and the sakumock-backed tests (sakumock is required)"
+env = { SAKUMOCK_REQUIRED = "1" }
+run = "cargo test --locked --workspace"
+
+[tasks.fmt]
+description = "Format the code"
+run = "cargo fmt"
+
+[tasks.lint]
+description = "Check formatting and run clippy"
+run = [
+  "cargo fmt --check",
+  "cargo clippy --locked --workspace --all-targets -- -D warnings",
+]
+
+[tasks.wasm]
+description = "Build the provider WASM component"
+run = "cargo build --locked -p carina-provider-sakura --target wasm32-wasip2 --release"
+
+[tasks.sakumock]
+description = "Run sakumock (all services on 127.0.0.1:18000) for manual testing"
+run = "sakumock all"
+
+[tasks.ci]
+description = "Run every check CI runs"
+depends = ["lint", "test", "wasm"]
+
+[tasks.lock]
+description = "Refresh mise.lock for every supported platform"
+run = "mise lock --platform linux-x64,linux-arm64,macos-x64,macos-arm64"

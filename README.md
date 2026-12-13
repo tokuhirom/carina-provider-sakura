@@ -23,29 +23,33 @@ the Carina plugin SDK (Carina v0.18.0, protocol 28). See
 
 ## Development
 
-Rustup 1.28.0+ reads `rust-toolchain.toml` for the compiler, components
-and the `wasm32-wasip2` target.
+Tools and tasks are defined in `mise.toml` and pinned in `mise.lock`.
+Install [mise](https://mise.jdx.dev/), then:
 
 ```sh
-rustup toolchain install
-cargo test
-cargo clippy --all-targets -- -D warnings
-cargo fmt --check
-cargo build -p carina-provider-sakura --target wasm32-wasip2 --release
+mise install          # Rust toolchain (with wasm32-wasip2) and sakumock
+mise run test         # unit tests + sakumock-backed tests
+mise run lint         # cargo fmt --check + clippy
+mise run wasm         # build the WASM component
+mise run ci           # everything CI runs
+mise tasks            # list all tasks
 ```
+
+`rust-toolchain.toml` pins the same Rust version for plain `rustup` users;
+keep the two in sync.
 
 ### Testing against sakumock
 
 Tests under `carina-provider-sakura/tests/` start
 `sakumock security-control` on a free loopback port. They use
-`SAKUMOCK_BIN`, or `sakumock` on `PATH`, and are skipped when neither is
-available. Set `SAKUMOCK_REQUIRED=1` to make a missing binary a failure
-(CI does).
+`SAKUMOCK_BIN`, or `sakumock` on `PATH` (mise provides it), and are skipped
+when neither is available. `mise run test` sets `SAKUMOCK_REQUIRED=1`, which
+makes a missing binary a failure.
 
-```sh
-go install github.com/sacloud/sakumock/cmd/sakumock@v0.17.0
-SAKUMOCK_REQUIRED=1 cargo test
-```
+### Updating tools
+
+Change the version in `mise.toml`, then run `mise run lock` and commit
+`mise.lock`. CI fails when `mise.lock` is stale.
 
 ### API specifications
 

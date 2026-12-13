@@ -10,7 +10,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  SAKUMOCK_VERSION: v0.17.0
+  MISE_LOCKED: "1"
 
 jobs:
   test:
@@ -18,30 +18,41 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: ./.github/actions/rust-toolchain
-      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
-        with:
-          go-version: stable
-          cache: false
-      - name: Install sakumock
-        run: go install "github.com/sacloud/sakumock/cmd/sakumock@${SAKUMOCK_VERSION}"
-      - run: cargo test --locked --workspace
-        env:
-          SAKUMOCK_REQUIRED: "1"
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - run: mise run test
 
   lint:
     name: Clippy and format
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: ./.github/actions/rust-toolchain
-      - run: cargo fmt --check
-      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - run: mise run lint
 
   wasm:
     name: WASM component
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: ./.github/actions/rust-toolchain
-      - run: cargo build --locked -p carina-provider-sakura --target wasm32-wasip2 --release
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - run: mise run wasm
+
+  mise-lock:
+    name: mise.lock is current
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install: false
+      - run: mise run lock
+        env:
+          MISE_LOCKED: "0"
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Verify mise.lock is committed and current
+        run: |
+          if ! git diff --exit-code -- mise.lock || [ -n "$(git status --porcelain -- mise.lock)" ]; then
+            echo "::error::mise.lock is missing or stale. Run 'mise run lock' and commit mise.lock."
+            cat mise.lock
+            exit 1
+          fi
