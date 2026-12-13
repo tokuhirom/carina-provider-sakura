@@ -75,6 +75,25 @@ The provider will read the same settings as the SAKURA Cloud SDKs:
 | `SAKURA_PRIVATE_KEY_PATH` | Path to the private key file, instead of `SAKURA_PRIVATE_KEY` |
 | `SAKURA_TOKEN_ENDPOINT` | Token endpoint override (optional) |
 
+It will also read your SAKURA Cloud profile, the same file usacloud and
+Terraform use, so a service principal key configured there needs no
+extra setup:
+
+```yaml
+# ~/.config/sakura/default/config.yaml (select another profile with
+# SAKURA_PROFILE, or with ~/.config/sakura/current)
+version: 1
+credentials:
+  service_principal_id: "113700000000"
+  service_principal_key_kid: "<kid>"
+  private_key_path: /path/to/private-key.pem
+```
+
+Environment variables take precedence over the profile. A profile that
+holds only an API key (`access_token`) is rejected; create a service
+principal key. See the
+[profile specification](https://github.com/sacloud/guide/blob/main/profile/README.md).
+
 These settings take effect once Carina can pass SAKURA Cloud
 credentials to providers (see the status note above). Carina does not
 pass environment variables to third-party providers today, so setting

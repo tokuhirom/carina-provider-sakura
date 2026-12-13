@@ -10,6 +10,8 @@ written in Rust (see `docs/adr/0001-implement-in-rust.md`) and shipped as
 a `wasm32-wasip2` component. Read `docs/design.md` before changing a
 resource, and follow `docs/adding-a-resource.md` when adding one. Every
 resource needs a user-facing page under `docs/registry/resources/`.
+Follow SAKURA Cloud's tool conventions (profiles, `SAKURA_*` variables,
+service keys) as summarized in `docs/sacloud-conventions.md`.
 
 ## Commands
 
