@@ -102,6 +102,15 @@ Monitoring Suite stores and routes logs, metrics and traces.
 | [sakura.monitoring_suite.AlertNotificationTarget](resources/monitoring_suite_alert_notification_target.md) | Where alerts are sent |
 | [sakura.monitoring_suite.AlertNotificationRouting](resources/monitoring_suite_alert_notification_routing.md) | Which alerts go to a notification target |
 
+CloudHSM provides hardware security module partitions.
+
+| Resource | What it manages |
+| -------- | --------------- |
+| [sakura.cloudhsm.CloudHSM](resources/cloudhsm_cloudhsm.md) | An HSM partition and its network |
+| [sakura.cloudhsm.Client](resources/cloudhsm_client.md) | A certificate allowed to use a CloudHSM |
+| [sakura.cloudhsm.Peer](resources/cloudhsm_peer.md) | Pairs a CloudHSM with your local router |
+| [sakura.cloudhsm.License](resources/cloudhsm_license.md) | A license for the client software |
+
 ## Installing
 
 Install a release from
@@ -228,6 +237,11 @@ Things to know:
 | Object Storage | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/objectstorage/1.0` (plus `/fed/v1` or `/<site>/v2`) | `SAKURA_ENDPOINTS_OBJECT_STORAGE` |
 | API Gateway | `https://secure.sakura.ad.jp/cloud/api/apigw/1.0` | `SAKURA_ENDPOINTS_APIGW` |
 | Monitoring Suite | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/monitoring/1.0` | `SAKURA_ENDPOINTS_MONITORING_SUITE` |
+| CloudHSM | `https://secure.sakura.ad.jp/cloud/zone/is1b/api/cloud/1.1` | `SAKURA_ENDPOINTS_CLOUDHSM` |
+
+CloudHSM uses `is1b` (Ishikari zone 2), the default zone of
+sacloud-sdk-go's CloudHSM client. CloudHSMs in other zones are not
+supported yet.
 
 The override variables are honoured only when the provider runs
 outside Carina (its tests). Carina passes no environment variables to

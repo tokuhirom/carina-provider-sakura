@@ -87,10 +87,13 @@ to relay.
 | Object Storage   | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/objectstorage/1.0` (+ `/fed/v1` or `/<site>/v2`) | `SAKURA_ENDPOINTS_OBJECT_STORAGE` |
 | API Gateway      | `https://secure.sakura.ad.jp/cloud/api/apigw/1.0` | `SAKURA_ENDPOINTS_APIGW` |
 | Monitoring Suite | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/monitoring/1.0` | `SAKURA_ENDPOINTS_MONITORING_SUITE` |
+| CloudHSM | `https://secure.sakura.ad.jp/cloud/zone/is1b/api/cloud/1.1` | `SAKURA_ENDPOINTS_CLOUDHSM` |
 
 KMS and Secret Manager use `tk1a`, the endpoint sacloud-sdk-go and the
 Terraform provider use, rather than the first server of their specs
-(`is1a`), so that keys and vaults are the ones those tools see.
+(`is1a`), so that keys and vaults are the ones those tools see. CloudHSM
+uses `is1b`, the default zone of sacloud-sdk-go's CloudHSM client; other
+zones are not supported yet.
 
 The override variable is the one the SAKURA Cloud SDKs and `sakumock env`
 use. It only works in native tests: the Carina host gives third-party

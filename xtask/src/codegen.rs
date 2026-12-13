@@ -32,6 +32,7 @@ const APIS: &[(&str, &str)] = &[
     ("simple_mq_queue", "simple-mq-queue-api.yaml"),
     ("kms", "kms-api.json"),
     ("secretmanager", "secretmanager-api.json"),
+    ("cloudhsm", "cloudhsm-api.json"),
     ("simple_notification", "simple-notification-api.yaml"),
     ("eventbus", "eventbus-api.yaml"),
     ("iam", "iam-api.yaml"),
@@ -610,16 +611,23 @@ impl Operation {
             None => (quote! { () }, quote! { call.send_empty() }),
         };
         // Substitute `{name}` placeholders with encoded path segments.
+        // Arguments follow the order of the `{}` holes in the path, which
+        // need not match the order the parameters are declared in.
         let mut format_string = self.path.clone();
-        let mut format_args = Vec::new();
+        let mut placed = Vec::new();
         for (name, arg) in &path_args {
             let placeholder = format!("{{{name}}}");
-            if !format_string.contains(&placeholder) {
+            let Some(position) = self.path.find(&placeholder) else {
                 bail!("{}: path parameter {name} is not in the path", self.id);
-            }
+            };
             format_string = format_string.replace(&placeholder, "{}");
-            format_args.push(quote! { crate::openapi_runtime::path_segment(&#arg.to_string()) });
+            placed.push((position, arg));
         }
+        placed.sort_by_key(|(position, _)| *position);
+        let format_args: Vec<_> = placed
+            .into_iter()
+            .map(|(_, arg)| quote! { crate::openapi_runtime::path_segment(&#arg.to_string()) })
+            .collect();
         let path = quote! { format!(#format_string, #(#format_args),*) };
         Ok(quote! {
             #(#[doc = #docs])*

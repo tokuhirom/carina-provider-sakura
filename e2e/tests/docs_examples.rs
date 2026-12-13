@@ -139,6 +139,8 @@ fn run(carina: &Path, dir: &Path, args: &[&str]) -> Result<String, String> {
         .env("ALICE_PASSWORD", "example-password")
         .env("APIGW_TLS_CERT", "example-certificate")
         .env("APIGW_TLS_KEY", "example-key")
+        .env("CLOUDHSM_CLIENT_CERT", "example-certificate")
+        .env("CLOUDHSM_PEER_SECRET", "example-secret")
         .output()
         .expect("run carina");
     let text = format!(

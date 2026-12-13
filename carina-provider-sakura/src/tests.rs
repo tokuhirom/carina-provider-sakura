@@ -54,6 +54,10 @@ fn resource_schemas_validate() {
             "monitoring_suite.AlertLogMeasureRule",
             "monitoring_suite.AlertNotificationTarget",
             "monitoring_suite.AlertNotificationRouting",
+            "cloudhsm.CloudHSM",
+            "cloudhsm.Client",
+            "cloudhsm.License",
+            "cloudhsm.Peer",
         ]
     );
 }
