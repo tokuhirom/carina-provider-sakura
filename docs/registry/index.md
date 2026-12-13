@@ -83,6 +83,8 @@ API Gateway publishes backends as managed HTTP APIs.
 | [sakura.apigw.Route](resources/apigw_route.md) | Which requests reach a service |
 | [sakura.apigw.Group](resources/apigw_group.md) | Users that may call a route |
 | [sakura.apigw.User](resources/apigw_user.md) | A client, its credentials and groups |
+| [sakura.apigw.Domain](resources/apigw_domain.md) | A custom domain and its certificate |
+| [sakura.apigw.Cert](resources/apigw_cert.md) | An uploaded TLS certificate |
 
 ## Installing
 

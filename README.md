@@ -55,6 +55,8 @@ is verified against [sakumock](https://github.com/sacloud/sakumock).
 | [`sakura.apigw.Route`](docs/registry/resources/apigw_route.md) | Which requests reach an API Gateway service |
 | [`sakura.apigw.Group`](docs/registry/resources/apigw_group.md) | API Gateway users that may call a route |
 | [`sakura.apigw.User`](docs/registry/resources/apigw_user.md) | An API Gateway client, its credentials and groups |
+| [`sakura.apigw.Domain`](docs/registry/resources/apigw_domain.md) | An API Gateway custom domain and its certificate |
+| [`sakura.apigw.Cert`](docs/registry/resources/apigw_cert.md) | An uploaded API Gateway TLS certificate |
 
 Start with the [provider overview](docs/registry/index.md) (installing,
 authentication, endpoints) and the

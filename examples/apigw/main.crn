@@ -1,6 +1,6 @@
 # API Gateway: a subscription, a backend service with CORS, a route that
-# only one address may call, and a route that only one group's users may
-# call.
+# only one address may call, a route that only one group's users may
+# call, and a custom domain with an uploaded certificate.
 #
 # Build the provider with `mise run wasm` and fix the `source` path.
 # Look up plan IDs in the control panel.
@@ -63,4 +63,18 @@ let reports = sakura.apigw.Route {
   name                 = 'reports'
   path                 = '/reports'
   authorized_group_ids = [readers.group_id]
+}
+
+let api_cert = sakura.apigw.Cert {
+  name = 'api-cert'
+
+  rsa = {
+    cert = secret(env('APIGW_TLS_CERT'))
+    key  = secret(env('APIGW_TLS_KEY'))
+  }
+}
+
+let api_domain = sakura.apigw.Domain {
+  domain_name    = 'api.example.com'
+  certificate_id = api_cert.certificate_id
 }

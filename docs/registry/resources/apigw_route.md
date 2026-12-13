@@ -50,6 +50,8 @@ let api = sakura.apigw.Route {
 | `authorized_group_ids` | unordered list of string | no | every client | in place |
 
 - `name`: letters, digits and underscores.
+- `hosts`: the service's `route_host` or the names of
+  [custom domains](apigw_domain.md).
 - `methods`: `GET`, `POST`, `PUT`, `DELETE`, `PATCH`, `OPTIONS`, `HEAD`,
   `CONNECT` and `TRACE`.
 - `https_redirect_status_code`: what plain HTTP requests get: 301, 302,

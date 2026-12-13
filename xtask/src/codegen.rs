@@ -372,6 +372,7 @@ fn normalize_schema(mut schema: Value) -> Value {
                 {
                     map.remove("title");
                 }
+                drop_required_only_unions(map);
                 collapse_null_union(map);
                 map.values_mut().for_each(walk);
             }
@@ -390,6 +391,44 @@ fn normalize_schema(mut schema: Value) -> Value {
                     "anyOf".into(),
                     Value::Array(vec![inner, serde_json::json!({"type": "null"})]),
                 );
+            }
+        }
+    }
+    // A union whose members only list `required` names (API Gateway's
+    // `Certificate`: `anyOf: [{required: [name, rsa]}, {required: [name,
+    // ecdsa]}, ...]`) says which of the object's own properties must be
+    // present together. typify turns each member into an uninhabited type,
+    // so no certificate could be read. Drop the constraint and leave it to
+    // the API; the properties stay optional.
+    fn drop_required_only_unions(map: &mut Map<String, Value>) {
+        let required_only = |member: &Value| {
+            member.as_object().is_some_and(|member| {
+                member.contains_key("required")
+                    && member.iter().all(|(key, value)| {
+                        key == "required" || (key == "type" && value == "object")
+                    })
+            })
+        };
+        if let Some(Value::Array(items)) = map.get_mut("allOf") {
+            items.retain(|item| {
+                !["oneOf", "anyOf"].iter().any(|keyword| {
+                    item.as_object().is_some_and(|item| {
+                        item.len() == 1
+                            && item
+                                .get(*keyword)
+                                .and_then(Value::as_array)
+                                .is_some_and(|members| members.iter().all(required_only))
+                    })
+                })
+            });
+        }
+        for keyword in ["oneOf", "anyOf"] {
+            if map
+                .get(keyword)
+                .and_then(Value::as_array)
+                .is_some_and(|members| !members.is_empty() && members.iter().all(required_only))
+            {
+                map.remove(keyword);
             }
         }
     }

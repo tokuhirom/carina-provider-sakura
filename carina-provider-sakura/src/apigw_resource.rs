@@ -1,5 +1,5 @@
 //! API Gateway resources: `sakura.apigw.Subscription`, `.Service` and
-//! `.Route`.
+//! `.Route`, `.Group`, `.User`, `.Domain` and `.Cert`.
 //!
 //! Lifecycle:
 //!
@@ -14,6 +14,10 @@
 //! - **Uncertain create**: adopted when exactly one object has the
 //!   requested name (in the subscription list, the service list, or the
 //!   service's route list).
+//! - **Domain** and **Cert**: there is no single-object `GET`, so they
+//!   are read from the list. Only a domain's certificate changes in place.
+//!   A certificate's PEM material is write-only; `PUT` merges it into the
+//!   stored certificate, so an RSA or ECDSA pair cannot be removed.
 //! - **Delete**: a missing object counts as deleted.
 //!
 //! Requests and responses use camelCase; attributes use the same names in
@@ -25,7 +29,10 @@ use crate::apigw::types::{RouteDetail, ServiceDetail, ServiceDetailRequest, Subs
 use crate::attrs::{Attrs, invalid, persisted, request};
 use crate::errors::provider_error;
 use crate::openapi_runtime::ApiError;
-use crate::schema::{APIGW_GROUP, APIGW_ROUTE, APIGW_SERVICE, APIGW_SUBSCRIPTION, APIGW_USER};
+use crate::schema::{
+    APIGW_CERT, APIGW_DOMAIN, APIGW_GROUP, APIGW_ROUTE, APIGW_SERVICE, APIGW_SUBSCRIPTION,
+    APIGW_USER,
+};
 use crate::transport::Transport;
 use carina_plugin_sdk::types::*;
 use carina_plugin_sdk::{CreateAttempt, CreateStep, CreateVerdict, DeleteOutcome, Never, Sent};
@@ -41,6 +48,8 @@ pub(crate) enum Kind {
     Route,
     Group,
     User,
+    Domain,
+    Cert,
 }
 
 /// User attributes sent with the user itself (not its groups or
@@ -87,6 +96,8 @@ impl Kind {
             APIGW_ROUTE => Some(Self::Route),
             APIGW_GROUP => Some(Self::Group),
             APIGW_USER => Some(Self::User),
+            APIGW_DOMAIN => Some(Self::Domain),
+            APIGW_CERT => Some(Self::Cert),
             _ => None,
         }
     }
@@ -98,6 +109,8 @@ impl Kind {
             Self::Route => APIGW_ROUTE,
             Self::Group => APIGW_GROUP,
             Self::User => APIGW_USER,
+            Self::Domain => APIGW_DOMAIN,
+            Self::Cert => APIGW_CERT,
         }
     }
 
@@ -117,6 +130,8 @@ impl Kind {
                 keys.extend([GROUP_IDS, AUTHENTICATION]);
                 keys
             }
+            Self::Domain => vec!["certificate_id"],
+            Self::Cert => CERT_KINDS.to_vec(),
         }
     }
 }
@@ -124,6 +139,8 @@ impl Kind {
 const AUTHORIZED_GROUPS: &str = "authorized_group_ids";
 const GROUP_IDS: &str = "group_ids";
 const AUTHENTICATION: &str = "authentication";
+/// The certificate pairs of a `sakura.apigw.Cert`.
+const CERT_KINDS: [&str; 2] = ["rsa", "ecdsa"];
 
 fn error(kind: Kind, error: &ApiError) -> ProviderError {
     provider_error(kind.resource_type(), error)
@@ -1059,6 +1076,34 @@ fn observe<T: Transport>(
             }
         }
         Kind::User => observe_user(provider, identifier),
+        Kind::Domain => {
+            let domain = uuid(identifier.as_str(), "domain")?;
+            let domains = provider
+                .apigw()
+                .get_domains()
+                .map_err(|e| error(kind, &e))?;
+            domains
+                .apigw
+                .domains
+                .iter()
+                .find(|d| d.id == Some(domain))
+                .map(domain_attributes)
+                .transpose()
+        }
+        Kind::Cert => {
+            let cert = uuid(identifier.as_str(), "certificate")?;
+            let certs = provider
+                .apigw()
+                .get_certificates()
+                .map_err(|e| error(kind, &e))?;
+            certs
+                .apigw
+                .certificates
+                .iter()
+                .find(|c| c.id == Some(cert))
+                .map(cert_attributes)
+                .transpose()
+        }
         Kind::Route => {
             let (service, route) = route_ids(identifier)?;
             let mut map = match provider.apigw().get_route(&service, &route) {
@@ -1086,6 +1131,188 @@ fn observe<T: Transport>(
             Ok(Some(map))
         }
     }
+}
+
+// -- Domain and certificate -------------------------------------------------------------
+
+fn domain_attributes(
+    domain: &crate::apigw::types::Domain,
+) -> Result<BTreeMap<String, Value>, ProviderError> {
+    let mut map = BTreeMap::new();
+    map.insert("domain_name".into(), string(domain.domain_name.as_str()));
+    if let Some(id) = domain.id {
+        map.insert("domain_id".into(), string(id.to_string()));
+    }
+    if let Some(cert) = domain.certificate_id {
+        map.insert("certificate_id".into(), string(cert.to_string()));
+    }
+    if let Some(name) = domain.certificate_name.as_deref().filter(|n| !n.is_empty()) {
+        map.insert("certificate_name".into(), string(name));
+    }
+    if let Some(created) = domain.created_at {
+        map.insert("created_at".into(), string(created.to_rfc3339()));
+    }
+    Ok(map)
+}
+
+fn domain_put_body(attrs: &Attrs) -> Result<Json, ProviderError> {
+    let mut body = Map::new();
+    if let Some(cert) = attrs.string("certificate_id")? {
+        body.insert("certificateId".into(), json!(cert));
+    }
+    Ok(Json::Object(body))
+}
+
+fn create_domain<T: Transport>(
+    provider: &SakuraProvider<T>,
+    id: &ResourceId,
+    attrs: &Attrs,
+    attempt: CreateAttempt,
+) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+    let kind = Kind::Domain;
+    let built = (|| {
+        let name = attrs.required_string("domain_name")?;
+        let mut body = match domain_put_body(attrs)? {
+            Json::Object(body) => body,
+            _ => Map::new(),
+        };
+        body.insert("domainName".into(), json!(name));
+        let body: crate::apigw::types::Domain = request(kind.resource_type(), Json::Object(body))?;
+        Ok((name, body))
+    })();
+    let (name, body) = match built {
+        Ok(built) => built,
+        Err(e) => return Err(attempt.not_created(e)),
+    };
+    let result = provider.apigw().add_domain(&body);
+    let created = match &result {
+        Ok(r) => r.apigw.domain.as_ref().and_then(|d| d.id),
+        Err(e) if e.outcome_unknown() => provider.apigw().get_domains().ok().and_then(|r| {
+            r.apigw
+                .domains
+                .iter()
+                .find(|d| d.domain_name.as_str() == name)
+                .and_then(|d| d.id)
+        }),
+        Err(e) => return Err(attempt.not_created(error(kind, e))),
+    };
+    match (created, result.map(|_| ())) {
+        (Some(domain), result) => match applied(domain.to_string()) {
+            Ok(identifier) => finish(provider, kind, id, identifier, result, attempt),
+            Err(e) => Err(attempt.not_created(e)),
+        },
+        (None, Err(e)) => Err(attempt.not_created(uncertain(kind, &name, &e))),
+        (None, Ok(())) => Err(attempt.not_created(invalid("the created domain has no ID"))),
+    }
+}
+
+fn cert_attributes(
+    cert: &crate::apigw::types::GetCertificatesCertificatesItem,
+) -> Result<BTreeMap<String, Value>, ProviderError> {
+    let mut map = BTreeMap::new();
+    if let Some(name) = &cert.name {
+        map.insert("name".into(), string(name.as_str()));
+    }
+    if let Some(id) = cert.id {
+        map.insert("certificate_id".into(), string(id.to_string()));
+    }
+    // The PEM material is write-only: a pair is reported as an empty
+    // block, with its expiry beside it.
+    for (key, details) in [("rsa", &cert.rsa), ("ecdsa", &cert.ecdsa)] {
+        if let Some(details) = details {
+            map.insert(key.into(), Value::Map(BTreeMap::new()));
+            if let Some(expired) = details.expired_at {
+                map.insert(format!("{key}_expired_at"), string(expired.to_rfc3339()));
+            }
+        }
+    }
+    if let Some(created) = cert.created_at {
+        map.insert("created_at".into(), string(created.to_rfc3339()));
+    }
+    Ok(map)
+}
+
+/// A certificate pair as Carina sent it (write-only values in plain text).
+fn cert_pair(kind: &str, pair: &Json) -> Result<Json, ProviderError> {
+    let field = |key: &str| {
+        pair.get(key)
+            .filter(|v| v.is_string())
+            .cloned()
+            .ok_or_else(|| invalid(format!("{kind}: {key} is required")))
+    };
+    Ok(json!({ "cert": field("cert")?, "key": field("key")? }))
+}
+
+fn create_cert<T: Transport>(
+    provider: &SakuraProvider<T>,
+    id: &ResourceId,
+    attrs: &Attrs,
+    attempt: CreateAttempt,
+) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+    let kind = Kind::Cert;
+    let built = (|| {
+        let name = attrs.required_string("name")?;
+        let mut body = Map::new();
+        body.insert("name".into(), json!(name));
+        for key in CERT_KINDS {
+            if let Some(pair) = attrs.json(key) {
+                body.insert(key.into(), cert_pair(key, pair)?);
+            }
+        }
+        if !CERT_KINDS.iter().any(|key| body.contains_key(*key)) {
+            return Err(invalid("a certificate needs rsa, ecdsa or both"));
+        }
+        let body: crate::apigw::types::Certificate =
+            request(kind.resource_type(), Json::Object(body))?;
+        Ok((name, body))
+    })();
+    let (name, body) = match built {
+        Ok(built) => built,
+        Err(e) => return Err(attempt.not_created(e)),
+    };
+    let result = provider.apigw().add_certificate(&body);
+    let created = match &result {
+        Ok(r) => r.apigw.certificate.as_ref().and_then(|c| c.id),
+        Err(e) if e.outcome_unknown() => provider.apigw().get_certificates().ok().and_then(|r| {
+            r.apigw
+                .certificates
+                .iter()
+                .find(|c| c.name.as_ref().is_some_and(|n| n.as_str() == name))
+                .and_then(|c| c.id)
+        }),
+        Err(e) => return Err(attempt.not_created(error(kind, e))),
+    };
+    match (created, result.map(|_| ())) {
+        (Some(cert), result) => match applied(cert.to_string()) {
+            Ok(identifier) => finish(provider, kind, id, identifier, result, attempt),
+            Err(e) => Err(attempt.not_created(e)),
+        },
+        (None, Err(e)) => Err(attempt.not_created(uncertain(kind, &name, &e))),
+        (None, Ok(())) => Err(attempt.not_created(invalid("the created certificate has no ID"))),
+    }
+}
+
+/// The `PUT` body for changed certificate pairs. Their PEM material is
+/// only in the patch: the state holds hashes.
+fn cert_update_body(
+    request_: &UpdateRequest,
+    attrs: &Attrs,
+) -> Result<crate::apigw::types::Certificate, ProviderError> {
+    let mut body = Map::new();
+    body.insert("name".into(), json!(attrs.required_string("name")?));
+    for op in &request_.patch.ops {
+        let key = op.key();
+        let Some(sent) = op.sent_value() else {
+            return Err(invalid(format!(
+                "the {key} pair cannot be removed from an API Gateway certificate; replace the \
+                 certificate instead"
+            )));
+        };
+        let sent = serde_json::to_value(sent)
+            .map_err(|e| invalid(format!("{key} is not representable: {e}")))?;
+        body.insert(key.to_string(), cert_pair(key, &sent)?);
+    }
+    request(APIGW_CERT, Json::Object(body))
 }
 
 pub(crate) fn read<T: Transport>(
@@ -1123,6 +1350,8 @@ pub(crate) fn create<T: Transport>(
         Kind::Route => create_route(provider, id, &attrs, attempt),
         Kind::Group => create_group(provider, id, &attrs, attempt),
         Kind::User => create_user(provider, id, &attrs, attempt),
+        Kind::Domain => create_domain(provider, id, &attrs, attempt),
+        Kind::Cert => create_cert(provider, id, &attrs, attempt),
     }
 }
 
@@ -1177,6 +1406,16 @@ pub(crate) fn update<T: Transport>(
             provider.apigw().update_group(&group, &body)
         }
         Kind::User => return update_user(provider, id, identifier, &request_, &attrs),
+        Kind::Domain => {
+            let domain = uuid(identifier.as_str(), "domain")?;
+            let body = request(kind.resource_type(), domain_put_body(&attrs)?)?;
+            provider.apigw().update_domain(&domain, &body)
+        }
+        Kind::Cert => {
+            let cert = uuid(identifier.as_str(), "certificate")?;
+            let body = cert_update_body(&request_, &attrs)?;
+            provider.apigw().update_certificate(&cert, &body)
+        }
     };
     result.map_err(|e| error(kind, &e))?;
     let attributes = observe(provider, kind, identifier)?
@@ -1214,6 +1453,12 @@ pub(crate) fn delete<T: Transport>(
         Kind::User => provider
             .apigw()
             .delete_user(&uuid(identifier.as_str(), "user")?),
+        Kind::Domain => provider
+            .apigw()
+            .delete_domain(&uuid(identifier.as_str(), "domain")?),
+        Kind::Cert => provider
+            .apigw()
+            .delete_certificate(&uuid(identifier.as_str(), "certificate")?),
     };
     match result {
         Ok(()) => Ok(DeleteOutcome::Deleted),

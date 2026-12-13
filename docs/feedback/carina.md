@@ -319,6 +319,18 @@ SAKURA Cloud KMS deletes a key by scheduling its destruction after 7 to
 `sakura.kms.Key` always uses 7 days. Passing the persisted state (or the
 desired attributes of the deleted resource) to delete would allow it.
 
+### No way to read a file into a value (2026-12-13)
+
+The built-in functions
+(`site/src/content/reference/dsl/built-in-functions.md`) have `env` but
+nothing like Terraform's `file()`. `sakura.apigw.Cert` takes a PEM
+certificate chain and private key; users must either paste the PEM into
+the `.crn` file as a multi-line string or export it into an environment
+variable first (`APIGW_TLS_KEY="$(cat key.pem)" carina-sakura apply`),
+which is awkward for multi-line values. A `file(path)` function, usable
+inside `secret(...)`, would cover certificates, keys and policy
+documents.
+
 ### Minor (2026-12-13)
 
 - `carina-provider-github` README still says it "requires Carina protocol

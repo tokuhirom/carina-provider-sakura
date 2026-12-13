@@ -490,6 +490,8 @@ async fn resources_through_carina_host() {
         "apigw.Route",
         "apigw.Group",
         "apigw.User",
+        "apigw.Domain",
+        "apigw.Cert",
     ] {
         assert!(
             host.schemas
@@ -1402,7 +1404,51 @@ async fn apigw(host: &Host) {
     let (private_identifier, created) = host.create(private).await;
     assert!(attribute(&created, "authorized_group_ids").contains(group_identifier.as_str()));
 
+    // A certificate whose PEM material goes through secret(...), and a
+    // custom domain that serves it.
+    let cert = resource(
+        "apigw.Cert",
+        "api",
+        &[
+            ("name", string("api-cert")),
+            (
+                "rsa",
+                block(&[
+                    (
+                        "cert",
+                        secret(include_str!(
+                            "../../carina-provider-sakura/tests/fixtures/apigw/rsa.crt"
+                        )),
+                    ),
+                    (
+                        "key",
+                        secret(include_str!(
+                            "../../carina-provider-sakura/tests/fixtures/apigw/rsa.key"
+                        )),
+                    ),
+                ]),
+            ),
+        ],
+    );
+    let cert_id = cert.id.clone();
+    let (cert_identifier, created) = host.create(cert).await;
+    assert!(!attribute(&created, "rsa").contains("BEGIN"));
+    assert!(attribute(&created, "rsa_expired_at").contains("T"));
+    let domain = resource(
+        "apigw.Domain",
+        "api",
+        &[
+            ("domain_name", string("api.example.com")),
+            ("certificate_id", string(cert_identifier.as_str())),
+        ],
+    );
+    let domain_id = domain.id.clone();
+    let (domain_identifier, created) = host.create(domain).await;
+    assert!(attribute(&created, "certificate_name").contains("api-cert"));
+
     for (id, identifier) in [
+        (&domain_id, &domain_identifier),
+        (&cert_id, &cert_identifier),
         (&private_id, &private_identifier),
         (&user_id, &user_identifier),
         (&group_id, &group_identifier),

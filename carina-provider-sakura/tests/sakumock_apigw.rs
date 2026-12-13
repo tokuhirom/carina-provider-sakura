@@ -13,6 +13,13 @@ const SERVICE: &str = "apigw.Service";
 const ROUTE: &str = "apigw.Route";
 const GROUP: &str = "apigw.Group";
 const USER: &str = "apigw.User";
+const DOMAIN: &str = "apigw.Domain";
+const CERT: &str = "apigw.Cert";
+
+const RSA_CERT: &str = include_str!("fixtures/apigw/rsa.crt");
+const RSA_KEY: &str = include_str!("fixtures/apigw/rsa.key");
+const EC_CERT: &str = include_str!("fixtures/apigw/ec.crt");
+const EC_KEY: &str = include_str!("fixtures/apigw/ec.key");
 
 fn apigw() -> Option<(Sakumock, SakuraProvider<SignedTransport>)> {
     let mock = Sakumock::start_service("apigw")?;
@@ -397,4 +404,87 @@ fn groups_users_and_route_authorization() {
     delete_twice(&provider, &user_id, &user);
     delete_twice(&provider, &readers_id, &readers);
     delete_twice(&provider, &admins_id, &admins);
+}
+
+fn pair(cert: &str, key: &str) -> Value {
+    map(&[("cert", string(cert)), ("key", string(key))])
+}
+
+#[test]
+fn domain_and_certificate_lifecycle() {
+    let Some((_mock, provider)) = apigw() else {
+        return;
+    };
+
+    // The PEM material is never read back: a pair shows as an empty block
+    // with its expiry beside it.
+    let cert_id = resource_id(CERT, "api");
+    let (cert, created) = create(
+        &provider,
+        &cert_id,
+        attributes(&[
+            ("name", string("api-cert")),
+            ("rsa", pair(RSA_CERT, RSA_KEY)),
+        ]),
+    );
+    assert_eq!(created["certificate_id"], string(cert.as_str()));
+    assert_eq!(created["rsa"], map(&[]));
+    assert!(created.contains_key("rsa_expired_at"));
+    assert!(!created.contains_key("ecdsa"));
+    assert_eq!(read(&provider, &cert_id, &cert), Some(created.clone()));
+
+    // Adding an ECDSA pair keeps the RSA one.
+    let updated = update(
+        &provider,
+        &cert_id,
+        &cert,
+        &created,
+        vec![PatchOp::Add {
+            key: "ecdsa".into(),
+            value: pair(EC_CERT, EC_KEY),
+        }],
+    )
+    .unwrap();
+    assert_eq!(updated["rsa"], PersistedValue::from(map(&[])));
+    assert_eq!(updated["ecdsa"], PersistedValue::from(map(&[])));
+    // A pair cannot be removed in place.
+    let current = read(&provider, &cert_id, &cert).unwrap();
+    assert!(
+        update(
+            &provider,
+            &cert_id,
+            &cert,
+            &current,
+            vec![PatchOp::Remove { key: "rsa".into() }],
+        )
+        .is_err()
+    );
+
+    let domain_id = resource_id(DOMAIN, "api");
+    let (domain, created) = create(
+        &provider,
+        &domain_id,
+        attributes(&[
+            ("domain_name", string("api.example.com")),
+            ("certificate_id", string(cert.as_str())),
+        ]),
+    );
+    assert_eq!(created["domain_id"], string(domain.as_str()));
+    assert_eq!(created["certificate_name"], string("api-cert"));
+    assert_eq!(read(&provider, &domain_id, &domain), Some(created.clone()));
+    let detached = update(
+        &provider,
+        &domain_id,
+        &domain,
+        &created,
+        vec![PatchOp::Remove {
+            key: "certificate_id".into(),
+        }],
+    )
+    .unwrap();
+    assert!(!detached.contains_key("certificate_id"));
+    assert!(!detached.contains_key("certificate_name"));
+
+    delete_twice(&provider, &domain_id, &domain);
+    delete_twice(&provider, &cert_id, &cert);
 }
