@@ -56,6 +56,14 @@ merge commit. Things that matter here:
   release pull request. Other changes stay patch releases. The label is
   set when the pull request is opened, or added later while it is
   unreleased.
+- Amendment (2026-12-13): release notes. GitHub generates them from
+  pull request titles grouped by label, so every pull request carries one
+  of `breaking-change`, `minor`, `enhancement`, `bug`, `documentation` or
+  `internal` (left out of the notes), enforced by
+  `.github/workflows/release-label.yml`. Before 1.0, `breaking-change`
+  also bumps the minor version (`minorLabels = minor,breaking-change`).
+  Releases with breaking changes get an "Upgrade notes" section in
+  `CHANGELOG.md`, added on the release branch before merging.
 
 ## Consequences
 

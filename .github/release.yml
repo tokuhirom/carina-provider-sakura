@@ -1,17 +1,23 @@
 # Categories for GitHub-generated release notes, used by tagpr for
 # CHANGELOG.md and the release pull request, and by the GitHub release.
+# Every pull request carries one of these labels; the "Release notes
+# label" check in ci.yml enforces it. A pull request with several labels
+# is listed under the first matching category.
 changelog:
   exclude:
     labels:
       - tagpr
+      - internal
   categories:
     - title: Breaking changes
-      labels: [breaking-change, tagpr:major]
+      labels: [breaking-change]
     - title: New services
       labels: [minor]
-    - title: New features
-      labels: [enhancement, tagpr:minor]
+    - title: New resources and features
+      labels: [enhancement]
     - title: Fixes
       labels: [bug]
+    - title: Documentation
+      labels: [documentation]
     - title: Other changes
       labels: ["*"]

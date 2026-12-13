@@ -40,9 +40,23 @@ tags and releases (ADR 0004, ADR 0005). Do not bump
 `[workspace.package] version`, edit `CHANGELOG.md`, push tags, or create
 GitHub releases yourself unless the maintainer asks.
 
-A pull request that adds support for a new SAKURA Cloud service (a new
-API, not another resource of a supported one) gets the `minor` label.
-tagpr then proposes a minor version for the next release.
+Release notes are the merged pull requests' titles, grouped by label
+(`.github/release.yml`). So every pull request gets at least one label,
+and its title says what changes for users (name the resources, and say
+what was renamed or removed):
+
+| Label | Use for | Version bump |
+| ----- | ------- | ------------ |
+| `breaking-change` | Users must change their configuration (rename, removal, changed type) | minor |
+| `minor` | Support for a new SAKURA Cloud service (a new API, not another resource of a supported one) | minor |
+| `enhancement` | New resource, attribute or capability for a supported service | patch |
+| `bug` | Fixes | patch |
+| `documentation` | Docs-only changes | patch |
+| `internal` | CI, release, tooling, refactoring (left out of the notes) | patch |
+
+Add labels with `gh api repos/tokuhirom/carina-provider-sakura/issues/<n>/labels -f 'labels[]=<label>'`.
+When a release includes a `breaking-change`, add an "Upgrade notes"
+section to `CHANGELOG.md` on tagpr's release branch before merging it.
 
 ## Rules
 
