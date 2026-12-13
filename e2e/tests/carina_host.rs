@@ -1448,7 +1448,17 @@ async fn monitoring_suite(host: &Host) {
     let (alert_routing_identifier, created) = host.create(alert_routing).await;
     assert!(attribute(&created, "order").contains('1'));
 
+    let dashboard = resource(
+        "monitoring_suite.Dashboard",
+        "app",
+        &[("name", string("app-overview"))],
+    );
+    let dashboard_id = dashboard.id.clone();
+    let (dashboard_identifier, created) = host.create(dashboard).await;
+    assert!(attribute(&created, "dashboard_id").contains(dashboard_identifier.as_str()));
+
     for (id, identifier) in [
+        (&dashboard_id, &dashboard_identifier),
         (&alert_routing_id, &alert_routing_identifier),
         (&target_id, &target_identifier),
         (&measure_id, &measure_identifier),

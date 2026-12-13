@@ -68,6 +68,7 @@ is verified against [sakumock](https://github.com/sacloud/sakumock).
 | [`sakura.monitoring_suite.AlertLogMeasureRule`](docs/registry/resources/monitoring_suite_alert_log_measure_rule.md) | Counts matching logs into a metric storage for alerting |
 | [`sakura.monitoring_suite.AlertNotificationTarget`](docs/registry/resources/monitoring_suite_alert_notification_target.md) | Where Monitoring Suite alerts are sent |
 | [`sakura.monitoring_suite.AlertNotificationRouting`](docs/registry/resources/monitoring_suite_alert_notification_routing.md) | Which alerts go to a notification target |
+| [`sakura.monitoring_suite.Dashboard`](docs/registry/resources/monitoring_suite_dashboard.md) | A Monitoring Suite dashboard |
 | [`sakura.networking_suite.SubnetGroup`](docs/registry/resources/networking_suite_subnet_group.md) | A Networking Suite subnet group (a region's IPv4 range) |
 | [`sakura.networking_suite.Subnet`](docs/registry/resources/networking_suite_subnet.md) | A Networking Suite subnet in a zone |
 | [`sakura.networking_suite.Address`](docs/registry/resources/networking_suite_address.md) | An address reserved in a Networking Suite subnet |

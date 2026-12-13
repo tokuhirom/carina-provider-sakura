@@ -100,6 +100,7 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
         schema::monitoring_suite_alert_log_measure_rule(),
         schema::monitoring_suite_alert_notification_target(),
         schema::monitoring_suite_alert_notification_routing(),
+        schema::monitoring_suite_dashboard(),
         schema::networking_suite_subnet_group(),
         schema::networking_suite_subnet(),
         schema::networking_suite_address(),

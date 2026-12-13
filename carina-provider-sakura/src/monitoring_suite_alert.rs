@@ -1,10 +1,11 @@
 //! Monitoring Suite alerts: `sakura.monitoring_suite.AlertProject`,
 //! `.AlertRule`, `.AlertLogMeasureRule`, `.AlertNotificationTarget` and
-//! `.AlertNotificationRouting`.
+//! `.AlertNotificationRouting`, and `sakura.monitoring_suite.Dashboard`
+//! (a dashboard project, shaped like an alert project).
 //!
 //! Lifecycle:
 //!
-//! - **Identifier**: a project's resource ID; `<project_id>/<uid>` for the
+//! - **Identifier**: a project's (or dashboard's) ID; `<project_id>/<uid>` for the
 //!   rules, targets and routings in it.
 //! - **Create**: `POST`.
 //! - **Update**: `PUT` with every field. The project of a rule, target or
@@ -24,7 +25,7 @@ use crate::openapi_runtime::ApiError;
 use crate::schema::{
     MONITORING_SUITE_ALERT_LOG_MEASURE_RULE, MONITORING_SUITE_ALERT_NOTIFICATION_ROUTING,
     MONITORING_SUITE_ALERT_NOTIFICATION_TARGET, MONITORING_SUITE_ALERT_PROJECT,
-    MONITORING_SUITE_ALERT_RULE,
+    MONITORING_SUITE_ALERT_RULE, MONITORING_SUITE_DASHBOARD,
 };
 use crate::transport::Transport;
 use carina_plugin_sdk::protocol::types::Observation;
@@ -38,6 +39,7 @@ use std::collections::BTreeMap;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
     Project,
+    Dashboard,
     Rule,
     LogMeasureRule,
     Target,
@@ -62,6 +64,7 @@ impl Kind {
     pub(crate) fn of(resource_type: &str) -> Option<Self> {
         match resource_type {
             MONITORING_SUITE_ALERT_PROJECT => Some(Self::Project),
+            MONITORING_SUITE_DASHBOARD => Some(Self::Dashboard),
             MONITORING_SUITE_ALERT_RULE => Some(Self::Rule),
             MONITORING_SUITE_ALERT_LOG_MEASURE_RULE => Some(Self::LogMeasureRule),
             MONITORING_SUITE_ALERT_NOTIFICATION_TARGET => Some(Self::Target),
@@ -73,6 +76,7 @@ impl Kind {
     fn resource_type(self) -> &'static str {
         match self {
             Self::Project => MONITORING_SUITE_ALERT_PROJECT,
+            Self::Dashboard => MONITORING_SUITE_DASHBOARD,
             Self::Rule => MONITORING_SUITE_ALERT_RULE,
             Self::LogMeasureRule => MONITORING_SUITE_ALERT_LOG_MEASURE_RULE,
             Self::Target => MONITORING_SUITE_ALERT_NOTIFICATION_TARGET,
@@ -82,7 +86,7 @@ impl Kind {
 
     fn updatable(self) -> Vec<&'static str> {
         match self {
-            Self::Project => vec!["name", "description"],
+            Self::Project | Self::Dashboard => vec!["name", "description"],
             Self::Rule => {
                 let mut keys = RULE_FIELDS.to_vec();
                 keys.push("metrics_storage_id");
@@ -152,12 +156,17 @@ fn text(json: &Json, key: &str) -> Option<Value> {
         .map(string)
 }
 
-fn project_attributes(json: &Json) -> BTreeMap<String, Value> {
+fn project_attributes(kind: Kind, json: &Json) -> BTreeMap<String, Value> {
+    let id_key = if kind == Kind::Dashboard {
+        "dashboard_id"
+    } else {
+        "project_id"
+    };
     let mut map = BTreeMap::new();
     for (key, value) in [
         ("name", text(json, "name")),
         ("description", text(json, "description")),
-        ("project_id", id_value(json, "id")),
+        (id_key, id_value(json, "id")),
         ("resource_id", id_value(json, "resource_id")),
         ("created_at", text(json, "created_at")),
     ] {
@@ -298,7 +307,12 @@ fn observe<T: Transport>(
         Kind::Project => {
             let project = parse_id("project", identifier.as_str())?;
             api.read_alert_project(&project)
-                .map(|r| to_json(&r).map(|j| project_attributes(&j)))
+                .map(|r| to_json(&r).map(|j| project_attributes(kind, &j)))
+        }
+        Kind::Dashboard => {
+            let dashboard = parse_id("dashboard", identifier.as_str())?;
+            api.read_dashboard_project(&dashboard)
+                .map(|r| to_json(&r).map(|j| project_attributes(kind, &j)))
         }
         _ => {
             let (project, uid) = child_ids(identifier)?;
@@ -460,6 +474,12 @@ pub(crate) fn create<T: Transport>(
             let body = request(rt, project_body(&attrs)?)?;
             return Ok(api.create_alert_project(&body).map(|r| r.id.to_string()));
         }
+        if kind == Kind::Dashboard {
+            let body = request(rt, project_body(&attrs)?)?;
+            return Ok(api
+                .create_dashboard_project(&body)
+                .map(|r| r.id.to_string()));
+        }
         let project = parse_id("project", &attrs.required_string("project_id")?)?;
         let uid = match kind {
             Kind::Rule => api
@@ -535,6 +555,11 @@ pub(crate) fn update<T: Transport>(
             api.update_alert_project(&project, &request(rt, project_body(&attrs)?)?)
                 .map(|_| ())
         }
+        Kind::Dashboard => {
+            let dashboard = parse_id("dashboard", identifier.as_str())?;
+            api.update_dashboard_project(&dashboard, &request(rt, project_body(&attrs)?)?)
+                .map(|_| ())
+        }
         _ => {
             let (project, uid) = child_ids(identifier)?;
             match kind {
@@ -587,6 +612,9 @@ pub(crate) fn delete<T: Transport>(
     let api = provider.monitoring_suite();
     let result = match kind {
         Kind::Project => api.delete_alert_project(&parse_id("project", identifier.as_str())?),
+        Kind::Dashboard => {
+            api.delete_dashboard_project(&parse_id("dashboard", identifier.as_str())?)
+        }
         _ => {
             let (project, uid) = child_ids(identifier)?;
             match kind {
