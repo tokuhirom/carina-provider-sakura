@@ -488,3 +488,89 @@ fn domain_and_certificate_lifecycle() {
     delete_twice(&provider, &domain_id, &domain);
     delete_twice(&provider, &cert_id, &cert);
 }
+
+#[test]
+fn oidc_lifecycle() {
+    let Some((mock, provider)) = apigw() else {
+        return;
+    };
+    let plan = plan_id(&mock);
+
+    // Schema defaults filled in, as Carina sends them.
+    let oidc_id = resource_id("apigw.Oidc", "idp");
+    let desired = attributes(&[
+        ("name", string("idp")),
+        ("authentication_methods", strings(&["accessToken"])),
+        ("issuer", string("https://accounts.example.com")),
+        ("client_id", string("client-id")),
+        ("client_secret", string("client-secret")),
+        ("scopes", strings(&["openid"])),
+        ("hide_credentials", Value::Bool(false)),
+        ("use_session", Value::Bool(false)),
+    ]);
+    let (oidc, created) = create(&provider, &oidc_id, desired.clone());
+    for (key, value) in &desired {
+        if key == "client_secret" {
+            // Write-only: never read back.
+            assert!(!created.contains_key(key));
+        } else {
+            assert_eq!(created.get(key), Some(value), "{key}");
+        }
+    }
+    assert_eq!(created["oidc_id"], string(oidc.as_str()));
+    assert_eq!(read(&provider, &oidc_id, &oidc), Some(created.clone()));
+
+    // Carina re-sends the write-only secret with every change.
+    let updated = update(
+        &provider,
+        &oidc_id,
+        &oidc,
+        &created,
+        vec![
+            PatchOp::Replace {
+                key: "issuer".into(),
+                value: string("https://login.example.com"),
+            },
+            PatchOp::Reassert {
+                key: "client_secret".into(),
+                value: string("client-secret"),
+            },
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        updated["issuer"],
+        PersistedValue::from(string("https://login.example.com"))
+    );
+    // Without the secret the PUT cannot be built.
+    assert!(
+        update(
+            &provider,
+            &oidc_id,
+            &oidc,
+            &created,
+            vec![PatchOp::Replace {
+                key: "issuer".into(),
+                value: string("https://other.example.com"),
+            }],
+        )
+        .is_err()
+    );
+
+    // A service that authenticates with it.
+    let (subscription, _) = create(
+        &provider,
+        &resource_id(SUBSCRIPTION, "oidc"),
+        attributes(&[("name", string("oidc")), ("plan_id", string(&plan))]),
+    );
+    let service_id = resource_id(SERVICE, "oidc");
+    let mut desired = service(subscription.as_str(), "oidc.example.com");
+    desired.insert("authentication".into(), string("oidc"));
+    desired.insert("oidc_id".into(), string(oidc.as_str()));
+    let (service_identifier, created) = create(&provider, &service_id, desired);
+    assert_eq!(created["oidc_id"], string(oidc.as_str()));
+    assert_eq!(created["authentication"], string("oidc"));
+
+    delete_twice(&provider, &service_id, &service_identifier);
+    delete_twice(&provider, &oidc_id, &oidc);
+}

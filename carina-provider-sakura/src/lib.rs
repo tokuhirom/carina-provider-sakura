@@ -87,6 +87,7 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
         schema::apigw_user(),
         schema::apigw_domain(),
         schema::apigw_cert(),
+        schema::apigw_oidc(),
         schema::monitoring_suite_log_storage(),
         schema::monitoring_suite_metric_storage(),
         schema::monitoring_suite_trace_storage(),

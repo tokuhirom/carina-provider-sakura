@@ -86,6 +86,7 @@ API Gateway publishes backends as managed HTTP APIs.
 | [sakura.apigw.User](resources/apigw_user.md) | A client, its credentials and groups |
 | [sakura.apigw.Domain](resources/apigw_domain.md) | A custom domain and its certificate |
 | [sakura.apigw.Cert](resources/apigw_cert.md) | An uploaded TLS certificate |
+| [sakura.apigw.Oidc](resources/apigw_oidc.md) | An OpenID Connect provider that services authenticate clients with |
 
 Monitoring Suite stores and routes logs, metrics and traces.
 
