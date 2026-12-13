@@ -24,15 +24,15 @@ the Carina plugin SDK (Carina v0.18.0, protocol 28). See
 | [`sakura.security_control.Activation`](docs/registry/resources/security_control_activation.md) | Turning Security Control on for the project |
 | [`sakura.security_control.EvaluationRule`](docs/registry/resources/security_control_evaluation_rule.md) | Which Security Control checks run, and on what |
 | [`sakura.security_control.AutomatedAction`](docs/registry/resources/security_control_automated_action.md) | Notifications or workflow runs triggered by findings |
-| [`sakura.simplemq.Queue`](docs/registry/resources/simplemq_queue.md) | A SimpleMQ message queue and its delivery settings |
+| [`sakura.simple_mq.Queue`](docs/registry/resources/simple_mq_queue.md) | A SimpleMQ message queue and its delivery settings |
 | [`sakura.kms.Key`](docs/registry/resources/kms_key.md) | A KMS encryption key and whether it can be used |
-| [`sakura.secretmanager.Vault`](docs/registry/resources/secretmanager_vault.md) | A Secret Manager vault, encrypted with a KMS key |
+| [`sakura.secret_manager.Vault`](docs/registry/resources/secret_manager_vault.md) | A Secret Manager vault, encrypted with a KMS key |
 
 Start with the [provider overview](docs/registry/index.md) (installing,
 authentication, endpoints) and the
 examples for [Security Control](examples/security-control/main.crn),
-[SimpleMQ](examples/simplemq/main.crn) and
-[KMS and Secret Manager](examples/secretmanager/main.crn).
+[SimpleMQ](examples/simple-mq/main.crn) and
+[KMS and Secret Manager](examples/secret-manager/main.crn).
 Contributors adding resources should read
 [docs/adding-a-resource.md](docs/adding-a-resource.md).
 

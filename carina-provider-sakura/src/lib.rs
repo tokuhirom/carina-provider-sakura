@@ -15,11 +15,11 @@ pub mod kms;
 mod kms_key;
 pub mod openapi_runtime;
 mod schema;
+mod secret_manager_vault;
 pub mod secretmanager;
-mod secretmanager_vault;
 pub mod security_control;
-pub mod simplemq_queue;
-mod simplemq_queue_resource;
+pub mod simple_mq_queue;
+mod simple_mq_queue_resource;
 pub mod transport;
 
 use carina_plugin_sdk::core::schema::{
@@ -43,9 +43,9 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
         schema::activation(),
         schema::evaluation_rule(),
         schema::automated_action(),
-        schema::simplemq_queue(),
+        schema::simple_mq_queue(),
         schema::kms_key(),
-        schema::secretmanager_vault(),
+        schema::secret_manager_vault(),
     ]
 }
 
@@ -53,7 +53,7 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
 pub struct SakuraProvider<T = HostTransport> {
     transport: T,
     security_control_endpoint: String,
-    simplemq_queue_endpoint: String,
+    simple_mq_queue_endpoint: String,
     kms_endpoint: String,
     secretmanager_endpoint: String,
 }
@@ -73,7 +73,7 @@ impl Default for SakumockE2eProvider {
     fn default() -> Self {
         Self::with_transport(transport::SakumockE2eTransport)
             .with_security_control_endpoint(transport::SAKUMOCK_E2E_SECURITY_CONTROL_ENDPOINT)
-            .with_simplemq_queue_endpoint(transport::SAKUMOCK_E2E_SIMPLEMQ_QUEUE_ENDPOINT)
+            .with_simple_mq_queue_endpoint(transport::SAKUMOCK_E2E_SIMPLE_MQ_QUEUE_ENDPOINT)
             .with_kms_endpoint(transport::SAKUMOCK_E2E_KMS_ENDPOINT)
             .with_secretmanager_endpoint(transport::SAKUMOCK_E2E_SECRETMANAGER_ENDPOINT)
     }
@@ -83,7 +83,7 @@ impl<T> std::fmt::Debug for SakuraProvider<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SakuraProvider")
             .field("security_control_endpoint", &self.security_control_endpoint)
-            .field("simplemq_queue_endpoint", &self.simplemq_queue_endpoint)
+            .field("simple_mq_queue_endpoint", &self.simple_mq_queue_endpoint)
             .field("kms_endpoint", &self.kms_endpoint)
             .field("secretmanager_endpoint", &self.secretmanager_endpoint)
             .finish_non_exhaustive()
@@ -96,7 +96,7 @@ impl<T: Transport> SakuraProvider<T> {
         Self {
             transport,
             security_control_endpoint: security_control::DEFAULT_ENDPOINT.into(),
-            simplemq_queue_endpoint: simplemq_queue::DEFAULT_ENDPOINT.into(),
+            simple_mq_queue_endpoint: simple_mq_queue::DEFAULT_ENDPOINT.into(),
             kms_endpoint: kms::DEFAULT_ENDPOINT.into(),
             secretmanager_endpoint: secretmanager::DEFAULT_ENDPOINT.into(),
         }
@@ -109,8 +109,8 @@ impl<T: Transport> SakuraProvider<T> {
     }
 
     /// Override the SimpleMQ queue endpoint.
-    pub fn with_simplemq_queue_endpoint(mut self, endpoint: impl Into<String>) -> Self {
-        self.simplemq_queue_endpoint = endpoint.into();
+    pub fn with_simple_mq_queue_endpoint(mut self, endpoint: impl Into<String>) -> Self {
+        self.simple_mq_queue_endpoint = endpoint.into();
         self
     }
 
@@ -138,8 +138,8 @@ impl<T: Transport> SakuraProvider<T> {
         security_control::Client::new(&self.transport, &self.security_control_endpoint)
     }
 
-    pub(crate) fn simplemq_queue(&self) -> simplemq_queue::Client<'_, T> {
-        simplemq_queue::Client::new(&self.transport, &self.simplemq_queue_endpoint)
+    pub(crate) fn simple_mq_queue(&self) -> simple_mq_queue::Client<'_, T> {
+        simple_mq_queue::Client::new(&self.transport, &self.simple_mq_queue_endpoint)
     }
 }
 
@@ -192,8 +192,8 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
                 &mut self.security_control_endpoint,
             ),
             (
-                simplemq_queue::ENDPOINT_ENV,
-                &mut self.simplemq_queue_endpoint,
+                simple_mq_queue::ENDPOINT_ENV,
+                &mut self.simple_mq_queue_endpoint,
             ),
             (kms::ENDPOINT_ENV, &mut self.kms_endpoint),
             (
@@ -220,9 +220,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
             schema::ACTIVATION => activation::read(self, id, identifier),
             schema::EVALUATION_RULE => evaluation_rule::read(self, id, identifier),
             schema::AUTOMATED_ACTION => automated_action::read(self, id, identifier),
-            schema::SIMPLEMQ_QUEUE => simplemq_queue_resource::read(self, id, identifier),
+            schema::SIMPLE_MQ_QUEUE => simple_mq_queue_resource::read(self, id, identifier),
             schema::KMS_KEY => kms_key::read(self, id, identifier),
-            schema::SECRETMANAGER_VAULT => secretmanager_vault::read(self, id, identifier),
+            schema::SECRET_MANAGER_VAULT => secret_manager_vault::read(self, id, identifier),
             other => Err(unknown_resource_type(other)),
         }
     }
@@ -244,9 +244,11 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
             schema::ACTIVATION => activation::create(self, id, request, attempt),
             schema::EVALUATION_RULE => evaluation_rule::create(self, id, request, attempt),
             schema::AUTOMATED_ACTION => automated_action::create(self, id, request, attempt),
-            schema::SIMPLEMQ_QUEUE => simplemq_queue_resource::create(self, id, request, attempt),
+            schema::SIMPLE_MQ_QUEUE => simple_mq_queue_resource::create(self, id, request, attempt),
             schema::KMS_KEY => kms_key::create(self, id, request, attempt),
-            schema::SECRETMANAGER_VAULT => secretmanager_vault::create(self, id, request, attempt),
+            schema::SECRET_MANAGER_VAULT => {
+                secret_manager_vault::create(self, id, request, attempt)
+            }
             other => Err(attempt.not_created(unknown_resource_type(other))),
         }
     }
@@ -285,12 +287,12 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
             schema::ACTIVATION => activation::update(self, id, identifier, request),
             schema::EVALUATION_RULE => evaluation_rule::update(self, id, identifier, request),
             schema::AUTOMATED_ACTION => automated_action::update(self, id, identifier, request),
-            schema::SIMPLEMQ_QUEUE => {
-                simplemq_queue_resource::update(self, id, identifier, request)
+            schema::SIMPLE_MQ_QUEUE => {
+                simple_mq_queue_resource::update(self, id, identifier, request)
             }
             schema::KMS_KEY => kms_key::update(self, id, identifier, request),
-            schema::SECRETMANAGER_VAULT => {
-                secretmanager_vault::update(self, id, identifier, request)
+            schema::SECRET_MANAGER_VAULT => {
+                secret_manager_vault::update(self, id, identifier, request)
             }
             other => Err(unknown_resource_type(other)),
         }
@@ -317,12 +319,12 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
             schema::ACTIVATION => activation::delete(self, id, identifier, request),
             schema::EVALUATION_RULE => evaluation_rule::delete(self, id, identifier, request),
             schema::AUTOMATED_ACTION => automated_action::delete(self, id, identifier, request),
-            schema::SIMPLEMQ_QUEUE => {
-                simplemq_queue_resource::delete(self, id, identifier, request)
+            schema::SIMPLE_MQ_QUEUE => {
+                simple_mq_queue_resource::delete(self, id, identifier, request)
             }
             schema::KMS_KEY => kms_key::delete(self, id, identifier, request),
-            schema::SECRETMANAGER_VAULT => {
-                secretmanager_vault::delete(self, id, identifier, request)
+            schema::SECRET_MANAGER_VAULT => {
+                secret_manager_vault::delete(self, id, identifier, request)
             }
             other => Err(unknown_resource_type(other)),
         }

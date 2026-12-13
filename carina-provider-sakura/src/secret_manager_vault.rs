@@ -1,4 +1,4 @@
-//! `sakura.secretmanager.Vault`.
+//! `sakura.secret_manager.Vault`.
 //!
 //! Lifecycle:
 //!
@@ -20,7 +20,7 @@ use crate::attrs::{
     Attrs, check_patch_keys, invalid, non_empty, observed_tags, persisted, request,
 };
 use crate::errors::provider_error;
-use crate::schema::SECRETMANAGER_VAULT;
+use crate::schema::SECRET_MANAGER_VAULT;
 use crate::secretmanager::types::{Vault, WrappedCreateVaultRequest, WrappedVaultRequest};
 use crate::transport::Transport;
 use carina_plugin_sdk::protocol::types::Observation;
@@ -133,7 +133,7 @@ pub(crate) fn read<T: Transport>(
             },
         }),
         Err(error) if error.is_not_found() => Ok(ReadOutcome::NotFound { id: id.clone() }),
-        Err(error) => Err(provider_error(SECRETMANAGER_VAULT, &error)),
+        Err(error) => Err(provider_error(SECRET_MANAGER_VAULT, &error)),
     }
 }
 
@@ -149,7 +149,7 @@ pub(crate) fn create<T: Transport>(
             let mut vault = vault_request(&desired);
             vault["KmsKeyID"] = json!(desired.kms_key_id);
             let body: WrappedCreateVaultRequest =
-                request(SECRETMANAGER_VAULT, json!({ "Vault": vault }))?;
+                request(SECRET_MANAGER_VAULT, json!({ "Vault": vault }))?;
             Ok((desired, body))
         });
     let (desired, body) = match built {
@@ -159,7 +159,7 @@ pub(crate) fn create<T: Transport>(
     let vault_id = match provider.secretmanager().create_vault(&body) {
         Ok(response) => response.vault.id,
         Err(error) if !error.outcome_unknown() => {
-            return Err(attempt.not_created(provider_error(SECRETMANAGER_VAULT, &error)));
+            return Err(attempt.not_created(provider_error(SECRET_MANAGER_VAULT, &error)));
         }
         Err(error) => match find_created(provider, &desired) {
             Some(vault) => Some(vault.id),
@@ -171,7 +171,7 @@ pub(crate) fn create<T: Transport>(
                         desired.name
                     ))
                     .for_provider(crate::PROVIDER_NAME)
-                    .with_operation(format!("{SECRETMANAGER_VAULT}.createVault")),
+                    .with_operation(format!("{SECRET_MANAGER_VAULT}.createVault")),
                 ));
             }
         },
@@ -185,7 +185,7 @@ pub(crate) fn create<T: Transport>(
                 desired.name
             ))
             .for_provider(crate::PROVIDER_NAME)
-            .with_operation(format!("{SECRETMANAGER_VAULT}.createVault")),
+            .with_operation(format!("{SECRET_MANAGER_VAULT}.createVault")),
         ));
     };
     // The create response lacks timestamps in the spec (`CreateVault` has
@@ -210,17 +210,17 @@ pub(crate) fn update<T: Transport>(
     identifier: &AppliedIdentifier,
     request_: UpdateRequest,
 ) -> Result<carina_plugin_sdk::UpdateOutcome<Never>, ProviderError> {
-    check_patch_keys(SECRETMANAGER_VAULT, &request_, &UPDATABLE)?;
+    check_patch_keys(SECRET_MANAGER_VAULT, &request_, &UPDATABLE)?;
     let state = request_.state_after_patch();
     let desired = desired(&Attrs::persisted(&state.attributes)?)?;
     let body: WrappedVaultRequest = request(
-        SECRETMANAGER_VAULT,
+        SECRET_MANAGER_VAULT,
         json!({ "Vault": vault_request(&desired) }),
     )?;
     let response = provider
         .secretmanager()
         .update_vault(&identifier.as_str().to_string(), &body)
-        .map_err(|error| provider_error(SECRETMANAGER_VAULT, &error))?;
+        .map_err(|error| provider_error(SECRET_MANAGER_VAULT, &error))?;
     Ok(carina_plugin_sdk::UpdateOutcome::Done(
         carina_plugin_sdk::types::UpdateOutcome::Success {
             state: AppliedPersistedState {
@@ -244,7 +244,7 @@ pub(crate) fn delete<T: Transport>(
     {
         Ok(()) => Ok(DeleteOutcome::Deleted),
         Err(error) if error.is_not_found() => Ok(DeleteOutcome::Deleted),
-        Err(error) => Err(provider_error(SECRETMANAGER_VAULT, &error)),
+        Err(error) => Err(provider_error(SECRET_MANAGER_VAULT, &error)),
     }
 }
 
@@ -270,6 +270,6 @@ mod tests {
         assert!(body.get("KmsKeyID").is_none());
         assert_eq!(body["Description"], "");
         let _: WrappedVaultRequest =
-            request(SECRETMANAGER_VAULT, json!({ "Vault": body })).unwrap();
+            request(SECRET_MANAGER_VAULT, json!({ "Vault": body })).unwrap();
     }
 }

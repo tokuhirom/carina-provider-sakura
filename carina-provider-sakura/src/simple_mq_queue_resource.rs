@@ -1,4 +1,4 @@
-//! `sakura.simplemq.Queue`.
+//! `sakura.simple_mq.Queue`.
 //!
 //! A SimpleMQ queue is a common service item under `/commonserviceitem`.
 //!
@@ -27,9 +27,9 @@
 use crate::SakuraProvider;
 use crate::attrs::{Attrs, check_patch_keys, invalid, persisted, put_some};
 use crate::errors::provider_error;
-use crate::schema::SIMPLEMQ_QUEUE;
-use crate::simplemq_queue::list_simplemq_queues;
-use crate::simplemq_queue::types::{
+use crate::schema::SIMPLE_MQ_QUEUE;
+use crate::simple_mq_queue::list_simple_mq_queues;
+use crate::simple_mq_queue::types::{
     CommonServiceItem, ConfigQueueRequest, ConfigQueueRequestCommonServiceItem, CreateQueueRequest,
     CreateQueueRequestCommonServiceItem, CreateQueueRequestCommonServiceItemProvider,
     CreateQueueRequestCommonServiceItemProviderClass, QueueName, Settings,
@@ -191,7 +191,7 @@ pub(crate) fn read<T: Transport>(
     identifier: &AppliedIdentifier,
 ) -> Result<ReadOutcome, ProviderError> {
     match provider
-        .simplemq_queue()
+        .simple_mq_queue()
         .read_queue(&identifier.as_str().to_string())
     {
         Ok(response) => Ok(ReadOutcome::Found {
@@ -202,7 +202,7 @@ pub(crate) fn read<T: Transport>(
             },
         }),
         Err(error) if error.is_not_found() => Ok(ReadOutcome::NotFound { id: id.clone() }),
-        Err(error) => Err(provider_error(SIMPLEMQ_QUEUE, &error)),
+        Err(error) => Err(provider_error(SIMPLE_MQ_QUEUE, &error)),
     }
 }
 
@@ -211,7 +211,8 @@ fn find_by_name<T: Transport>(
     provider: &SakuraProvider<T>,
     name: &str,
 ) -> Option<CommonServiceItem> {
-    let list = list_simplemq_queues(&provider.transport, &provider.simplemq_queue_endpoint).ok()?;
+    let list =
+        list_simple_mq_queues(&provider.transport, &provider.simple_mq_queue_endpoint).ok()?;
     list.common_service_items
         .into_iter()
         .find(|item| item.status.queue_name == name || item.name == name)
@@ -227,11 +228,11 @@ pub(crate) fn create<T: Transport>(
         Ok(desired) => desired,
         Err(error) => return Err(attempt.not_created(error)),
     };
-    let client = provider.simplemq_queue();
+    let client = provider.simple_mq_queue();
     let created = match client.create_queue(&create_request(&desired)) {
         Ok(response) => response.common_service_item,
         Err(error) if !error.outcome_unknown() => {
-            return Err(attempt.not_created(provider_error(SIMPLEMQ_QUEUE, &error)));
+            return Err(attempt.not_created(provider_error(SIMPLE_MQ_QUEUE, &error)));
         }
         Err(error) => match find_by_name(provider, &desired.name) {
             Some(item) => item,
@@ -243,7 +244,7 @@ pub(crate) fn create<T: Transport>(
                         *desired.name
                     ))
                     .for_provider(crate::PROVIDER_NAME)
-                    .with_operation(format!("{SIMPLEMQ_QUEUE}.createQueue")),
+                    .with_operation(format!("{SIMPLE_MQ_QUEUE}.createQueue")),
                 ));
             }
         },
@@ -266,7 +267,7 @@ pub(crate) fn create<T: Transport>(
                 Ok(outcome) => Observation::Read(outcome),
                 Err(error) => Observation::ReadFailed(error),
             };
-            Err(issued.identifier_reported(observation, provider_error(SIMPLEMQ_QUEUE, &error)))
+            Err(issued.identifier_reported(observation, provider_error(SIMPLE_MQ_QUEUE, &error)))
         }
     }
 }
@@ -277,13 +278,13 @@ pub(crate) fn update<T: Transport>(
     identifier: &AppliedIdentifier,
     request: UpdateRequest,
 ) -> Result<carina_plugin_sdk::UpdateOutcome<Never>, ProviderError> {
-    check_patch_keys(SIMPLEMQ_QUEUE, &request, &UPDATABLE)?;
+    check_patch_keys(SIMPLE_MQ_QUEUE, &request, &UPDATABLE)?;
     let state = request.state_after_patch();
     let desired = desired(&Attrs::persisted(&state.attributes)?)?;
     let response = provider
-        .simplemq_queue()
+        .simple_mq_queue()
         .update_queue(&identifier.as_str().to_string(), &config_request(&desired))
-        .map_err(|error| provider_error(SIMPLEMQ_QUEUE, &error))?;
+        .map_err(|error| provider_error(SIMPLE_MQ_QUEUE, &error))?;
     Ok(carina_plugin_sdk::UpdateOutcome::Done(
         carina_plugin_sdk::types::UpdateOutcome::Success {
             state: AppliedPersistedState {
@@ -302,12 +303,12 @@ pub(crate) fn delete<T: Transport>(
     _request: DeleteRequest,
 ) -> Result<DeleteOutcome<Never>, ProviderError> {
     match provider
-        .simplemq_queue()
+        .simple_mq_queue()
         .delete_queue(&identifier.as_str().to_string())
     {
         Ok(_) => Ok(DeleteOutcome::Deleted),
         Err(error) if error.is_not_found() => Ok(DeleteOutcome::Deleted),
-        Err(error) => Err(provider_error(SIMPLEMQ_QUEUE, &error)),
+        Err(error) => Err(provider_error(SIMPLE_MQ_QUEUE, &error)),
     }
 }
 

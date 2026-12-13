@@ -1,7 +1,9 @@
-# sakura.secretmanager.Vault
+# sakura.secret_manager.Vault
 
 A vault in [Secret Manager](https://manual.sakura.ad.jp/cloud/appliance/secretsmanager/index.html).
 It holds secrets encrypted with a [KMS key](kms_key.md).
+
+The Terraform provider calls this resource `sakura_secret_manager`.
 
 ## Example
 
@@ -10,7 +12,7 @@ let app_key = sakura.kms.Key {
   name = 'app-key'
 }
 
-let app_secrets = sakura.secretmanager.Vault {
+let app_secrets = sakura.secret_manager.Vault {
   name        = 'app-secrets'
   description = 'Secrets of the application'
   kms_key_id  = app_key.key_id
@@ -61,11 +63,11 @@ The identifier is `vault_id`:
 
 ```crn
 import {
-  to = sakura.secretmanager.Vault 'app_secrets'
+  to = sakura.secret_manager.Vault 'app_secrets'
   id = '110000000020'
 }
 
-let app_secrets = sakura.secretmanager.Vault {
+let app_secrets = sakura.secret_manager.Vault {
   name       = 'app-secrets'
   kms_key_id = '110000000010'
 }

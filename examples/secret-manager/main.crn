@@ -12,7 +12,7 @@ let app_key = sakura.kms.Key {
   tags        = ['app']
 }
 
-let app_secrets = sakura.secretmanager.Vault {
+let app_secrets = sakura.secret_manager.Vault {
   name        = 'app-secrets'
   description = 'Secrets of the application'
   kms_key_id  = app_key.key_id

@@ -7,14 +7,14 @@ provider sakura {
   source = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
 }
 
-let jobs = sakura.simplemq.Queue {
+let jobs = sakura.simple_mq.Queue {
   name                       = 'background-jobs'
   description                = 'Jobs for the worker pool'
   tags                       = ['app', 'jobs']
   visibility_timeout_seconds = 120
 }
 
-let failed_jobs = sakura.simplemq.Queue {
+let failed_jobs = sakura.simple_mq.Queue {
   name           = 'background-jobs-failed'
   description    = 'Jobs that failed in background-jobs'
   tags           = ['app', 'jobs']

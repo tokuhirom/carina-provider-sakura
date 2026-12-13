@@ -432,9 +432,9 @@ async fn resources_through_carina_host() {
         "security_control.Activation",
         "security_control.EvaluationRule",
         "security_control.AutomatedAction",
-        "simplemq.Queue",
+        "simple_mq.Queue",
         "kms.Key",
-        "secretmanager.Vault",
+        "secret_manager.Vault",
     ] {
         assert!(
             host.schemas
@@ -449,7 +449,7 @@ async fn resources_through_carina_host() {
     }
 
     security_control(&host).await;
-    simplemq_queue(&host).await;
+    simple_mq_queue(&host).await;
     kms_and_secretmanager(&host).await;
 }
 
@@ -593,10 +593,10 @@ async fn security_control(host: &Host) {
     assert!(attribute(&read, "is_active").contains("false"));
 }
 
-async fn simplemq_queue(host: &Host) {
+async fn simple_mq_queue(host: &Host) {
     // Create with non-default settings (POST, then PUT), update, delete.
     let queue = resource(
-        "simplemq.Queue",
+        "simple_mq.Queue",
         "jobs",
         &[
             ("name", string("jobs-queue")),
@@ -616,7 +616,7 @@ async fn simplemq_queue(host: &Host) {
     host.update(
         &identifier,
         resource(
-            "simplemq.Queue",
+            "simple_mq.Queue",
             "jobs",
             &[
                 ("name", string("jobs-queue")),
@@ -686,7 +686,7 @@ async fn kms_and_secretmanager(host: &Host) {
 
     // Vault encrypted with the key.
     let vault = resource(
-        "secretmanager.Vault",
+        "secret_manager.Vault",
         "app_secrets",
         &[
             ("name", string("app-secrets")),
@@ -704,7 +704,7 @@ async fn kms_and_secretmanager(host: &Host) {
     host.update(
         &vault_identifier,
         resource(
-            "secretmanager.Vault",
+            "secret_manager.Vault",
             "app_secrets",
             &[
                 ("name", string("app-secrets-2")),

@@ -15,9 +15,9 @@ fn resource_schemas_validate() {
             "security_control.Activation",
             "security_control.EvaluationRule",
             "security_control.AutomatedAction",
-            "simplemq.Queue",
+            "simple_mq.Queue",
             "kms.Key",
-            "secretmanager.Vault",
+            "secret_manager.Vault",
         ]
     );
 }

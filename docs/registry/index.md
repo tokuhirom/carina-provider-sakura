@@ -24,7 +24,7 @@ SimpleMQ (シンプルMQ) is a managed message queue.
 
 | Resource | What it manages |
 | -------- | --------------- |
-| [sakura.simplemq.Queue](resources/simplemq_queue.md) | A message queue and its delivery settings |
+| [sakura.simple_mq.Queue](resources/simple_mq_queue.md) | A message queue and its delivery settings |
 
 KMS (鍵管理) holds encryption keys, and Secret Manager
 (シークレットマネージャ) stores secrets encrypted with them.
@@ -32,7 +32,7 @@ KMS (鍵管理) holds encryption keys, and Secret Manager
 | Resource | What it manages |
 | -------- | --------------- |
 | [sakura.kms.Key](resources/kms_key.md) | An encryption key and whether it can be used |
-| [sakura.secretmanager.Vault](resources/secretmanager_vault.md) | A vault for secrets, encrypted with a KMS key |
+| [sakura.secret_manager.Vault](resources/secret_manager_vault.md) | A vault for secrets, encrypted with a KMS key |
 
 ## Installing
 

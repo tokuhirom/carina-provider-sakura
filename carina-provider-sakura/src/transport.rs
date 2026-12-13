@@ -85,7 +85,7 @@ pub const SAKUMOCK_E2E_SECURITY_CONTROL_ENDPOINT: &str =
 
 /// The SimpleMQ queue endpoint of the `sakumock-e2e` component.
 #[cfg(feature = "sakumock-e2e")]
-pub const SAKUMOCK_E2E_SIMPLEMQ_QUEUE_ENDPOINT: &str = "http://secure.sakura.ad.jp:18951/simplemq";
+pub const SAKUMOCK_E2E_SIMPLE_MQ_QUEUE_ENDPOINT: &str = "http://secure.sakura.ad.jp:18951/simplemq";
 
 /// The KMS endpoint of the `sakumock-e2e` component.
 #[cfg(feature = "sakumock-e2e")]

@@ -29,7 +29,7 @@ use typify::{TypeId, TypeSpace, TypeSpaceSettings};
 /// The APIs to generate: (Rust module name, vendored spec file).
 const APIS: &[(&str, &str)] = &[
     ("security_control", "security-control-api.yaml"),
-    ("simplemq_queue", "simplemq-queue-api.yaml"),
+    ("simple_mq_queue", "simple-mq-queue-api.yaml"),
     ("kms", "kms-api.json"),
     ("secretmanager", "secretmanager-api.json"),
 ];

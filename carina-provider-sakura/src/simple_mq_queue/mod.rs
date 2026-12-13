@@ -1,11 +1,11 @@
 //! SAKURA Cloud SimpleMQ (シンプルMQ) queue API, the control plane that
 //! creates and configures queues.
 //!
-//! The client and types are generated from `openapi/simplemq-queue-api.yaml`
+//! The client and types are generated from `openapi/simple-mq-queue-api.yaml`
 //! (see `src/generated/`); this module adds provider-side constants and the
 //! one request the spec cannot express.
 
-pub use crate::generated::simplemq_queue::{Client, DEFAULT_ENDPOINT, types};
+pub use crate::generated::simple_mq_queue::{Client, DEFAULT_ENDPOINT, types};
 
 use crate::openapi_runtime::{ApiError, Call};
 use crate::transport::Transport;
@@ -31,7 +31,7 @@ const SIMPLEMQ_FILTER: &str = "%7B%22Filter%22%3A%7B%22Provider.Class%22%3A%22si
 /// Prefer this to the generated `list_queues`: without the filter the
 /// response can hold items of other services, which do not decode as
 /// queues.
-pub fn list_simplemq_queues<T: Transport + ?Sized>(
+pub fn list_simple_mq_queues<T: Transport + ?Sized>(
     transport: &T,
     endpoint: &str,
 ) -> Result<ListQueuesResponse, ApiError> {

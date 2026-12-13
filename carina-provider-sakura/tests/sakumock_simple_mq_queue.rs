@@ -1,4 +1,4 @@
-//! SimpleMQ queue API calls and the `sakura.simplemq.Queue` lifecycle
+//! SimpleMQ queue API calls and the `sakura.simple_mq.Queue` lifecycle
 //! against sakumock.
 
 mod support;
@@ -6,16 +6,16 @@ mod support;
 use carina_plugin_sdk::types::*;
 use carina_plugin_sdk::{CarinaProvider, dispatch_create};
 use carina_provider_sakura::SakuraProvider;
-use carina_provider_sakura::simplemq_queue::list_simplemq_queues;
+use carina_provider_sakura::simple_mq_queue::list_simple_mq_queues;
 use std::collections::BTreeMap;
 use support::{Sakumock, SignedTransport, create, read, resource_id, update};
 
-const QUEUE: &str = "simplemq.Queue";
+const QUEUE: &str = "simple_mq.Queue";
 
 fn start() -> Option<(Sakumock, SakuraProvider<SignedTransport>)> {
     let mock = Sakumock::start_service("simplemq")?;
     let provider = SakuraProvider::with_transport(SignedTransport::default())
-        .with_simplemq_queue_endpoint(mock.endpoint());
+        .with_simple_mq_queue_endpoint(mock.endpoint());
     Some((mock, provider))
 }
 
@@ -202,7 +202,7 @@ fn invalid_names_are_rejected_before_any_request() {
 }
 
 #[test]
-fn filtered_list_returns_simplemq_queues() {
+fn filtered_list_returns_simple_mq_queues() {
     let Some((mock, provider)) = start() else {
         return;
     };
@@ -211,7 +211,7 @@ fn filtered_list_returns_simplemq_queues() {
         &resource_id(QUEUE, "listed"),
         BTreeMap::from([("name".into(), Value::String("listed-queue".into()))]),
     );
-    let list = list_simplemq_queues(&SignedTransport::default(), &mock.endpoint()).unwrap();
+    let list = list_simple_mq_queues(&SignedTransport::default(), &mock.endpoint()).unwrap();
     assert!(
         list.common_service_items
             .iter()

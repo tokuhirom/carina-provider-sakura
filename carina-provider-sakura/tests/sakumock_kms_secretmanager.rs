@@ -1,4 +1,4 @@
-//! `sakura.kms.Key` and `sakura.secretmanager.Vault` lifecycles against
+//! `sakura.kms.Key` and `sakura.secret_manager.Vault` lifecycles against
 //! sakumock.
 
 mod support;
@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use support::{Sakumock, SignedTransport, create, read, resource_id, update};
 
 const KEY: &str = "kms.Key";
-const VAULT: &str = "secretmanager.Vault";
+const VAULT: &str = "secret_manager.Vault";
 
 fn kms() -> Option<(Sakumock, SakuraProvider<SignedTransport>)> {
     let mock = Sakumock::start_service("kms")?;
@@ -144,7 +144,7 @@ fn key_rejects_unknown_statuses_and_long_names() {
     }
 }
 
-// -- sakura.secretmanager.Vault -----------------------------------------------
+// -- sakura.secret_manager.Vault -----------------------------------------------
 
 #[test]
 fn vault_create_read_update_delete() {

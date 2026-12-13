@@ -249,15 +249,15 @@ pub(crate) fn automated_action() -> ValidatedResourceSchema {
     )
 }
 
-/// `sakura.simplemq.Queue`.
-pub(crate) const SIMPLEMQ_QUEUE: &str = "simplemq.Queue";
+/// `sakura.simple_mq.Queue`.
+pub(crate) const SIMPLE_MQ_QUEUE: &str = "simple_mq.Queue";
 
-pub(crate) fn simplemq_queue() -> ValidatedResourceSchema {
-    use crate::simplemq_queue_resource::{
+pub(crate) fn simple_mq_queue() -> ValidatedResourceSchema {
+    use crate::simple_mq_queue_resource::{
         DEFAULT_EXPIRE_SECONDS, DEFAULT_VISIBILITY_TIMEOUT_SECONDS,
     };
     expect_diagnostic(
-        ResourceSchema::new(SIMPLEMQ_QUEUE)
+        ResourceSchema::new(SIMPLE_MQ_QUEUE)
             .with_description(
                 "SimpleMQ message queue. Deleting it discards the messages in it. Send and \
                  receive messages through the SimpleMQ API with an API key issued for the \
@@ -385,12 +385,12 @@ pub(crate) fn kms_key() -> ValidatedResourceSchema {
     )
 }
 
-/// `sakura.secretmanager.Vault`.
-pub(crate) const SECRETMANAGER_VAULT: &str = "secretmanager.Vault";
+/// `sakura.secret_manager.Vault`.
+pub(crate) const SECRET_MANAGER_VAULT: &str = "secret_manager.Vault";
 
-pub(crate) fn secretmanager_vault() -> ValidatedResourceSchema {
+pub(crate) fn secret_manager_vault() -> ValidatedResourceSchema {
     expect_diagnostic(
-        ResourceSchema::new(SECRETMANAGER_VAULT)
+        ResourceSchema::new(SECRET_MANAGER_VAULT)
             .with_description(
                 "Secret Manager vault: a container of secrets encrypted with a KMS key. \
                  Deleting it deletes its secrets, so destroy is prevented by default.",
