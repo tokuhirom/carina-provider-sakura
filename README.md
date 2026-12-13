@@ -42,6 +42,7 @@ is verified against [sakumock](https://github.com/sacloud/sakumock).
 | [`sakura.iam.Folder`](docs/registry/resources/iam_folder.md) | An IAM folder of projects and folders |
 | [`sakura.iam.Project`](docs/registry/resources/iam_project.md) | An IAM project and the folder it is in |
 | [`sakura.iam.Group`](docs/registry/resources/iam_group.md) | An IAM group of users |
+| [`sakura.iam.GroupMembership`](docs/registry/resources/iam_group_membership.md) | The users in an IAM group |
 | [`sakura.iam.ServicePrincipal`](docs/registry/resources/iam_service_principal.md) | A non-human identity in a project |
 | [`sakura.iam.ServicePrincipalKey`](docs/registry/resources/iam_service_principal_key.md) | A public key a service principal signs in with |
 | [`sakura.iam.Policy`](docs/registry/resources/iam_policy.md) | Who holds which IAM roles on a project, folder or the organization |

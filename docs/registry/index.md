@@ -58,7 +58,8 @@ principals are the identities tools such as `carina-sakura` sign in as.
 | -------- | --------------- |
 | [sakura.iam.Folder](resources/iam_folder.md) | A folder of projects and folders |
 | [sakura.iam.Project](resources/iam_project.md) | A project and the folder it is in |
-| [sakura.iam.Group](resources/iam_group.md) | A group of users (members are not managed) |
+| [sakura.iam.Group](resources/iam_group.md) | A group of users |
+| [sakura.iam.GroupMembership](resources/iam_group_membership.md) | The users in a group |
 | [sakura.iam.ServicePrincipal](resources/iam_service_principal.md) | A non-human identity in a project |
 | [sakura.iam.ServicePrincipalKey](resources/iam_service_principal_key.md) | A public key a service principal signs in with |
 | [sakura.iam.Policy](resources/iam_policy.md) | Who holds which IAM roles on a project, folder or the organization |

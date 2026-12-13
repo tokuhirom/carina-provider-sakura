@@ -16,6 +16,7 @@ pub mod eventbus;
 mod eventbus_resource;
 mod generated;
 pub mod iam;
+mod iam_group_membership;
 mod iam_policy;
 mod iam_resource;
 pub mod kms;
@@ -68,6 +69,7 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
         schema::iam_project(),
         schema::iam_folder(),
         schema::iam_group(),
+        schema::iam_group_membership(),
         schema::iam_service_principal(),
         schema::iam_service_principal_key(),
         schema::iam_policy(),
@@ -370,6 +372,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         if let Some(kind) = eventbus_resource::Kind::of(&id.resource_type) {
             return eventbus_resource::read(self, kind, id, identifier);
         }
+        if id.resource_type == schema::IAM_GROUP_MEMBERSHIP {
+            return iam_group_membership::read(self, id, identifier);
+        }
         if let Some(kind) = iam_resource::Kind::of(&id.resource_type) {
             return iam_resource::read(self, kind, id, identifier);
         }
@@ -412,6 +417,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = eventbus_resource::Kind::of(&id.resource_type) {
             return eventbus_resource::create(self, kind, id, request, attempt);
+        }
+        if id.resource_type == schema::IAM_GROUP_MEMBERSHIP {
+            return iam_group_membership::create(self, request, attempt);
         }
         if let Some(kind) = iam_resource::Kind::of(&id.resource_type) {
             return iam_resource::create(self, kind, id, request, attempt);
@@ -477,6 +485,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         if let Some(kind) = eventbus_resource::Kind::of(&id.resource_type) {
             return eventbus_resource::update(self, kind, id, identifier, request);
         }
+        if id.resource_type == schema::IAM_GROUP_MEMBERSHIP {
+            return iam_group_membership::update(self, id, identifier, request);
+        }
         if let Some(kind) = iam_resource::Kind::of(&id.resource_type) {
             return iam_resource::update(self, kind, id, identifier, request);
         }
@@ -529,6 +540,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = eventbus_resource::Kind::of(&id.resource_type) {
             return eventbus_resource::delete(self, kind, identifier);
+        }
+        if id.resource_type == schema::IAM_GROUP_MEMBERSHIP {
+            return iam_group_membership::delete(self, identifier);
         }
         if let Some(kind) = iam_resource::Kind::of(&id.resource_type) {
             return iam_resource::delete(self, kind, identifier);

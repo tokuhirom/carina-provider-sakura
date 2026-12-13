@@ -860,6 +860,8 @@ pub(crate) const IAM_PROJECT: &str = "iam.Project";
 pub(crate) const IAM_FOLDER: &str = "iam.Folder";
 /// `sakura.iam.Group`.
 pub(crate) const IAM_GROUP: &str = "iam.Group";
+/// `sakura.iam.GroupMembership`.
+pub(crate) const IAM_GROUP_MEMBERSHIP: &str = "iam.GroupMembership";
 /// `sakura.iam.ServicePrincipal`.
 pub(crate) const IAM_SERVICE_PRINCIPAL: &str = "iam.ServicePrincipal";
 /// `sakura.iam.ServicePrincipalKey`.
@@ -946,11 +948,42 @@ pub(crate) fn iam_folder() -> ValidatedResourceSchema {
 
 pub(crate) fn iam_group() -> ValidatedResourceSchema {
     let schema = ResourceSchema::new(IAM_GROUP).with_description(
-        "IAM group of users. Grant it roles with IAM policies. Memberships are not managed by \
-         this resource.",
+        "IAM group of users. Grant it roles with IAM policies. Manage its users with \
+         sakura.iam.GroupMembership.",
     );
     expect_diagnostic(
         iam_common(schema, "group", "group_id")
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn iam_group_membership() -> ValidatedResourceSchema {
+    expect_diagnostic(
+        ResourceSchema::new(IAM_GROUP_MEMBERSHIP)
+            .with_description(
+                "The users in an IAM group. The list replaces the group's members; leave this \
+                 resource out to manage members elsewhere.",
+            )
+            .attribute(
+                AttributeSchema::required("group_id", AttributeType::string())
+                    .create_only()
+                    .with_description(
+                        "ID of the group (sakura.iam.Group). Changing it replaces the membership",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required(
+                    crate::iam_group_membership::USERS,
+                    AttributeType::unordered_list(AttributeType::string()),
+                )
+                .with_description(
+                    "IDs of the users in the group, at least one. Remove the membership to empty \
+                     the group",
+                )
+                .build(),
+            )
             .validate()
             .map_err(ProviderDiagnostic::new),
     )

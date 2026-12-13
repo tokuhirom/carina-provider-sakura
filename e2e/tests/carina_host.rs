@@ -477,6 +477,7 @@ async fn resources_through_carina_host() {
         "iam.Project",
         "iam.Folder",
         "iam.Group",
+        "iam.GroupMembership",
         "iam.ServicePrincipal",
         "iam.ServicePrincipalKey",
         "iam.Policy",
@@ -1057,6 +1058,23 @@ async fn iam(host: &Host) {
     let group = resource("iam.Group", "ops", &[("name", string("ops"))]);
     let group_id = group.id.clone();
     let (group_identifier, _) = host.create(group).await;
+    let membership = resource(
+        "iam.GroupMembership",
+        "ops",
+        &[
+            ("group_id", string(group_identifier.as_str())),
+            ("compat_user_ids", strings(&["111100000001"])),
+        ],
+    );
+    let membership_id = membership.id.clone();
+    let (membership_identifier, created) = host.create(membership).await;
+    assert!(attribute(&created, "compat_user_ids").contains("111100000001"));
+    host.delete(&membership_id, &membership_identifier).await;
+    assert!(
+        host.read(&membership_id, &membership_identifier)
+            .await
+            .is_none()
+    );
 
     let service_principal = resource(
         "iam.ServicePrincipal",
