@@ -96,6 +96,11 @@ pub const SAKUMOCK_E2E_KMS_ENDPOINT: &str = "http://secure.sakura.ad.jp:18951/km
 pub const SAKUMOCK_E2E_SECRETMANAGER_ENDPOINT: &str =
     "http://secure.sakura.ad.jp:18951/secretmanager";
 
+/// The Simple Notification endpoint of the `sakumock-e2e` component.
+#[cfg(feature = "sakumock-e2e")]
+pub const SAKUMOCK_E2E_SIMPLE_NOTIFICATION_ENDPOINT: &str =
+    "http://secure.sakura.ad.jp:18951/simplenotification";
+
 /// Test-only transport for end-to-end tests of the built component.
 ///
 /// **Never ship this.** It exists only with the `sakumock-e2e` feature,

@@ -194,6 +194,28 @@ Entries are dated (JST).
   `GET .../secrets/{name}` that returns metadata without unveiling the
   value would make reads cheap.
 
+## Simple Notification (`/commonserviceitem`)
+
+- **A read-only field is required in requests (2026-12-13).**
+  `CommonServiceItemRoutingSettings` in
+  `openapi/simple-notification-api.yaml` lists `PriorityRank` under
+  `required` and marks it `readOnly: true`, and the same schema is used
+  in `POST` and `PUT` bodies. Generated clients then make every caller
+  send a rank: this provider's typify types do, and the Terraform
+  provider sends `1` through its Go client. Either the request schemas should not
+  require it, or the docs should say what a sent rank does.
+- **`Settings` is an undiscriminated `oneOf` (2026-12-13).** The three
+  settings shapes are told apart only by their required fields, while
+  `Provider.Class` on the item says which one applies. A discriminator,
+  or one request/response schema per class, would give clearer errors.
+- **`Icon` is required in `POST` and `PUT` (2026-12-13).** A client
+  that does not manage icons has to send `Icon: null`, which clears an
+  icon set in the control panel. Making it optional on `PUT` (keep when
+  omitted) would let tools leave it alone.
+- **The list filter lives in the description again (2026-12-13).** As
+  for SimpleMQ, `?{"Filter":{"Provider.Class":"saknoticegroup"}}` is
+  documented only in prose.
+
 ## sakumock coverage
 
 - **The SimpleMQ control plane accepts only HTTP Basic (2026-12-13).**
