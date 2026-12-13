@@ -1,0 +1,42 @@
+# AppRun (shared): a web application from GitHub Container Registry with
+# a secret environment variable, reachable only from one network.
+#
+# Build the provider with `mise run wasm` and fix the `source` path.
+# REGISTRY_TOKEN and API_TOKEN must be set in the environment.
+
+provider sakura {
+  source       = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
+  # Run carina through `carina-sakura` to set this from your SAKURA profile.
+  bearer_token = env('SAKURA_BEARER_TOKEN')
+}
+
+let web = sakura.apprun_shared.Application {
+  name      = 'example-web'
+  port      = 8080
+  min_scale = 0
+  max_scale = 2
+
+  components = [
+    {
+      name       = 'web'
+      max_cpu    = '0.5'
+      max_memory = '1Gi'
+      deploy_source = {
+        container_registry = {
+          image    = 'ghcr.io/example/web:1.0'
+          server   = 'ghcr.io'
+          username = 'example'
+          password = secret(env('REGISTRY_TOKEN'))
+        }
+      }
+      env    = [{ key = 'LOG_LEVEL', value = 'info' }]
+      secret = [{ key = 'API_TOKEN', value = secret(env('API_TOKEN')) }]
+      probe  = { http_get = { path = '/healthz', port = 8080 } }
+    },
+  ]
+
+  packet_filter = {
+    enabled  = true
+    settings = [{ from_ip = '192.0.2.0', from_ip_prefix_length = 24 }]
+  }
+}

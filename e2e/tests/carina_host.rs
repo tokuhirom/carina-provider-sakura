@@ -485,6 +485,7 @@ async fn resources_through_carina_host() {
         "object_storage.BucketEncryptionConfig",
         "object_storage.BucketReplicationConfig",
         "object_storage.Permission",
+        "apprun_shared.Application",
     ] {
         assert!(
             host.schemas
@@ -505,6 +506,7 @@ async fn resources_through_carina_host() {
     eventbus(&host).await;
     iam(&host).await;
     object_storage(&host).await;
+    apprun_shared(&host).await;
     authentication_used_the_provider_block_token();
 }
 
@@ -1295,4 +1297,62 @@ async fn object_storage(host: &Host) {
         host.delete(id, identifier).await;
         assert!(host.read(id, identifier).await.is_none());
     }
+}
+
+async fn apprun_shared(host: &Host) {
+    // An application whose registry password and secret are written with
+    // secret(...), then a new image deployed.
+    let application = |image: &str| {
+        resource(
+            "apprun_shared.Application",
+            "web",
+            &[
+                ("name", string("carina-e2e-web")),
+                ("port", int(8080)),
+                ("max_scale", int(2)),
+                (
+                    "components",
+                    Value::Concrete(ConcreteValue::List(vec![block(&[
+                        ("name", string("web")),
+                        ("max_cpu", string("0.5")),
+                        ("max_memory", string("1Gi")),
+                        (
+                            "deploy_source",
+                            block(&[(
+                                "container_registry",
+                                block(&[
+                                    ("image", string(image)),
+                                    ("server", string("ghcr.io")),
+                                    ("username", string("carina")),
+                                    ("password", secret("registry-token")),
+                                ]),
+                            )]),
+                        ),
+                        (
+                            "secret",
+                            Value::Concrete(ConcreteValue::List(vec![block(&[
+                                ("key", string("API_TOKEN")),
+                                ("value", secret("api-token")),
+                            ])])),
+                        ),
+                    ])])),
+                ),
+            ],
+        )
+    };
+    let id = application("ghcr.io/carina/web:1").id.clone();
+    let (identifier, created) = host.create(application("ghcr.io/carina/web:1")).await;
+    assert!(attribute(&created, "public_url").contains("http"));
+    assert!(!attribute(&created, "components").contains("registry-token"));
+    host.update(
+        &identifier,
+        application("ghcr.io/carina/web:2"),
+        &created,
+        &["components"],
+    )
+    .await;
+    let read = host.read(&id, &identifier).await.expect("application exists");
+    assert!(attribute(&read, "components").contains("web:2"));
+    host.delete(&id, &identifier).await;
+    assert!(host.read(&id, &identifier).await.is_none());
 }

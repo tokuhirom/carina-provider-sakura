@@ -36,6 +36,7 @@ const APIS: &[(&str, &str)] = &[
     ("eventbus", "eventbus-api.yaml"),
     ("iam", "iam-api.yaml"),
     ("objectstorage", "objectstorage-api.yaml"),
+    ("apprun_shared", "apprun-shared-api.yaml"),
 ];
 
 const METHODS: &[&str] = &["get", "put", "post", "delete", "patch"];
@@ -83,6 +84,7 @@ fn workspace_root() -> PathBuf {
 fn generate(spec_path: &Path, spec_name: &str) -> Result<String> {
     let text = std::fs::read_to_string(spec_path)?;
     let mut spec: Value = serde_norway::from_str(&text)?;
+    apply_go_names(&mut spec);
     rewrite_refs(&mut spec);
     let spec = Spec(spec, spec_name.to_string());
 
@@ -156,6 +158,45 @@ fn generate(spec_path: &Path, spec_name: &str) -> Result<String> {
     };
     let file: syn::File = syn::parse2(tokens).context("generated code does not parse")?;
     Ok(format!("{HEADER}\n{}", prettyplease::unparse(&file)))
+}
+
+/// Rename schemas that carry `x-go-name` to that name, and their
+/// references with them. The AppRun spec uses it where its schema names
+/// collide with the names typify derives for nested types
+/// (`handler.readApplicationStatus` against `handler.readApplication`'s
+/// `status` enum); the Go generator needed the same escape.
+fn apply_go_names(spec: &mut Value) {
+    let Some(Value::Object(schemas)) = spec.pointer_mut("/components/schemas") else {
+        return;
+    };
+    let renames: BTreeMap<String, String> = schemas
+        .iter()
+        .filter_map(|(name, schema)| {
+            let go_name = schema.get("x-go-name")?.as_str()?;
+            Some((name.clone(), go_name.to_string()))
+        })
+        .collect();
+    for (old, new) in &renames {
+        if let Some(schema) = schemas.remove(old) {
+            schemas.insert(new.clone(), schema);
+        }
+    }
+    fn walk(value: &mut Value, renames: &BTreeMap<String, String>) {
+        match value {
+            Value::Object(map) => {
+                if let Some(Value::String(reference)) = map.get_mut("$ref")
+                    && let Some(name) = reference.strip_prefix("#/components/schemas/")
+                    && let Some(new) = renames.get(name)
+                {
+                    *reference = format!("#/components/schemas/{new}");
+                }
+                map.values_mut().for_each(|value| walk(value, renames));
+            }
+            Value::Array(items) => items.iter_mut().for_each(|value| walk(value, renames)),
+            _ => {}
+        }
+    }
+    walk(spec, &renames);
 }
 
 /// Point every `#/components/schemas/X` reference at typify's

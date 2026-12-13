@@ -36,6 +36,7 @@ fn resource_schemas_validate() {
             "object_storage.BucketEncryptionConfig",
             "object_storage.BucketReplicationConfig",
             "object_storage.Permission",
+            "apprun_shared.Application",
         ]
     );
 }

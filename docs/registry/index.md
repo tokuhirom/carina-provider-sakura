@@ -74,6 +74,12 @@ S3-compatible tools.
 | [sakura.object_storage.BucketReplicationConfig](resources/object_storage_bucket_replication_config.md) | Replication of a bucket to another site |
 | [sakura.object_storage.Permission](resources/object_storage_permission.md) | Which buckets a permission's access keys can use |
 
+AppRun (shared) runs containers on demand at a public URL.
+
+| Resource | What it manages |
+| -------- | --------------- |
+| [sakura.apprun_shared.Application](resources/apprun_shared_application.md) | An application, its containers and its packet filter |
+
 ## Installing
 
 Install a release from
@@ -198,6 +204,7 @@ Things to know:
 | EventBus | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_EVENTBUS` |
 | IAM | `https://secure.sakura.ad.jp/cloud/api/iam/1.0` | `SAKURA_ENDPOINTS_IAM` |
 | Object Storage | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/objectstorage/1.0` (plus `/fed/v1` or `/<site>/v2`) | `SAKURA_ENDPOINTS_OBJECT_STORAGE` |
+| AppRun (shared) | `https://secure.sakura.ad.jp/cloud/api/apprun/1.0/apprun/api` | `SAKURA_ENDPOINTS_APPRUN_SHARED` |
 
 The override variables are honoured only when the provider runs
 outside Carina (its tests). Carina passes no environment variables to

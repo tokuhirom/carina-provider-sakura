@@ -287,6 +287,10 @@ pub const SAKUMOCK_E2E_IAM_ENDPOINT: &str = "http://secure.sakura.ad.jp:18951/ia
 pub const SAKUMOCK_E2E_OBJECT_STORAGE_ENDPOINT: &str =
     "http://secure.sakura.ad.jp:18951/objectstorage";
 
+/// The AppRun (shared) endpoint of the `sakumock-e2e` component.
+#[cfg(feature = "sakumock-e2e")]
+pub const SAKUMOCK_E2E_APPRUN_SHARED_ENDPOINT: &str = "http://secure.sakura.ad.jp:18951/apprun";
+
 /// Test-only transport for end-to-end tests of the built component.
 ///
 /// **Never ship this.** It exists only with the `sakumock-e2e` feature,

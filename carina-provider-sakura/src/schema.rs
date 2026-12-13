@@ -1293,3 +1293,242 @@ pub(crate) fn object_storage_permission() -> ValidatedResourceSchema {
             .map_err(ProviderDiagnostic::new),
     )
 }
+
+/// `sakura.apprun_shared.Application`.
+pub(crate) const APPRUN_SHARED_APPLICATION: &str = "apprun_shared.Application";
+
+fn int_default(value: i64) -> Value {
+    Value::Concrete(ConcreteValue::Int(value))
+}
+
+pub(crate) fn apprun_shared_application() -> ValidatedResourceSchema {
+    let key_value = |name: &str, what: &str| {
+        AttributeType::struct_(
+            name,
+            vec![
+                StructField::required("key", AttributeType::string())
+                    .with_description(format!("Name of the {what}"))
+                    .build(),
+                StructField::required("value", AttributeType::string())
+                    .with_description(format!("Value of the {what}"))
+                    .build(),
+            ],
+        )
+    };
+    let secret = AttributeType::struct_(
+        "Secret",
+        vec![
+            StructField::required("key", AttributeType::string())
+                .with_description("Name of the environment variable")
+                .build(),
+            StructField::required("value", AttributeType::string())
+                .write_only()
+                .with_description(
+                    "Value of the environment variable. Never read back; write it with \
+                     secret(...)",
+                )
+                .build(),
+        ],
+    );
+    let container_registry = AttributeType::struct_(
+        "ContainerRegistry",
+        vec![
+            StructField::required("image", AttributeType::string())
+                .with_description("Container image, such as ghcr.io/owner/app:1.0")
+                .build(),
+            StructField::optional("server", AttributeType::string())
+                .with_description("Registry host, when the registry needs credentials")
+                .build(),
+            StructField::optional("username", AttributeType::string())
+                .with_description("Registry user name")
+                .build(),
+            StructField::optional("password", AttributeType::string())
+                .write_only()
+                .with_description(
+                    "Registry password or token. Never read back; write it with secret(...)",
+                )
+                .build(),
+        ],
+    );
+    let deploy_source = AttributeType::struct_(
+        "DeploySource",
+        vec![
+            StructField::required("container_registry", container_registry)
+                .with_description("Where the component's image comes from")
+                .build(),
+        ],
+    );
+    let http_get = AttributeType::struct_(
+        "HttpGet",
+        vec![
+            StructField::required("path", AttributeType::string())
+                .with_description("Path the probe requests")
+                .build(),
+            StructField::required("port", AttributeType::int())
+                .with_description("Port the probe connects to")
+                .build(),
+            StructField::optional(
+                "headers",
+                AttributeType::list(AttributeType::struct_(
+                    "Header",
+                    vec![
+                        StructField::required("name", AttributeType::string())
+                            .with_description("Header name")
+                            .build(),
+                        StructField::required("value", AttributeType::string())
+                            .with_description("Header value")
+                            .build(),
+                    ],
+                )),
+            )
+            .with_description("Headers the probe sends")
+            .build(),
+        ],
+    );
+    let probe = AttributeType::struct_(
+        "Probe",
+        vec![
+            StructField::required("http_get", http_get)
+                .with_description("HTTP GET probe")
+                .build(),
+        ],
+    );
+    let component = AttributeType::struct_(
+        "Component",
+        vec![
+            StructField::required("name", AttributeType::string())
+                .with_description("Component name")
+                .build(),
+            StructField::required("max_cpu", AttributeType::string())
+                .with_description("Maximum vCPUs: 0.5, 1 or 2")
+                .build(),
+            StructField::required("max_memory", AttributeType::string())
+                .with_description(
+                    "Maximum memory: 1Gi, 2Gi or 4Gi (0.5 vCPU takes 1Gi, 1 vCPU 1Gi or 2Gi, \
+                     2 vCPUs 2Gi or 4Gi)",
+                )
+                .build(),
+            StructField::required("deploy_source", deploy_source)
+                .with_description("Source of the component")
+                .build(),
+            StructField::optional(
+                "env",
+                AttributeType::unordered_list(key_value("EnvironmentVariable", "variable")),
+            )
+            .with_description("Environment variables, read back in plain text")
+            .build(),
+            StructField::optional("secret", AttributeType::unordered_list(secret))
+                .with_description("Environment variables whose values are never read back")
+                .build(),
+            StructField::optional("probe", probe)
+                .with_description("Readiness probe")
+                .build(),
+        ],
+    );
+    let packet_filter_setting = AttributeType::struct_(
+        "PacketFilterSetting",
+        vec![
+            StructField::required("from_ip", AttributeType::string())
+                .with_description("Source IPv4 address")
+                .build(),
+            StructField::required("from_ip_prefix_length", AttributeType::int())
+                .with_description("Prefix length of the source network")
+                .build(),
+        ],
+    );
+    let packet_filter = AttributeType::struct_(
+        "PacketFilter",
+        vec![
+            StructField::required("enabled", AttributeType::bool())
+                .with_description("Whether only the listed sources can reach the application")
+                .build(),
+            StructField::optional("settings", AttributeType::list(packet_filter_setting))
+                .with_description("Allowed sources, at most 10")
+                .build(),
+        ],
+    );
+    let int_attribute = |name: &str, default: i64, description: &str| {
+        AttributeSchema::optional(name, AttributeType::int())
+            .with_default(int_default(default))
+            .with_description(description)
+            .build()
+    };
+    expect_diagnostic(
+        ResourceSchema::new(APPRUN_SHARED_APPLICATION)
+            .with_description(
+                "AppRun (shared) application. Every change deploys a new version that takes \
+                 all the traffic.",
+            )
+            .attribute(
+                AttributeSchema::required("name", AttributeType::string())
+                    .create_only()
+                    .with_description(
+                        "Application name, unique in the project (1 to 255 characters). \
+                         Changing it replaces the application",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("port", AttributeType::int())
+                    .with_description("Port the application listens on")
+                    .build(),
+            )
+            .attribute(int_attribute(
+                "timeout_seconds",
+                60,
+                "Seconds a request may take, from instance start to response (1 to 300)",
+            ))
+            .attribute(int_attribute(
+                "min_scale",
+                0,
+                "Minimum number of instances (0 to 10)",
+            ))
+            .attribute(int_attribute(
+                "max_scale",
+                10,
+                "Maximum number of instances (1 to 10)",
+            ))
+            .attribute(int_attribute(
+                "scale_target_concurrency",
+                100,
+                "Concurrent requests per instance that the scaler aims for (50 to 200)",
+            ))
+            .attribute(
+                AttributeSchema::required("components", AttributeType::list(component))
+                    .with_description("Containers of the application")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("packet_filter", packet_filter)
+                    .with_description("Source address filter. Removing it disables the filter")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("application_id", AttributeType::string())
+                    .with_description("Application ID assigned by SAKURA Cloud")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("public_url", AttributeType::string())
+                    .with_description("URL the application is served at")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("status", AttributeType::string())
+                    .with_description("Healthy, Deploying or UnHealthy")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("resource_id", AttributeType::string())
+                    .with_description("Resource ID assigned by SAKURA Cloud")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("created_at", AttributeType::string())
+                    .with_description("Creation time (RFC 3339)")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}

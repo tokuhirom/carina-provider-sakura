@@ -17,3 +17,5 @@ pub mod eventbus;
 pub mod iam;
 #[rustfmt::skip]
 pub mod objectstorage;
+#[rustfmt::skip]
+pub mod apprun_shared;

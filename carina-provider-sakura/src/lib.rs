@@ -6,6 +6,8 @@
 #![allow(clippy::result_large_err)]
 
 mod activation;
+pub mod apprun_shared;
+mod apprun_shared_resource;
 mod attrs;
 mod automated_action;
 mod errors;
@@ -74,6 +76,7 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
         schema::object_storage_bucket_encryption_config(),
         schema::object_storage_bucket_replication_config(),
         schema::object_storage_permission(),
+        schema::apprun_shared_application(),
     ]
 }
 
@@ -88,6 +91,7 @@ pub struct SakuraProvider<T = HostTransport> {
     eventbus_endpoint: String,
     iam_endpoint: String,
     object_storage_endpoint: String,
+    apprun_shared_endpoint: String,
 }
 
 impl Default for SakuraProvider<HostTransport> {
@@ -112,6 +116,7 @@ impl Default for SakumockE2eProvider {
             .with_eventbus_endpoint(transport::SAKUMOCK_E2E_EVENTBUS_ENDPOINT)
             .with_iam_endpoint(transport::SAKUMOCK_E2E_IAM_ENDPOINT)
             .with_object_storage_endpoint(transport::SAKUMOCK_E2E_OBJECT_STORAGE_ENDPOINT)
+            .with_apprun_shared_endpoint(transport::SAKUMOCK_E2E_APPRUN_SHARED_ENDPOINT)
     }
 }
 
@@ -129,6 +134,7 @@ impl<T> std::fmt::Debug for SakuraProvider<T> {
             .field("eventbus_endpoint", &self.eventbus_endpoint)
             .field("iam_endpoint", &self.iam_endpoint)
             .field("object_storage_endpoint", &self.object_storage_endpoint)
+            .field("apprun_shared_endpoint", &self.apprun_shared_endpoint)
             .finish_non_exhaustive()
     }
 }
@@ -146,6 +152,7 @@ impl<T: Transport> SakuraProvider<T> {
             eventbus_endpoint: eventbus::DEFAULT_ENDPOINT.into(),
             iam_endpoint: iam::DEFAULT_ENDPOINT.into(),
             object_storage_endpoint: objectstorage::DEFAULT_ENDPOINT.into(),
+            apprun_shared_endpoint: apprun_shared::DEFAULT_ENDPOINT.into(),
         }
     }
 
@@ -199,6 +206,16 @@ impl<T: Transport> SakuraProvider<T> {
     /// [`Self::object_storage_root`].
     pub(crate) fn object_storage<'a>(&'a self, endpoint: &'a str) -> objectstorage::Client<'a, T> {
         objectstorage::Client::new(&self.transport, endpoint)
+    }
+
+    /// Override the AppRun (shared) endpoint.
+    pub fn with_apprun_shared_endpoint(mut self, endpoint: impl Into<String>) -> Self {
+        self.apprun_shared_endpoint = endpoint.into();
+        self
+    }
+
+    pub(crate) fn apprun_shared(&self) -> apprun_shared::Client<'_, T> {
+        apprun_shared::Client::new(&self.transport, &self.apprun_shared_endpoint)
     }
 
     /// Override the IAM endpoint.
@@ -324,6 +341,10 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
                 objectstorage::ENDPOINT_ENV,
                 &mut self.object_storage_endpoint,
             ),
+            (
+                apprun_shared::ENDPOINT_ENV,
+                &mut self.apprun_shared_endpoint,
+            ),
         ] {
             if let Ok(value) = std::env::var(variable)
                 && !value.is_empty()
@@ -363,6 +384,7 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
             schema::KMS_KEY => kms_key::read(self, id, identifier),
             schema::SECRET_MANAGER_VAULT => secret_manager_vault::read(self, id, identifier),
             schema::SECRET_MANAGER_SECRET => secret_manager_secret::read(self, id, identifier),
+            schema::APPRUN_SHARED_APPLICATION => apprun_shared_resource::read(self, id, identifier),
             other => Err(unknown_resource_type(other)),
         }
     }
@@ -406,6 +428,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
             }
             schema::SECRET_MANAGER_SECRET => {
                 secret_manager_secret::create(self, id, request, attempt)
+            }
+            schema::APPRUN_SHARED_APPLICATION => {
+                apprun_shared_resource::create(self, id, request, attempt)
             }
             other => Err(attempt.not_created(unknown_resource_type(other))),
         }
@@ -470,6 +495,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
             schema::SECRET_MANAGER_SECRET => {
                 secret_manager_secret::update(self, id, identifier, request)
             }
+            schema::APPRUN_SHARED_APPLICATION => {
+                apprun_shared_resource::update(self, id, identifier, request)
+            }
             other => Err(unknown_resource_type(other)),
         }
     }
@@ -520,6 +548,7 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
             schema::SECRET_MANAGER_SECRET => {
                 secret_manager_secret::delete(self, id, identifier, request)
             }
+            schema::APPRUN_SHARED_APPLICATION => apprun_shared_resource::delete(self, identifier),
             other => Err(unknown_resource_type(other)),
         }
     }
