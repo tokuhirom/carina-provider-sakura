@@ -11,7 +11,11 @@
 //! is built with the test-only `sakumock-e2e` feature, which sends a dummy
 //! bearer token (see `carina-provider-sakura/src/transport.rs`). The host
 //! reaches sakumock through its integration-test HTTP route, which maps
-//! `secure.sakura.ad.jp:18951` to a loopback port.
+//! `secure.sakura.ad.jp:18951` to a loopback proxy in front of
+//! `sakumock all`, which serves every API under its path prefix
+//! (`/security-control`, `/simplemq`, ...). The proxy swaps the dummy
+//! bearer token for the HTTP Basic credentials some sakumock services
+//! insist on.
 //!
 //! The component path comes from `SAKURA_E2E_WASM`, and sakumock from
 //! `SAKUMOCK_BIN` or `PATH`. `mise run e2e` builds and sets both.
@@ -43,7 +47,8 @@ use carina_provider_resolver::{
 
 const PROVIDER: &str = "sakura";
 const ROUTED_HOST: &str = "secure.sakura.ad.jp";
-/// Must match `SAKUMOCK_E2E_ENDPOINT` in the provider.
+/// Must match the port of `SAKUMOCK_E2E_ENDPOINT` in the provider. The
+/// proxy listens here and sakumock on the next port.
 const SAKUMOCK_PORT: u16 = 18951;
 
 // -- Harness ------------------------------------------------------------------
@@ -57,26 +62,95 @@ impl Drop for Sakumock {
     }
 }
 
+/// Start `sakumock all` behind a [`BasicAuthProxy`] and return the
+/// address the host's test route should reach.
 fn start_sakumock() -> (Sakumock, SocketAddr) {
     let binary = std::env::var_os("SAKUMOCK_BIN")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("sakumock"));
-    let addr: SocketAddr = ([127, 0, 0, 1], SAKUMOCK_PORT).into();
+    let upstream: SocketAddr = ([127, 0, 0, 1], SAKUMOCK_PORT + 1).into();
     let child = Command::new(binary)
-        .args(["security-control", "--addr", &addr.to_string()])
+        .args(["all", "--addr", &upstream.to_string()])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
         .expect("start sakumock (set SAKUMOCK_BIN or put sakumock on PATH)");
     let deadline = Instant::now() + Duration::from_secs(20);
-    while TcpStream::connect(addr).is_err() {
+    while TcpStream::connect(upstream).is_err() {
         assert!(
             Instant::now() < deadline,
-            "sakumock did not start on {addr}"
+            "sakumock did not start on {upstream}"
         );
         std::thread::sleep(Duration::from_millis(50));
     }
-    (Sakumock(child), addr)
+    let proxy = basic_auth_proxy(upstream);
+    (Sakumock(child), proxy)
+}
+
+/// A loopback HTTP/1.1 proxy that turns the component's bearer token into
+/// HTTP Basic credentials.
+///
+/// The `sakumock-e2e` component can only send a bearer token (the SDK's
+/// GitHub-token material), as a service-principal client would. sakumock's
+/// SimpleMQ control plane accepts only HTTP Basic, so requests are
+/// rewritten here before they reach it. Each request is forwarded on a
+/// fresh upstream connection with `Connection: close`, which keeps the
+/// proxy free of HTTP framing beyond the request head and body.
+fn basic_auth_proxy(upstream: SocketAddr) -> SocketAddr {
+    let listener =
+        std::net::TcpListener::bind(("127.0.0.1", SAKUMOCK_PORT)).expect("bind the e2e proxy port");
+    let addr = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        for client in listener.incoming().flatten() {
+            std::thread::spawn(move || {
+                let _ = proxy_one(client, upstream);
+            });
+        }
+    });
+    addr
+}
+
+fn proxy_one(mut client: TcpStream, upstream: SocketAddr) -> std::io::Result<()> {
+    use std::io::{Read, Write};
+    // Read the request head.
+    let mut head = Vec::new();
+    let mut byte = [0u8; 1];
+    while !head.ends_with(b"\r\n\r\n") {
+        if client.read(&mut byte)? == 0 {
+            return Ok(());
+        }
+        head.push(byte[0]);
+    }
+    let head = String::from_utf8_lossy(&head).into_owned();
+    let mut lines: Vec<String> = Vec::new();
+    let mut content_length = 0usize;
+    for line in head.split("\r\n").filter(|line| !line.is_empty()) {
+        let lower = line.to_ascii_lowercase();
+        if lower.starts_with("authorization:") || lower.starts_with("connection:") {
+            continue;
+        }
+        if let Some(value) = lower.strip_prefix("content-length:") {
+            content_length = value.trim().parse().unwrap_or(0);
+        }
+        lines.push(line.to_string());
+    }
+    // `sakumock-access-token:sakumock-access-token-secret`, the dummy
+    // credentials `sakumock env` prints.
+    lines.push(
+        "Authorization: Basic c2FrdW1vY2stYWNjZXNzLXRva2VuOnNha3Vtb2NrLWFjY2Vzcy10b2tlbi1zZWNyZXQ="
+            .into(),
+    );
+    lines.push("Connection: close".into());
+    let mut body = vec![0u8; content_length];
+    client.read_exact(&mut body)?;
+
+    let mut server = TcpStream::connect(upstream)?;
+    server.write_all(format!("{}\r\n\r\n", lines.join("\r\n")).as_bytes())?;
+    server.write_all(&body)?;
+    let mut response = Vec::new();
+    server.read_to_end(&mut response)?;
+    client.write_all(&response)?;
+    client.flush()
 }
 
 fn component_path() -> PathBuf {
@@ -305,6 +379,10 @@ fn enum_identifier(value: &str) -> Value {
     ))
 }
 
+fn int(value: i64) -> Value {
+    Value::Concrete(ConcreteValue::Int(value))
+}
+
 fn boolean(value: bool) -> Value {
     Value::Concrete(ConcreteValue::Bool(value))
 }
@@ -345,7 +423,7 @@ fn attribute(state: &State, key: &str) -> String {
 
 /// One test, because the component's sakumock endpoint uses a fixed port.
 #[tokio::test(flavor = "multi_thread")]
-async fn security_control_resources_through_carina_host() {
+async fn resources_through_carina_host() {
     let (_sakumock, addr) = start_sakumock();
     let host = load_host(addr).await;
 
@@ -354,6 +432,7 @@ async fn security_control_resources_through_carina_host() {
         "security_control.Activation",
         "security_control.EvaluationRule",
         "security_control.AutomatedAction",
+        "simplemq.Queue",
     ] {
         assert!(
             host.schemas
@@ -367,6 +446,11 @@ async fn security_control_resources_through_carina_host() {
         );
     }
 
+    security_control(&host).await;
+    simplemq_queue(&host).await;
+}
+
+async fn security_control(host: &Host) {
     // Activation: create, read, update, delete (turns it off).
     let activation = resource(
         "security_control.Activation",
@@ -504,4 +588,54 @@ async fn security_control_resources_through_carina_host() {
         .await
         .expect("activation remains");
     assert!(attribute(&read, "is_active").contains("false"));
+}
+
+async fn simplemq_queue(host: &Host) {
+    // Create with non-default settings (POST, then PUT), update, delete.
+    let queue = resource(
+        "simplemq.Queue",
+        "jobs",
+        &[
+            ("name", string("jobs-queue")),
+            ("description", string("Background jobs")),
+            ("tags", strings(&["app"])),
+            ("visibility_timeout_seconds", int(60)),
+        ],
+    );
+    let id = queue.id.clone();
+    let (identifier, created) = host.create(queue).await;
+    assert!(attribute(&created, "queue_id").contains(identifier.as_str()));
+    assert!(attribute(&created, "visibility_timeout_seconds").contains("60"));
+    // The schema default reached the API.
+    assert!(attribute(&created, "expire_seconds").contains("345600"));
+    let read = host.read(&id, &identifier).await.expect("queue exists");
+    assert!(attribute(&read, "description").contains("Background jobs"));
+    host.update(
+        &identifier,
+        resource(
+            "simplemq.Queue",
+            "jobs",
+            &[
+                ("name", string("jobs-queue")),
+                ("tags", strings(&["app", "jobs"])),
+                ("visibility_timeout_seconds", int(120)),
+                ("expire_seconds", int(86400)),
+            ],
+        ),
+        &read,
+        &[
+            "description",
+            "tags",
+            "visibility_timeout_seconds",
+            "expire_seconds",
+        ],
+    )
+    .await;
+    let read = host.read(&id, &identifier).await.expect("queue exists");
+    assert!(attribute(&read, "visibility_timeout_seconds").contains("120"));
+    assert!(attribute(&read, "expire_seconds").contains("86400"));
+    assert!(attribute(&read, "tags").contains("jobs"));
+    assert_eq!(attribute(&read, "description"), "None");
+    host.delete(&id, &identifier).await;
+    assert!(host.read(&id, &identifier).await.is_none());
 }

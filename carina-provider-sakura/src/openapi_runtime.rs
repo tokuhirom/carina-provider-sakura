@@ -10,13 +10,22 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::fmt;
 
-/// An RFC 7807 problem detail, as the portal APIs' error responses carry.
+/// An API error body.
+///
+/// The portal APIs answer with an RFC 7807 problem detail (`title`,
+/// `detail`); the older `/cloud/1.1` APIs (SimpleMQ queues and other
+/// common service items) with `error_code` and `error_msg`. Either shape
+/// fills the fields it has.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize)]
 pub struct Problem {
     #[serde(default)]
     pub title: Option<String>,
     #[serde(default)]
     pub detail: Option<String>,
+    #[serde(default)]
+    pub error_code: Option<String>,
+    #[serde(default)]
+    pub error_msg: Option<String>,
 }
 
 /// A failed API call.
@@ -90,7 +99,9 @@ impl fmt::Display for ApiError {
                 problem,
             } => {
                 write!(f, "SAKURA Cloud API {operation} returned HTTP {status}")?;
-                match (&problem.title, &problem.detail) {
+                let title = problem.title.as_ref().or(problem.error_code.as_ref());
+                let detail = problem.detail.as_ref().or(problem.error_msg.as_ref());
+                match (title, detail) {
                     (Some(title), Some(detail)) => write!(f, ": {title} ({detail})"),
                     (Some(message), None) | (None, Some(message)) => write!(f, ": {message}"),
                     (None, None) => Ok(()),

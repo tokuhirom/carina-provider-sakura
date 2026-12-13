@@ -11,8 +11,13 @@
 #![allow(dead_code)]
 
 use base64::Engine;
+use carina_plugin_sdk::protocol::types::CreateStep as WireCreateStep;
+use carina_plugin_sdk::types::*;
+use carina_plugin_sdk::{CarinaProvider, UpdateOutcome, dispatch_create};
+use carina_provider_sakura::SakuraProvider;
 use carina_provider_sakura::transport::{Transport, TransportError};
 use http::{Request, Response};
+use std::collections::BTreeMap;
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -58,7 +63,7 @@ impl Sakumock {
         Some(mock)
     }
 
-    /// The Security Control endpoint served by this process.
+    /// The endpoint of the service served by this process.
     pub fn endpoint(&self) -> String {
         format!("http://{}", self.addr)
     }
@@ -143,4 +148,83 @@ impl Transport for SignedTransport {
             .map_err(|error| TransportError::MaybeSent(error.to_string()))?;
         Ok(Response::from_parts(parts, body))
     }
+}
+
+// -- Provider lifecycle helpers ----------------------------------------------
+
+pub fn resource_id(resource_type: &str, identity: &str) -> ResourceId {
+    ResourceId {
+        provider: "sakura".into(),
+        resource_type: resource_type.into(),
+        identity: identity.into(),
+    }
+}
+
+pub fn create(
+    provider: &SakuraProvider<SignedTransport>,
+    id: &ResourceId,
+    attributes: BTreeMap<String, Value>,
+) -> (AppliedIdentifier, BTreeMap<String, Value>) {
+    let step = dispatch_create(
+        provider,
+        id,
+        CreateRequest {
+            resource: Resource {
+                id: id.clone(),
+                attributes,
+                directives: Default::default(),
+            },
+        },
+    )
+    .unwrap();
+    let WireCreateStep::Success {
+        identifier,
+        attributes,
+    } = step
+    else {
+        panic!("expected a successful create, got {step:?}");
+    };
+    (identifier, attributes)
+}
+
+pub fn read(
+    provider: &SakuraProvider<SignedTransport>,
+    id: &ResourceId,
+    identifier: &AppliedIdentifier,
+) -> Option<BTreeMap<String, Value>> {
+    provider
+        .read(id, identifier, ReadRequest)
+        .unwrap()
+        .into_found()
+        .map(|state| state.attributes)
+}
+
+pub fn update(
+    provider: &SakuraProvider<SignedTransport>,
+    id: &ResourceId,
+    identifier: &AppliedIdentifier,
+    from: &BTreeMap<String, Value>,
+    ops: Vec<PatchOp>,
+) -> Result<BTreeMap<String, PersistedValue>, ProviderError> {
+    let outcome = provider.update(
+        id,
+        identifier,
+        UpdateRequest {
+            from: PersistedState {
+                id: id.clone(),
+                identifier: Some(identifier.as_str().into()),
+                attributes: from
+                    .iter()
+                    .map(|(key, value)| (key.clone(), value.clone().into()))
+                    .collect(),
+                exists: true,
+            },
+            patch: UpdatePatch { ops },
+        },
+    )?;
+    let UpdateOutcome::Done(carina_plugin_sdk::types::UpdateOutcome::Success { state }) = outcome
+    else {
+        panic!("expected a successful update");
+    };
+    Ok(state.attributes)
 }

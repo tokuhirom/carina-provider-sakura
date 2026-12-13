@@ -24,10 +24,12 @@ the Carina plugin SDK (Carina v0.18.0, protocol 28). See
 | [`sakura.security_control.Activation`](docs/registry/resources/security_control_activation.md) | Turning Security Control on for the project |
 | [`sakura.security_control.EvaluationRule`](docs/registry/resources/security_control_evaluation_rule.md) | Which Security Control checks run, and on what |
 | [`sakura.security_control.AutomatedAction`](docs/registry/resources/security_control_automated_action.md) | Notifications or workflow runs triggered by findings |
+| [`sakura.simplemq.Queue`](docs/registry/resources/simplemq_queue.md) | A SimpleMQ message queue and its delivery settings |
 
 Start with the [provider overview](docs/registry/index.md) (installing,
 authentication, endpoints) and the
-[Security Control example](examples/security-control/main.crn).
+examples for [Security Control](examples/security-control/main.crn) and
+[SimpleMQ](examples/simplemq/main.crn).
 Contributors adding resources should read
 [docs/adding-a-resource.md](docs/adding-a-resource.md).
 
@@ -51,8 +53,9 @@ sync (`mise run release-check` fails otherwise).
 
 ### Testing against sakumock
 
-Tests under `carina-provider-sakura/tests/` start
-`sakumock security-control` on a free loopback port. They use
+Tests under `carina-provider-sakura/tests/` start the sakumock service
+of the API they test (`sakumock security-control`, `sakumock simplemq`)
+on a free loopback port. They use
 `SAKUMOCK_BIN`, or `sakumock` on `PATH` (mise provides it), and are skipped
 when neither is available. `mise run test` sets `SAKUMOCK_REQUIRED=1`, which
 makes a missing binary a failure.

@@ -69,13 +69,23 @@ impl Transport for HostTransport {
     }
 }
 
-/// The Security Control endpoint the `sakumock-e2e` component talks to.
+/// The `sakumock all` listener the `sakumock-e2e` component talks to.
 ///
 /// The host's integration-test route maps this host and port to a local
 /// sakumock (plain HTTP, loopback). The host is the component's only
-/// declared egress host, so no egress change is needed.
+/// declared egress host, so no egress change is needed. Each API is served
+/// under its sakumock path prefix.
 #[cfg(feature = "sakumock-e2e")]
 pub const SAKUMOCK_E2E_ENDPOINT: &str = "http://secure.sakura.ad.jp:18951";
+
+/// The Security Control endpoint of the `sakumock-e2e` component.
+#[cfg(feature = "sakumock-e2e")]
+pub const SAKUMOCK_E2E_SECURITY_CONTROL_ENDPOINT: &str =
+    "http://secure.sakura.ad.jp:18951/security-control";
+
+/// The SimpleMQ queue endpoint of the `sakumock-e2e` component.
+#[cfg(feature = "sakumock-e2e")]
+pub const SAKUMOCK_E2E_SIMPLEMQ_QUEUE_ENDPOINT: &str = "http://secure.sakura.ad.jp:18951/simplemq";
 
 /// Test-only transport for end-to-end tests of the built component.
 ///
