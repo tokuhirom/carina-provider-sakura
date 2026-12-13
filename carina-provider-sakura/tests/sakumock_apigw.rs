@@ -574,3 +574,60 @@ fn oidc_lifecycle() {
     delete_twice(&provider, &service_id, &service_identifier);
     delete_twice(&provider, &oidc_id, &oidc);
 }
+
+#[test]
+fn route_transformations() {
+    let Some((mock, provider)) = apigw() else {
+        return;
+    };
+    let service = route_under_new_service(&mock, &provider);
+    let pair = |a: &str, b: &str, x: &str, y: &str| map(&[(a, string(x)), (b, string(y))]);
+    let request = map(&[
+        ("http_method", string("POST")),
+        ("remove", map(&[("header_keys", strings(&["X-Debug"]))])),
+        (
+            "rename",
+            map(&[(
+                "query_params",
+                Value::List(vec![pair("from", "to", "q", "query")]),
+            )]),
+        ),
+        (
+            "add",
+            map(&[(
+                "headers",
+                Value::List(vec![pair("key", "value", "X-From", "gateway")]),
+            )]),
+        ),
+    ]);
+    let response = map(&[(
+        "replace",
+        map(&[
+            ("if_status_code", Value::List(vec![Value::Int(500)])),
+            ("body", string("{\"error\":\"internal\"}")),
+        ]),
+    )]);
+    let route_id = resource_id(ROUTE, "transformed");
+    let mut desired = route(&service);
+    desired.insert("request_transformation".into(), request.clone());
+    desired.insert("response_transformation".into(), response.clone());
+    let (route, created) = create(&provider, &route_id, desired);
+    assert_eq!(created["request_transformation"], request);
+    assert_eq!(created["response_transformation"], response);
+    assert_eq!(read(&provider, &route_id, &route), Some(created.clone()));
+
+    let updated = update(
+        &provider,
+        &route_id,
+        &route,
+        &created,
+        vec![PatchOp::Remove {
+            key: "request_transformation".into(),
+        }],
+    )
+    .unwrap();
+    assert!(!updated.contains_key("request_transformation"));
+    assert!(updated.contains_key("response_transformation"));
+
+    delete_twice(&provider, &route_id, &route);
+}
