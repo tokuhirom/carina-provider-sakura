@@ -25,35 +25,35 @@
 
 ## 提案の一覧
 
-| # | 提案 | API | 優先度 |
-| - | ---- | --- | ------ |
-| 1 | [すべての仕様にサービスプリンシパル（Bearer）認証を記載する](#p1) | すべて | P1 |
-| 2 | [作成を冪等にする](#p2) | セキュリティコントロール、`/commonserviceitem`、IAM | P1 |
-| 3 | [シークレットの「新規作成のみ」の書き込み](kms-secret-manager.md#p3) | シークレットマネージャ | P1 |
-| 4 | [IAM ポリシーのバインディング単位の更新、または同時更新の制御](iam.md#p4) | IAM | P1 |
-| 5 | [イベントバスでサービスプリンシパルの認証情報を使えるようにする](eventbus.md#p5) | イベントバス | P1 |
-| 6 | [書き込み専用の認証情報を、有無の確認と削除ができるようにする](eventbus.md#p6) | イベントバス | P2 |
-| 7 | [作成リクエストでリソースの状態をすべて指定できるようにする](#p7) | シンプル MQ、IAM | P2 |
-| 8 | [`PUT` で省略したフィールドの扱いを定める](#p8) | `/commonserviceitem` | P2 |
-| 9 | [読み取り専用・管理対象外のフィールドをリクエストで必須にしない](simple-notification.md#p9) | シンプル通知 | P2 |
-| 10 | [削除の意味と 404 を明示する](security-control.md#p10) | セキュリティコントロール、KMS | P2 |
-| 11 | [KMS の鍵破棄を設定可能にする、または仕様を明記する](kms-secret-manager.md#p11) | KMS | P2 |
-| 12 | [API ごとにエンドポイントを 1 つに定めて明記する](#p12) | セキュリティコントロール、KMS、シークレットマネージャ、`/cloud/1.1` | P2 |
-| 13 | [絞り込みを通常のクエリパラメータにする](#p13) | `/commonserviceitem` | P2 |
-| 14 | [1 件ずつ取得できる API](#p14) | IAM、シークレットマネージャ | P2 |
-| 15 | [文字列に埋め込んだ JSON をやめ、構造化したフィールドにする](#p15) | イベントバス、セキュリティコントロール | P2 |
-| 16 | [フィールドの型を 1 つにし、送受信で揃える](#p16) | イベントバス、`/commonserviceitem`、IAM | P2 |
-| 17 | [「すべて」の表現を 1 つに決める](security-control.md#p17) | セキュリティコントロール | P2 |
-| 18 | [判別子付きの union にする](#p18) | セキュリティコントロール、シンプル通知 | P3 |
-| 19 | [妥当で一貫したスキーマにする](#p19) | IAM、KMS、シークレットマネージャ、エラー | P3 |
-| 20 | [バージョン管理された、OpenAPI のバージョンを揃えた仕様の配布](#p20) | すべて | P3 |
-| 21 | [sakumock で Bearer トークンを受け付ける](tooling.md#p21) | sakumock | P3 |
+| 提案 | API | 優先度 |
+| ---- | --- | ------ |
+| [すべての仕様にサービスプリンシパル（Bearer）認証を記載する](#bearer-auth) | すべて | P1 |
+| [作成を冪等にする](#idempotent-create) | セキュリティコントロール、`/commonserviceitem`、IAM | P1 |
+| [シークレットの「新規作成のみ」の書き込み](kms-secret-manager.md#secret-create-only) | シークレットマネージャ | P1 |
+| [IAM ポリシーのバインディング単位の更新、または同時更新の制御](iam.md#iam-policy-bindings) | IAM | P1 |
+| [イベントバスでサービスプリンシパルの認証情報を使えるようにする](eventbus.md#eventbus-sp-credentials) | イベントバス | P1 |
+| [書き込み専用の認証情報を、有無の確認と削除ができるようにする](eventbus.md#eventbus-secret-state) | イベントバス | P2 |
+| [作成リクエストでリソースの状態をすべて指定できるようにする](#full-state-on-create) | シンプル MQ、IAM | P2 |
+| [`PUT` で省略したフィールドの扱いを定める](#put-omitted-fields) | `/commonserviceitem` | P2 |
+| [読み取り専用・管理対象外のフィールドをリクエストで必須にしない](simple-notification.md#no-readonly-in-requests) | シンプル通知 | P2 |
+| [削除の意味と 404 を明示する](security-control.md#delete-semantics) | セキュリティコントロール、KMS | P2 |
+| [KMS の鍵破棄を設定可能にする、または仕様を明記する](kms-secret-manager.md#kms-destruction) | KMS | P2 |
+| [API ごとにエンドポイントを 1 つに定めて明記する](#one-endpoint) | セキュリティコントロール、KMS、シークレットマネージャ、`/cloud/1.1` | P2 |
+| [絞り込みを通常のクエリパラメータにする](#query-filters) | `/commonserviceitem` | P2 |
+| [1 件ずつ取得できる API](#single-item-reads) | IAM、シークレットマネージャ | P2 |
+| [文字列に埋め込んだ JSON をやめ、構造化したフィールドにする](#structured-fields) | イベントバス、セキュリティコントロール | P2 |
+| [フィールドの型を 1 つにし、送受信で揃える](#one-type-per-field) | イベントバス、`/commonserviceitem`、IAM | P2 |
+| [「すべて」の表現を 1 つに決める](security-control.md#canonical-all) | セキュリティコントロール | P2 |
+| [判別子付きの union にする](#discriminated-unions) | セキュリティコントロール、シンプル通知 | P3 |
+| [妥当で一貫したスキーマにする](#valid-schemas) | IAM、KMS、シークレットマネージャ、エラー | P3 |
+| [バージョン管理された、OpenAPI のバージョンを揃えた仕様の配布](#spec-distribution) | すべて | P3 |
+| [sakumock で Bearer トークンを受け付ける](tooling.md#sakumock-bearer) | sakumock | P3 |
 
 ## 複数の API にまたがる提案
 
-<a id="p1"></a>
+<a id="bearer-auth"></a>
 
-### 1. すべての仕様にサービスプリンシパル（Bearer）認証を記載する
+### すべての仕様にサービスプリンシパル（Bearer）認証を記載する
 
 **問題**：どの API もサービスプリンシパルのトークンを受け付けますが、仕様に書かれているのは `BasicAuth` だけです（たとえばセキュリティコントロールの仕様は `security: [BasicAuth]`）。RFC 7523 によるトークン交換は IAM の `POST /service-principals/oauth2/token` の説明文にしか書かれておらず、そのクレームも sacloud-sdk-go と食い違っています（`exp` が 5 分か 10 分か、`nbf` の有無、有効期限をどのフィールドで判断するか）。
 
@@ -61,9 +61,9 @@
 
 **提案**：すべてのドキュメントで、`BasicAuth` と並べて Bearer（または OAuth2 の JWT Bearer）のセキュリティスキームを記載してください。あわせて、トークン交換の規範となる短いページを用意してください。必須のクレーム、許される有効期間と時刻のずれ、有効期限を示すレスポンスのフィールド、1 つのトークンを複数の API やゾーンで使えるかどうか、を書いていただけると助かります。
 
-<a id="p2"></a>
+<a id="idempotent-create"></a>
 
-### 2. 作成を冪等にする
+### 作成を冪等にする
 
 **問題**：作成 API がクライアント側のトークンを受け付けません。対象は `POST /automated_actions`、`POST /commonserviceitem`（キュー、通知先、通知グループ、ルーティング、イベントバスの各リソース）、IAM の `POST /folders`、`/groups`、`/service-principals`、`/service-principals/{id}/keys/upload-key` です。名前も一意ではありません。
 
@@ -71,9 +71,9 @@
 
 **提案**：すべての作成 API で `Idempotency-Key` ヘッダ（またはクライアントトークンのフィールド）を受け付け、同じキーでの再送には少なくとも 24 時間、最初の結果を返すようにしてください。
 
-<a id="p7"></a>
+<a id="full-state-on-create"></a>
 
-### 7. 作成リクエストでリソースの状態をすべて指定できるようにする
+### 作成リクエストでリソースの状態をすべて指定できるようにする
 
 **問題**：シンプル MQ の `CreateQueueRequest` では `VisibilityTimeoutSeconds` と `ExpireSeconds` を指定できず、続けて `PUT` で設定する必要があります。IAM の `PUT /projects/{id}` と `PUT /folders/{id}` では親フォルダを変更できず、`move-projects` / `move-folders` を別に呼ぶ必要があります。`Project.parent_folder_id` は `readOnly` です。
 
@@ -81,9 +81,9 @@
 
 **提案**：キューの作成で `Settings` を受け付け、プロジェクトとフォルダの `PUT` で `parent_folder_id` / `parent_id` を受け付けてください。既定値は `default` キーワードで明記してください（キューの既定値 `30` と `345600` は、現在は `example` として書かれているだけです）。
 
-<a id="p8"></a>
+<a id="put-omitted-fields"></a>
 
-### 8. `PUT` で省略したフィールドの扱いを定める
+### `PUT` で省略したフィールドの扱いを定める
 
 **問題**：`/commonserviceitem` の `PUT` リクエスト（シンプル MQ、シンプル通知、イベントバス）では `Description`、`Tags`、`Icon` が省略可能ですが、省略したときに現在の値が残るのか消えるのかが書かれていません。sakumock では消えます。
 
@@ -91,9 +91,9 @@
 
 **提案**：`PUT` を全置き換え（省略したものは消える）と明記するか、マージ動作の `PATCH` を追加してください。どちらなのかを各オペレーションの説明に書いてください。
 
-<a id="p12"></a>
+<a id="one-endpoint"></a>
 
-### 12. API ごとにエンドポイントを 1 つに定めて明記する
+### API ごとにエンドポイントを 1 つに定めて明記する
 
 **問題**：セキュリティコントロールは `/cloud/zone/is1a/...` で提供されていますが、他のゾーンについての記述がありません。KMS とシークレットマネージャの仕様には 5 つのゾーンのサーバが並び、先頭は `is1a` ですが、sacloud-sdk-go と Terraform は `tk1a` を使っています。鍵、ボールト、セキュリティコントロールの有効化がゾーンごとなのか全体で 1 つなのかも書かれていません。IAM にはゾーンがありません。
 
@@ -101,9 +101,9 @@
 
 **提案**：API ごとに正規のエンドポイントを 1 つ明記し、そのリソースが全体で共通なのかゾーンごとなのかを書いてください。servers には有効なものだけを載せてください。
 
-<a id="p13"></a>
+<a id="query-filters"></a>
 
-### 13. 絞り込みを通常のクエリパラメータにする
+### 絞り込みを通常のクエリパラメータにする
 
 **問題**：シンプル MQ のキュー、シンプル通知、イベントバスの一覧取得には `/commonserviceitem?{"Filter":{"Provider.Class":"..."}}` という、名前のない JSON をそのままクエリ文字列にしたものが必要で、説明文にしか書かれていません。付けないと他のサービスの項目が混ざり、レスポンスのスキーマに合いません。
 
@@ -111,9 +111,9 @@
 
 **提案**：名前付きのパラメータ（`?provider_class=simplemq` など）か、サービスごとのパス（`/simplemq/queues` など）を用意してください。
 
-<a id="p14"></a>
+<a id="single-item-reads"></a>
 
-### 14. 1 件ずつ取得できる API
+### 1 件ずつ取得できる API
 
 **問題**：IAM には `GET /service-principals/{id}/keys/{key_id}` がなく、シークレットマネージャには値を返さずにメタデータだけを返す `GET .../secrets/{name}` がありません。
 
@@ -121,9 +121,9 @@
 
 **提案**：これらの 1 件取得 API を追加してください。
 
-<a id="p15"></a>
+<a id="structured-fields"></a>
 
-### 15. 文字列に埋め込んだ JSON をやめ、構造化したフィールドにする
+### 文字列に埋め込んだ JSON をやめ、構造化したフィールドにする
 
 **問題**：イベントバスの `ProcessConfigurationSettings.Parameters` と、セキュリティコントロールの `SakuraWorkflows.args` は、JSON を文字列として持っています。イベントバスの送信先ごとのパラメータのキーは説明文にしか書かれていません。自動アクションの条件は「CEL」とだけあり、使える変数はコントロールパネルのマニュアルにしか載っていません。
 
@@ -131,9 +131,9 @@
 
 **提案**：送信先ごとのスキーマを持つオブジェクト型のフィールドにしてください。また、CEL の条件が評価されるイベントのスキーマを公開してください。
 
-<a id="p16"></a>
+<a id="one-type-per-field"></a>
 
-### 16. フィールドの型を 1 つにし、送受信で揃える
+### フィールドの型を 1 つにし、送受信で揃える
 
 **問題**：イベントバスの `ScheduleSettings.StartsAt` は、リクエストでは整数、レスポンスでは文字列です。`CommonServiceItem.ID` は `oneOf: [string, integer]` です。IAM の ID は整数ですが、他の API は文字列です。
 
@@ -141,9 +141,9 @@
 
 **提案**：各フィールドの型を 1 つにし、送受信で揃えてください。ID はすべて文字列（またはすべて整数）にしてください。
 
-<a id="p18"></a>
+<a id="discriminated-unions"></a>
 
-### 18. 判別子付きの union にする
+### 判別子付きの union にする
 
 **問題**：`EvaluationRule.rule` は 14 個のスキーマの `oneOf` で、値が 1 つだけの enum でしか区別できません。シンプル通知の `Settings` も判別子のない `oneOf` で、どれが当てはまるかは `Provider.Class` で決まります。
 
@@ -151,9 +151,9 @@
 
 **提案**：`discriminator` の mapping を追加し、ルールごとにどのパラメータが使えるかを一文で書いてください。
 
-<a id="p19"></a>
+<a id="valid-schemas"></a>
 
-### 19. 妥当で一貫したスキーマにする
+### 妥当で一貫したスキーマにする
 
 **問題**：次のような不備があります。
 
@@ -172,9 +172,9 @@
 
 **提案**：公開前に CI で仕様を lint してください（Spectral と JSON Schema のバリデータなど）。`title` は英語にし、ステータスコードは `type: integer`、RFC 7807 のフィールドの意味に従い、エラー形式を 1 つにし、「最上位」の表し方を 1 つに揃えてください。
 
-<a id="p20"></a>
+<a id="spec-distribution"></a>
 
-### 20. バージョン管理された、OpenAPI のバージョンを揃えた仕様の配布
+### バージョン管理された、OpenAPI のバージョンを揃えた仕様の配布
 
 **問題**：仕様はポータル上のファイルとしてしか公開されておらず、リポジトリ、バージョン、変更履歴がありません。11 個のドキュメントが OpenAPI 3.0、7 個が 3.1 です。IaaS の API（サーバ、ディスク、スイッチ）には OpenAPI ドキュメント自体がありません。
 

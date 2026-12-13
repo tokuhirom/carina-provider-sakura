@@ -6,11 +6,11 @@
 
 ## 提案
 
-ここにも当てはまる、複数の API にまたがる提案：[作成を冪等にする](README.md#p2)、[作成リクエストでリソースの状態をすべて指定できるようにする](README.md#p7)、[1 件ずつ取得できる API](README.md#p14)、[フィールドの型を 1 つにし、送受信で揃える](README.md#p16)、[妥当で一貫したスキーマにする](README.md#p19)。
+ここにも当てはまる、複数の API にまたがる提案：[作成を冪等にする](README.md#idempotent-create)、[作成リクエストでリソースの状態をすべて指定できるようにする](README.md#full-state-on-create)、[1 件ずつ取得できる API](README.md#single-item-reads)、[フィールドの型を 1 つにし、送受信で揃える](README.md#one-type-per-field)、[妥当で一貫したスキーマにする](README.md#valid-schemas)。
 
-<a id="p4"></a>
+<a id="iam-policy-bindings"></a>
 
-### 4. IAM ポリシーのバインディング単位の更新、または同時更新の制御
+### IAM ポリシーのバインディング単位の更新、または同時更新の制御
 
 **問題**：プロジェクト、フォルダ、組織のポリシー（`/projects/{id}/iam-policy`、`/folders/{id}/iam-policy`、`/organization-iam-policy`、`/organization-id-policy`）は、文書全体の取得と置き換えしかできません。etag も `DELETE` もありません。
 

@@ -6,11 +6,11 @@
 
 ## 提案
 
-ここにも当てはまる、複数の API にまたがる提案：[`PUT` で省略したフィールドの扱いを定める](README.md#p8)、[絞り込みを通常のクエリパラメータにする](README.md#p13)、[判別子付きの union にする](README.md#p18)。
+ここにも当てはまる、複数の API にまたがる提案：[`PUT` で省略したフィールドの扱いを定める](README.md#put-omitted-fields)、[絞り込みを通常のクエリパラメータにする](README.md#query-filters)、[判別子付きの union にする](README.md#discriminated-unions)。
 
-<a id="p9"></a>
+<a id="no-readonly-in-requests"></a>
 
-### 9. 読み取り専用・管理対象外のフィールドをリクエストで必須にしない
+### 読み取り専用・管理対象外のフィールドをリクエストで必須にしない
 
 **問題**：シンプル通知の `CommonServiceItemRoutingSettings` は、`readOnly: true` の `PriorityRank` を `POST` と `PUT` で必須にしています。`Icon` も `POST` と `PUT` で必須です。
 

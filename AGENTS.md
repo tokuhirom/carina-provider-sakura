@@ -64,6 +64,9 @@ section to `CHANGELOG.md` on tagpr's release branch before merging it.
   Exception: feedback for SAKURA internet (`docs/feedback/sakura-cloud/`)
   is written in Japanese, because their staff read Japanese. Carina
   feedback stays in English.
+- Do not number Markdown section headings (`## 1. Foo`): numbers drift
+  when sections move. Link to sections by heading or by an explicit
+  `<a id="...">` with a descriptive name. (ADR file numbers are fine.)
 - Every feedback file starts with a disclaimer that it was drafted by AI
   (Claude) and may contain mistakes or guesses: in Japanese for the
   SAKURA Cloud files, in English for Carina. Keep it when you edit them.

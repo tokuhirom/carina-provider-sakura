@@ -6,9 +6,9 @@
 
 ## 提案
 
-<a id="p21"></a>
+<a id="sakumock-bearer"></a>
 
-### 21. sakumock で Bearer トークンを受け付ける
+### sakumock で Bearer トークンを受け付ける
 
 **問題**：sakumock v0.17.0 のシンプル MQ のコントロールプレーンは HTTP Basic しか受け付けません（`simplemq/route.go` の `basicAuthMiddleware`）。NoSQL と専用ストレージの仕様は sacloud-sdk-go にありますが、モックがありません。
 
