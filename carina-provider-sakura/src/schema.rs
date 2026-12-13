@@ -1895,6 +1895,8 @@ pub(crate) const MONITORING_SUITE_LOG_ROUTING: &str = "monitoring_suite.LogRouti
 pub(crate) const MONITORING_SUITE_METRIC_ROUTING: &str = "monitoring_suite.MetricRouting";
 /// `sakura.monitoring_suite.AlertProject`.
 pub(crate) const MONITORING_SUITE_ALERT_PROJECT: &str = "monitoring_suite.AlertProject";
+/// `sakura.monitoring_suite.Dashboard`.
+pub(crate) const MONITORING_SUITE_DASHBOARD: &str = "monitoring_suite.Dashboard";
 /// `sakura.monitoring_suite.AlertRule`.
 pub(crate) const MONITORING_SUITE_ALERT_RULE: &str = "monitoring_suite.AlertRule";
 /// `sakura.monitoring_suite.AlertLogMeasureRule`.
@@ -2376,6 +2378,40 @@ pub(crate) fn monitoring_suite_alert_notification_routing() -> ValidatedResource
                 "order",
                 AttributeType::int(),
                 "Position of the routing in the project (routings are tried in order)",
+            ))
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn monitoring_suite_dashboard() -> ValidatedResourceSchema {
+    expect_diagnostic(
+        ResourceSchema::new(MONITORING_SUITE_DASHBOARD)
+            .with_description("Monitoring Suite dashboard (a dashboard project).")
+            .attribute(
+                AttributeSchema::required("name", AttributeType::string())
+                    .with_description("Name of the dashboard, up to 64 characters")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("description", AttributeType::string())
+                    .with_description("Description, up to 512 characters")
+                    .build(),
+            )
+            .attribute(populated(
+                "dashboard_id",
+                AttributeType::string(),
+                "Dashboard ID assigned by SAKURA Cloud",
+            ))
+            .attribute(populated(
+                "resource_id",
+                AttributeType::string(),
+                "Resource ID of the dashboard",
+            ))
+            .attribute(populated(
+                "created_at",
+                AttributeType::string(),
+                "Creation time (RFC 3339)",
             ))
             .validate()
             .map_err(ProviderDiagnostic::new),

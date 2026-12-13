@@ -100,6 +100,7 @@ Monitoring Suite stores and routes logs, metrics and traces.
 | [sakura.monitoring_suite.AlertLogMeasureRule](resources/monitoring_suite_alert_log_measure_rule.md) | Counts matching logs into a metric storage |
 | [sakura.monitoring_suite.AlertNotificationTarget](resources/monitoring_suite_alert_notification_target.md) | Where alerts are sent |
 | [sakura.monitoring_suite.AlertNotificationRouting](resources/monitoring_suite_alert_notification_routing.md) | Which alerts go to a notification target |
+| [sakura.monitoring_suite.Dashboard](resources/monitoring_suite_dashboard.md) | A dashboard's name and description |
 
 ## Installing
 
