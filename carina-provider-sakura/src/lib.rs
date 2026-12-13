@@ -79,6 +79,8 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
         schema::apigw_subscription(),
         schema::apigw_service(),
         schema::apigw_route(),
+        schema::apigw_group(),
+        schema::apigw_user(),
     ]
 }
 

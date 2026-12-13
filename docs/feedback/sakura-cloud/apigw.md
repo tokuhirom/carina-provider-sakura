@@ -18,7 +18,21 @@
 
 **提案**：ほかの作成 API（サービス、ルートなど）と同じく、`201` で作成した契約（少なくとも `id`）を返してください。あわせて、冪等キーか名前の一意制約があると、再試行しても二重契約になりません。
 
+<a id="apigw-replace-credentials"></a>
+
+### ユーザーの認証情報を丸ごと置き換えられるようにする
+
+**問題**：`PUT /users/{userId}/authentication` は送った認証情報を既存のものにマージするようで、Basic 認証・JWT・HMAC のどれかを削除する方法がありません（仕様に削除の方法が書かれておらず、sakumock も省略した種類を残します）。
+
+**IaC への影響**：設定から認証情報を外しても、実際には残り続けます。このプロバイダは認証情報の削除を拒否し、「ユーザーを作り直してください」と案内しています。漏えいした認証情報を消したいときに、ユーザーの ID が変わってしまいます。
+
+**提案**：`PUT` を「送った内容で丸ごと置き換える」意味にするか、種類ごとの `DELETE`（例：`DELETE /users/{userId}/authentication/basicAuth`）を用意してください。どちらの動作かを仕様に明記してください。
+
 ## 観察記録
+
+- **ルート認可のリクエストが判別子のない `oneOf`（2026-12-13）**：`RouteAuthorizationDetail` は `isACLEnabled: false` だけのものと、`isACLEnabled: true` と `groups` を持つものの `oneOf` で、`discriminator` がありません。`isACLEnabled` の `enum` で区別はできますが、生成されたクライアント（typify）は先頭の型として読んでしまい、`groups` を捨てます。このプロバイダはリクエストの型を直接組み立てて回避しています。`isACLEnabled` を `discriminator` として書くと、生成ツールで正しく扱えます。
+- **JWT の `key` も機密扱いになっている（2026-12-13）**：`Jwt.key` には `x-oapi-codegen-extra-tags: {mask: "true"}` が付いていますが、`writeOnly` ではなく、取得 API でも返ります。このプロバイダは `key` を秘密ではない値（state に平文で残る値）として扱っています。`key` が秘密かどうかを仕様に書いてください。
+- **認証情報の取得結果に秘密が含まれない（2026-12-13）**：`GET /users/{userId}/authentication` はパスワードやシークレットを返さないと書かれています（`writeOnly`）。そのため、コンソールなどで秘密を変えられても IaC ツールは気づけません。このプロバイダは秘密を書き込み専用の値として扱い、変更を検出しないことを文書に書いています。
 
 - **`$ref` と同じ階層に `type` や空の `properties` がある（2026-12-13）**：`GET /domains` と `GET /subscriptions` のレスポンス、`Subscription.service` などで、`$ref` の横に `type: object` や中身のない `properties:` が書かれています。OpenAPI 3.0 では `$ref` の兄弟要素は無視されますが、JSON Schema のツール（typify など）はエラーにします。このプロバイダの生成器は、`$ref` の横の `type` と `properties` を捨てて対処しています。また `GET /domains` は `DomainDTO` を返すと書かれていますが、sakumock は `{"domains": [...]}` を返します。
 - **`port` の既定値がプロトコルで変わる（2026-12-13）**：サービスの `port` を省略すると、`http` なら 80、`https` なら 443 になるようです（sakumock の実装より）。仕様には書かれておらず、既定値が他のフィールドに依存するため、IaC ツールのスキーマでは表せません。このプロバイダでは `port` を必須にしました。

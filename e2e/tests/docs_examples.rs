@@ -136,6 +136,7 @@ fn run(carina: &Path, dir: &Path, args: &[&str]) -> Result<String, String> {
         .env("DB_PASSWORD", "example-password")
         .env("EVENTBUS_ACCESS_TOKEN", "example-token")
         .env("EVENTBUS_ACCESS_TOKEN_SECRET", "example-token-secret")
+        .env("ALICE_PASSWORD", "example-password")
         .output()
         .expect("run carina");
     let text = format!(

@@ -19,6 +19,9 @@ let api = sakura.apigw.Route {
   path       = '/api'
   methods    = ['GET', 'POST']
 
+  # Only users in this group may call the route.
+  authorized_group_ids = ['5c0d7f1e-2a3b-4c5d-8e6f-7a8b9c0d1e2f']
+
   ip_restriction = {
     restricted_by = 'allowIps'
     ips           = ['192.0.2.10']
@@ -44,6 +47,7 @@ let api = sakura.apigw.Route {
 | `request_buffering` | bool | no | `true` | in place |
 | `response_buffering` | bool | no | `true` | in place |
 | `ip_restriction` | `{ restricted_by, ips }` | no | none | in place |
+| `authorized_group_ids` | unordered list of string | no | every client | in place |
 
 - `name`: letters, digits and underscores.
 - `methods`: `GET`, `POST`, `PUT`, `DELETE`, `PATCH`, `OPTIONS`, `HEAD`,
@@ -53,8 +57,11 @@ let api = sakura.apigw.Route {
 - `ip_restriction`: `restricted_by` is `allowIps` (only the listed
   addresses) or `denyIps` (all but them); `ips` are IPv4 addresses.
 
-Route authorization (which groups may call it) and request and response
-transformations are not supported yet.
+- `authorized_group_ids`: IDs of the [groups](apigw_group.md) whose
+  [users](apigw_user.md) may call the route. Leave it out to let every
+  client that passes the service's authentication call it.
+
+Request and response transformations are not supported yet.
 
 ## Attributes
 
@@ -66,7 +73,8 @@ transformations are not supported yet.
 
 ## Lifecycle
 
-- **Update** replaces the whole configuration.
+- **Update** replaces the whole configuration. A change to
+  `authorized_group_ids` alone only updates the route's authorization.
 - **Delete** removes the route; one that is already gone counts as
   deleted.
 - If the create request times out, the provider adopts the route only

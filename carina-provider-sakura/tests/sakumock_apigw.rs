@@ -11,6 +11,8 @@ use support::{Sakumock, SignedTransport, create, read, resource_id, update};
 const SUBSCRIPTION: &str = "apigw.Subscription";
 const SERVICE: &str = "apigw.Service";
 const ROUTE: &str = "apigw.Route";
+const GROUP: &str = "apigw.Group";
+const USER: &str = "apigw.User";
 
 fn apigw() -> Option<(Sakumock, SakuraProvider<SignedTransport>)> {
     let mock = Sakumock::start_service("apigw")?;
@@ -225,4 +227,174 @@ fn subscription_service_and_route_lifecycle() {
     delete_twice(&provider, &route_id, &route_identifier);
     delete_twice(&provider, &service_id, &service_identifier);
     delete_twice(&provider, &subscription_id, &subscription);
+}
+
+fn map(entries: &[(&str, Value)]) -> Value {
+    Value::Map(attributes(entries))
+}
+
+/// The API Gateway parts that routes need, for the authorization tests.
+fn route_under_new_service(mock: &Sakumock, provider: &SakuraProvider<SignedTransport>) -> String {
+    let plan = plan_id(mock);
+    let (subscription, _) = create(
+        provider,
+        &resource_id(SUBSCRIPTION, "main"),
+        attributes(&[("name", string("main")), ("plan_id", string(&plan))]),
+    );
+    let (service, _) = create(
+        provider,
+        &resource_id(SERVICE, "backend"),
+        service(subscription.as_str(), "backend.example.com"),
+    );
+    service.as_str().to_string()
+}
+
+#[test]
+fn groups_users_and_route_authorization() {
+    let Some((mock, provider)) = apigw() else {
+        return;
+    };
+    let service = route_under_new_service(&mock, &provider);
+
+    let admins_id = resource_id(GROUP, "admins");
+    let (admins, created) = create(
+        &provider,
+        &admins_id,
+        attributes(&[("name", string("admins")), ("tags", strings(&["team"]))]),
+    );
+    assert_eq!(created["group_id"], string(admins.as_str()));
+    assert_eq!(created["tags"], strings(&["team"]));
+    assert_eq!(read(&provider, &admins_id, &admins), Some(created.clone()));
+    let renamed = update(
+        &provider,
+        &admins_id,
+        &admins,
+        &created,
+        vec![PatchOp::Replace {
+            key: "name".into(),
+            value: string("operators"),
+        }],
+    )
+    .unwrap();
+    assert_eq!(renamed["name"], PersistedValue::from(string("operators")));
+    let readers_id = resource_id(GROUP, "readers");
+    let (readers, _) = create(
+        &provider,
+        &readers_id,
+        attributes(&[("name", string("readers"))]),
+    );
+
+    // A user with credentials in one group. Secrets are never read back.
+    let user_id = resource_id(USER, "alice");
+    let (user, created) = create(
+        &provider,
+        &user_id,
+        attributes(&[
+            ("name", string("alice")),
+            ("custom_id", string("A-1")),
+            ("group_ids", strings(&[admins.as_str()])),
+            (
+                "authentication",
+                map(&[(
+                    "basic_auth",
+                    map(&[("username", string("alice")), ("password", string("pw1"))]),
+                )]),
+            ),
+        ]),
+    );
+    assert_eq!(created["user_id"], string(user.as_str()));
+    assert_eq!(created["custom_id"], string("A-1"));
+    assert_eq!(created["group_ids"], strings(&[admins.as_str()]));
+    assert_eq!(
+        created["authentication"],
+        map(&[("basic_auth", map(&[("username", string("alice"))]))])
+    );
+    assert_eq!(read(&provider, &user_id, &user), Some(created.clone()));
+
+    // Move the user to the other group and add JWT credentials.
+    let updated = update(
+        &provider,
+        &user_id,
+        &user,
+        &created,
+        vec![
+            PatchOp::Replace {
+                key: "group_ids".into(),
+                value: strings(&[readers.as_str()]),
+            },
+            PatchOp::Replace {
+                key: "authentication".into(),
+                value: map(&[
+                    (
+                        "basic_auth",
+                        map(&[("username", string("alice")), ("password", string("pw2"))]),
+                    ),
+                    (
+                        "jwt",
+                        map(&[
+                            ("key", string("alice-iss")),
+                            ("secret", string("jwt-secret")),
+                            ("algorithm", string("HS256")),
+                        ]),
+                    ),
+                ]),
+            },
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        updated["group_ids"],
+        PersistedValue::from(strings(&[readers.as_str()]))
+    );
+    assert_eq!(
+        updated["authentication"],
+        PersistedValue::from(map(&[
+            ("basic_auth", map(&[("username", string("alice"))])),
+            (
+                "jwt",
+                map(&[("key", string("alice-iss")), ("algorithm", string("HS256"))])
+            ),
+        ]))
+    );
+    // Credentials cannot be removed in place.
+    let current = read(&provider, &user_id, &user).unwrap();
+    assert!(
+        update(
+            &provider,
+            &user_id,
+            &user,
+            &current,
+            vec![PatchOp::Remove {
+                key: "authentication".into(),
+            }],
+        )
+        .is_err()
+    );
+
+    // A route that only the readers may call.
+    let route_id = resource_id(ROUTE, "api");
+    let mut desired = route(&service);
+    desired.insert("authorized_group_ids".into(), strings(&[readers.as_str()]));
+    let (route, created) = create(&provider, &route_id, desired);
+    assert_eq!(
+        created["authorized_group_ids"],
+        strings(&[readers.as_str()])
+    );
+    assert_eq!(read(&provider, &route_id, &route), Some(created.clone()));
+    let open = update(
+        &provider,
+        &route_id,
+        &route,
+        &created,
+        vec![PatchOp::Remove {
+            key: "authorized_group_ids".into(),
+        }],
+    )
+    .unwrap();
+    assert!(!open.contains_key("authorized_group_ids"));
+
+    delete_twice(&provider, &route_id, &route);
+    delete_twice(&provider, &user_id, &user);
+    delete_twice(&provider, &readers_id, &readers);
+    delete_twice(&provider, &admins_id, &admins);
 }

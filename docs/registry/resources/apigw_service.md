@@ -46,8 +46,8 @@ let backend = sakura.apigw.Service {
 - `name`: letters, digits and underscores.
 - `protocol`: `http` or `https`. `host`: a host name or IPv4 address.
 - Timeouts are in milliseconds.
-- `authentication`: `none`, `basic`, `hmac` or `jwt`. Users and groups
-  that clients authenticate as are not managed yet, nor is OIDC.
+- `authentication`: `none`, `basic`, `hmac` or `jwt`. Clients
+  authenticate as [users](apigw_user.md); OIDC is not supported yet.
 - `cors_config`: `access_control_allow_origins`,
   `access_control_allow_methods` (all methods when left out),
   `access_control_allow_headers`, `access_control_exposed_headers`,

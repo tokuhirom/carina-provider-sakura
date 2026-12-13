@@ -39,6 +39,8 @@ fn resource_schemas_validate() {
             "apigw.Subscription",
             "apigw.Service",
             "apigw.Route",
+            "apigw.Group",
+            "apigw.User",
         ]
     );
 }

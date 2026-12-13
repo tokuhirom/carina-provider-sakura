@@ -53,6 +53,8 @@ is verified against [sakumock](https://github.com/sacloud/sakumock).
 | [`sakura.apigw.Subscription`](docs/registry/resources/apigw_subscription.md) | An API Gateway subscription to a plan |
 | [`sakura.apigw.Service`](docs/registry/resources/apigw_service.md) | An API Gateway backend and its CORS settings |
 | [`sakura.apigw.Route`](docs/registry/resources/apigw_route.md) | Which requests reach an API Gateway service |
+| [`sakura.apigw.Group`](docs/registry/resources/apigw_group.md) | API Gateway users that may call a route |
+| [`sakura.apigw.User`](docs/registry/resources/apigw_user.md) | An API Gateway client, its credentials and groups |
 
 Start with the [provider overview](docs/registry/index.md) (installing,
 authentication, endpoints) and the
