@@ -30,6 +30,8 @@ use typify::{TypeId, TypeSpace, TypeSpaceSettings};
 const APIS: &[(&str, &str)] = &[
     ("security_control", "security-control-api.yaml"),
     ("simplemq_queue", "simplemq-queue-api.yaml"),
+    ("kms", "kms-api.json"),
+    ("secretmanager", "secretmanager-api.json"),
 ];
 
 const METHODS: &[&str] = &["get", "put", "post", "delete", "patch"];
@@ -309,6 +311,17 @@ fn normalize_schema(mut schema: Value) -> Value {
                 // tag with a single-value enum, which typify turns into a
                 // tagged enum.
                 map.remove("discriminator");
+                // typify names types after `title`. The KMS and Secret
+                // Manager specs title fields in Japanese (`名前`), which
+                // would become Rust identifiers; drop those titles so the
+                // type is named after its position instead.
+                if map
+                    .get("title")
+                    .and_then(Value::as_str)
+                    .is_some_and(|title| !title.is_ascii())
+                {
+                    map.remove("title");
+                }
                 collapse_null_union(map);
                 map.values_mut().for_each(walk);
             }

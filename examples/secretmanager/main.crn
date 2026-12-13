@@ -1,0 +1,20 @@
+# A KMS key and a Secret Manager vault encrypted with it.
+#
+# Build the provider with `mise run wasm` and fix the `source` path.
+
+provider sakura {
+  source = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
+}
+
+let app_key = sakura.kms.Key {
+  name        = 'app-key'
+  description = 'Encrypts application secrets'
+  tags        = ['app']
+}
+
+let app_secrets = sakura.secretmanager.Vault {
+  name        = 'app-secrets'
+  description = 'Secrets of the application'
+  kms_key_id  = app_key.key_id
+  tags        = ['app']
+}

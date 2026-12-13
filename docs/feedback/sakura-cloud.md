@@ -156,6 +156,31 @@ Entries are dated (JST).
   `is_fatal`, `serial`, `status`, `error_code` and `error_msg`, unlike the
   RFC 7807 bodies of Security Control. Clients need both decoders.
 
+## KMS and Secret Manager
+
+- **Which zone serves these APIs is unclear (2026-12-13).** The KMS and
+  Secret Manager specs list five servers, one per zone, with `is1a`
+  first. sacloud-sdk-go (`api/kms/client.go`, `api/secretmanager/client.go`)
+  and terraform-provider-sakura use `tk1a`, and neither takes a zone. The
+  docs do not say whether keys and vaults are per zone or global. The
+  provider follows the SDK; a single documented endpoint, or a statement
+  that the resources are global, would settle it.
+- **Fields are titled in Japanese (2026-12-13).** Properties carry
+  `title: 名前`, `title: 鍵の状態` and so on. JSON Schema generators use
+  `title` to name types, so generated code gets Japanese identifiers
+  (`名前`, `Kms鍵id`). This repository's generator drops non-ASCII titles.
+  English titles, with Japanese in `description`, would avoid it.
+- **`CreateVault.ID` is optional (2026-12-13).** The create response marks
+  only `KmsKeyID` and `Name` as required, so a client cannot rely on
+  getting the new vault's ID back. The provider treats a missing ID as an
+  error that asks the user to import the vault.
+- **Keys cannot be deleted directly (2026-12-13).** Deleting means
+  `schedule-destruction` with `PendingDays` 7 to 90, after which the key
+  sits in `pending_destruction`. This is a sound safety net, but the spec
+  does not say whether a scheduled key can be scheduled again, restored
+  (through `status`?) or listed after destruction, which IaC needs to
+  know to treat "deleted" consistently.
+
 ## sakumock coverage
 
 - **The SimpleMQ control plane accepts only HTTP Basic (2026-12-13).**

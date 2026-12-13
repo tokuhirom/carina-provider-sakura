@@ -87,6 +87,15 @@ pub const SAKUMOCK_E2E_SECURITY_CONTROL_ENDPOINT: &str =
 #[cfg(feature = "sakumock-e2e")]
 pub const SAKUMOCK_E2E_SIMPLEMQ_QUEUE_ENDPOINT: &str = "http://secure.sakura.ad.jp:18951/simplemq";
 
+/// The KMS endpoint of the `sakumock-e2e` component.
+#[cfg(feature = "sakumock-e2e")]
+pub const SAKUMOCK_E2E_KMS_ENDPOINT: &str = "http://secure.sakura.ad.jp:18951/kms";
+
+/// The Secret Manager endpoint of the `sakumock-e2e` component.
+#[cfg(feature = "sakumock-e2e")]
+pub const SAKUMOCK_E2E_SECRETMANAGER_ENDPOINT: &str =
+    "http://secure.sakura.ad.jp:18951/secretmanager";
+
 /// Test-only transport for end-to-end tests of the built component.
 ///
 /// **Never ship this.** It exists only with the `sakumock-e2e` feature,
