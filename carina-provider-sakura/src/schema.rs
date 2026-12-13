@@ -3200,3 +3200,72 @@ pub(crate) fn addon_streaming() -> ValidatedResourceSchema {
         ),
     )
 }
+
+/// `sakura.addon.Cdn`.
+pub(crate) const ADDON_CDN: &str = "addon.Cdn";
+/// `sakura.addon.Ddos`.
+pub(crate) const ADDON_DDOS: &str = "addon.Ddos";
+/// `sakura.addon.Waf`.
+pub(crate) const ADDON_WAF: &str = "addon.Waf";
+
+/// An Azure Front Door add-on: a pricing level, the route's path patterns
+/// and the origin.
+fn addon_front_door(resource_type: &str, description: &str, noun: &str) -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(resource_type).with_description(description);
+    addon_schema(
+        addon_common(schema, noun)
+            .attribute(addon_int(
+                "pricing_level",
+                "Front Door pricing level: 1 (Standard) or 2 (Premium)",
+            ))
+            .attribute(
+                AttributeSchema::required("patterns", string_list())
+                    .with_description(
+                        "Path patterns of the route, such as /*; each starts with /, and * may \
+                         only end a pattern after /",
+                    )
+                    .create_only()
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required(
+                    "origin",
+                    AttributeType::struct_(
+                        "AddonFrontDoorOrigin",
+                        vec![
+                            StructField::required("host_name", AttributeType::string())
+                                .with_description(
+                                    "Host name of the origin: a domain name, IPv4 or IPv6 \
+                                     address, up to 100 characters",
+                                )
+                                .build(),
+                            StructField::required("host_header", AttributeType::string())
+                                .with_description(
+                                    "Host header sent to the origin, up to 100 characters",
+                                )
+                                .build(),
+                        ],
+                    ),
+                )
+                .with_description("Where the route sends requests")
+                .create_only()
+                .build(),
+            ),
+    )
+}
+
+pub(crate) fn addon_cdn() -> ValidatedResourceSchema {
+    addon_front_door(ADDON_CDN, "Add-on CDN (Azure Front Door).", "CDN")
+}
+
+pub(crate) fn addon_ddos() -> ValidatedResourceSchema {
+    addon_front_door(
+        ADDON_DDOS,
+        "Add-on DDoS protection (Azure Front Door).",
+        "DDoS protection",
+    )
+}
+
+pub(crate) fn addon_waf() -> ValidatedResourceSchema {
+    addon_front_door(ADDON_WAF, "Add-on WAF (Azure Front Door).", "WAF")
+}

@@ -150,6 +150,9 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
         schema::addon_query(),
         schema::addon_search(),
         schema::addon_streaming(),
+        schema::addon_cdn(),
+        schema::addon_ddos(),
+        schema::addon_waf(),
     ]
 }
 

@@ -1,5 +1,6 @@
 //! Add-on resources: `sakura.addon.Ai`, `.Datalake`, `.Dwh`, `.Etl`,
-//! `.Query`, `.Search` and `.Streaming`.
+//! `.Query`, `.Search`, `.Streaming`, and the Front Door ones `.Cdn`,
+//! `.Ddos` and `.Waf`.
 //!
 //! Every add-on deploys an Azure resource group, and every family shares
 //! one lifecycle:
@@ -12,7 +13,8 @@
 //!   returns a pending step and each poll checks
 //!   `GET /<family>/status/{rg}/{deployment}` until it succeeds; the
 //!   resource group is read back once it does (its `GET` is `404` while the
-//!   deployment runs).
+//!   deployment runs). A Front Door add-on is done once its endpoint has a
+//!   route, as the Terraform provider checks.
 //! - **Update**: none; the API has no update, so every argument replaces
 //!   the add-on.
 //! - **Delete**: `DELETE`; one that is already gone counts as deleted.
@@ -26,7 +28,8 @@ use crate::attrs::{Attrs, invalid, request};
 use crate::errors::provider_error;
 use crate::openapi_runtime::ApiError;
 use crate::schema::{
-    ADDON_AI, ADDON_DATALAKE, ADDON_DWH, ADDON_ETL, ADDON_QUERY, ADDON_SEARCH, ADDON_STREAMING,
+    ADDON_AI, ADDON_CDN, ADDON_DATALAKE, ADDON_DDOS, ADDON_DWH, ADDON_ETL, ADDON_QUERY,
+    ADDON_SEARCH, ADDON_STREAMING, ADDON_WAF,
 };
 use crate::transport::Transport;
 use crate::{CreateToken, ResumeCreateStep};
@@ -55,6 +58,9 @@ pub(crate) enum Kind {
     Query,
     Search,
     Streaming,
+    Cdn,
+    Ddos,
+    Waf,
 }
 
 /// How an argument appears in the create request.
@@ -74,6 +80,9 @@ impl Kind {
             ADDON_QUERY => Some(Self::Query),
             ADDON_SEARCH => Some(Self::Search),
             ADDON_STREAMING => Some(Self::Streaming),
+            ADDON_CDN => Some(Self::Cdn),
+            ADDON_DDOS => Some(Self::Ddos),
+            ADDON_WAF => Some(Self::Waf),
             _ => None,
         }
     }
@@ -87,7 +96,15 @@ impl Kind {
             Self::Query => ADDON_QUERY,
             Self::Search => ADDON_SEARCH,
             Self::Streaming => ADDON_STREAMING,
+            Self::Cdn => ADDON_CDN,
+            Self::Ddos => ADDON_DDOS,
+            Self::Waf => ADDON_WAF,
         }
+    }
+
+    /// Whether the add-on is an Azure Front Door profile.
+    fn front_door(self) -> bool {
+        matches!(self, Self::Cdn | Self::Ddos | Self::Waf)
     }
 
     /// The family's arguments besides `location`: attribute name and the
@@ -100,6 +117,8 @@ impl Kind {
                 Field::Int("redundancy", "redundancy"),
             ],
             Self::Dwh | Self::Etl | Self::Query => &[],
+            // Built by `front_door_body`.
+            Self::Cdn | Self::Ddos | Self::Waf => &[],
             Self::Search => &[
                 Field::Int("sku", "sku"),
                 Field::Int("replica_count", "replicaCount"),
@@ -134,6 +153,9 @@ fn body(kind: Kind, attrs: &Attrs) -> Result<Json, ProviderError> {
         "location".into(),
         Json::String(attrs.string("location")?.unwrap_or_else(|| LOCATION.into())),
     );
+    if kind.front_door() {
+        front_door_body(attrs, &mut body)?;
+    }
     for field in kind.fields() {
         match *field {
             Field::Int(name, key) => {
@@ -152,6 +174,98 @@ fn body(kind: Kind, attrs: &Attrs) -> Result<Json, ProviderError> {
         }
     }
     Ok(Json::Object(body))
+}
+
+/// `profile` and `endpoint` of a Front Door add-on, from the flat
+/// `pricing_level`, `patterns` and `origin` arguments.
+fn front_door_body(attrs: &Attrs, body: &mut Map<String, Json>) -> Result<(), ProviderError> {
+    let level = attrs
+        .int("pricing_level")?
+        .ok_or_else(|| invalid("pricing_level is required"))?;
+    let patterns = attrs
+        .string_list("patterns")?
+        .ok_or_else(|| invalid("patterns is required"))?;
+    let origin = attrs
+        .block("origin")?
+        .ok_or_else(|| invalid("origin is required"))?;
+    body.insert("profile".into(), serde_json::json!({ "level": level }));
+    body.insert(
+        "endpoint".into(),
+        serde_json::json!({ "route": {
+            "patterns": patterns,
+            "originGroup": { "origin": {
+                "hostName": origin.required_string("host_name")?,
+                "hostHeader": origin.required_string("host_header")?,
+            }},
+        }}),
+    );
+    Ok(())
+}
+
+/// The first route's patterns and the first origin of a Front Door
+/// resource: `endpoints[0].routes[0].properties.patternsToMatch` and
+/// `originGroups[0].origins[0].properties`.
+fn front_door_attributes(data: &Json, map: &mut BTreeMap<String, Value>) {
+    let level = match data_str(data, &["sku", "name"]).and_then(|name| name.split('_').next()) {
+        Some("Standard") => Some(1),
+        Some("Premium") => Some(2),
+        _ => None,
+    };
+    if let Some(level) = level {
+        map.insert("pricing_level".into(), Value::Int(level));
+    }
+    let first = |key: &str| {
+        path(data, &[key])
+            .and_then(Json::as_array)
+            .and_then(|a| a.first())
+    };
+    if let Some(patterns) = first("endpoints")
+        .and_then(|e| e.get("routes"))
+        .and_then(Json::as_array)
+        .and_then(|routes| routes.first())
+        .and_then(|route| path(route, &["properties", "patternsToMatch"]))
+        .and_then(Json::as_array)
+    {
+        map.insert(
+            "patterns".into(),
+            Value::List(
+                patterns
+                    .iter()
+                    .filter_map(Json::as_str)
+                    .map(|p| Value::String(p.into()))
+                    .collect(),
+            ),
+        );
+    }
+    if let Some(origin) = first("originGroups")
+        .and_then(|g| g.get("origins"))
+        .and_then(Json::as_array)
+        .and_then(|origins| origins.first())
+        .and_then(|origin| origin.get("properties"))
+    {
+        let mut block = BTreeMap::new();
+        if let Some(host) = data_str(origin, &["hostName"]) {
+            block.insert("host_name".into(), Value::String(host.into()));
+        }
+        if let Some(header) = data_str(origin, &["originHostHeader"]) {
+            block.insert("host_header".into(), Value::String(header.into()));
+        }
+        map.insert("origin".into(), Value::Map(block));
+    }
+}
+
+/// Whether a Front Door resource has its route yet; it lags behind the
+/// deployment.
+fn front_door_ready(response: &crate::addon::types::GetResourceResponse) -> bool {
+    response
+        .data
+        .as_ref()
+        .and_then(|data| path(data, &["endpoints"]))
+        .and_then(Json::as_array)
+        .and_then(|endpoints| endpoints.first())
+        .and_then(|endpoint| endpoint.get("routes"))
+        .and_then(Json::as_array)
+        .is_some_and(|routes| !routes.is_empty())
 }
 
 /// `Japan East` or `japaneast` to `japaneast`, as the Terraform provider
@@ -266,6 +380,7 @@ fn attributes(
                 map.insert("unit_count".into(), Value::String(capacity.to_string()));
             }
         }
+        Kind::Cdn | Kind::Ddos | Kind::Waf => front_door_attributes(data, &mut map),
     }
     map
 }
@@ -284,6 +399,9 @@ fn get<T: Transport>(
         Kind::Query => api.read_query_resource(resource_group),
         Kind::Search => api.read_search_resource(resource_group),
         Kind::Streaming => api.read_streaming_resource(resource_group),
+        Kind::Cdn => api.read_cdn_resource(resource_group),
+        Kind::Ddos => api.read_ddos_resource(resource_group),
+        Kind::Waf => api.read_waf_resource(resource_group),
     }
 }
 
@@ -345,6 +463,9 @@ fn deployment<T: Transport>(
         Kind::Query => api.read_query_resource_status(resource_group, deployment),
         Kind::Search => api.read_search_resource_status(resource_group, deployment),
         Kind::Streaming => api.read_streaming_resource_status(resource_group, deployment),
+        Kind::Cdn => api.read_cdn_resource_status(resource_group, deployment),
+        Kind::Ddos => api.read_ddos_resource_status(resource_group, deployment),
+        Kind::Waf => api.read_waf_resource_status(resource_group, deployment),
     }?;
     let state = status
         .properties
@@ -393,11 +514,12 @@ fn progress<T: Transport>(
         }
         Err(e) => return Progress::Retry(error(kind, &e)),
     }
-    match observe(provider, kind, identifier) {
-        Ok(Some(attributes)) => Progress::Done(attributes),
+    match get(provider, kind, &resource_group) {
+        Ok(response) if kind.front_door() && !front_door_ready(&response) => Progress::Pending,
+        Ok(response) => Progress::Done(attributes(kind, &resource_group, &name, &response)),
         // The resource group can lag behind the deployment.
-        Ok(None) => Progress::Pending,
-        Err(e) => Progress::Retry(e),
+        Err(e) if e.is_not_found() => Progress::Pending,
+        Err(e) => Progress::Retry(error(kind, &e)),
     }
 }
 
@@ -429,6 +551,9 @@ pub(crate) fn create<T: Transport>(
             Kind::Query => api.create_query_resource(&request(rt, body)?),
             Kind::Search => api.create_search_resource(&request(rt, body)?),
             Kind::Streaming => api.create_streaming_resource(&request(rt, body)?),
+            Kind::Cdn => api.create_cdn_resource(&request(rt, body)?),
+            Kind::Ddos => api.create_ddos_resource(&request(rt, body)?),
+            Kind::Waf => api.create_waf_resource(&request(rt, body)?),
         })
     })();
     let created = match sent {
@@ -514,6 +639,9 @@ pub(crate) fn delete<T: Transport>(
         Kind::Query => api.delete_query_resource(&resource_group),
         Kind::Search => api.delete_search_resource(&resource_group),
         Kind::Streaming => api.delete_streaming_resource(&resource_group),
+        Kind::Cdn => api.delete_cdn_resource(&resource_group),
+        Kind::Ddos => api.delete_ddos_resource(&resource_group),
+        Kind::Waf => api.delete_waf_resource(&resource_group),
     };
     match result {
         Ok(()) => Ok(DeleteOutcome::Deleted),

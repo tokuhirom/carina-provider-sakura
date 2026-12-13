@@ -84,6 +84,9 @@ is verified against [sakumock](https://github.com/sacloud/sakumock).
 | [`sakura.addon.Query`](docs/registry/resources/addon_query.md) | An Add-on query service |
 | [`sakura.addon.Search`](docs/registry/resources/addon_search.md) | An Add-on search service (Azure AI Search) |
 | [`sakura.addon.Streaming`](docs/registry/resources/addon_streaming.md) | An Add-on streaming service (Azure Stream Analytics) |
+| [`sakura.addon.Cdn`](docs/registry/resources/addon_cdn.md) | An Add-on CDN (Azure Front Door) |
+| [`sakura.addon.Ddos`](docs/registry/resources/addon_ddos.md) | An Add-on DDoS protection (Azure Front Door) |
+| [`sakura.addon.Waf`](docs/registry/resources/addon_waf.md) | An Add-on WAF (Azure Front Door) |
 
 Start with the [provider overview](docs/registry/index.md) (installing,
 authentication, endpoints) and the

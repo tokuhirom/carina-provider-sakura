@@ -134,6 +134,9 @@ group. Creating one waits for its deployment, which can take minutes.
 | [sakura.addon.Query](resources/addon_query.md) | A query service |
 | [sakura.addon.Search](resources/addon_search.md) | A search service (Azure AI Search) |
 | [sakura.addon.Streaming](resources/addon_streaming.md) | A streaming service (Azure Stream Analytics) |
+| [sakura.addon.Cdn](resources/addon_cdn.md) | A CDN in front of an origin (Azure Front Door) |
+| [sakura.addon.Ddos](resources/addon_ddos.md) | DDoS protection in front of an origin (Azure Front Door) |
+| [sakura.addon.Waf](resources/addon_waf.md) | A WAF in front of an origin (Azure Front Door) |
 
 ## Installing
 

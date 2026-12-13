@@ -33,7 +33,8 @@ shared by every resource of the provider (`CarinaProvider::CreateToken`).
   the deployment name and the read response does not carry it.
 - Each step checks the status once. Running: pending again, 15 seconds
   later. Succeeded: read the object back (pending again while it still
-  `404`s). Failed or cancelled: fail with the identifier reported, so the
+  `404`s, and for Front Door add-ons while the endpoint has no route).
+  Failed or cancelled: fail with the identifier reported, so the
   user can delete the object. A transient error keeps the token
   (`preserve`) for another poll.
 - `resume_create` (a pending create loaded from state) runs the same

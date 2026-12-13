@@ -70,6 +70,9 @@ fn resource_schemas_validate() {
             "addon.Query",
             "addon.Search",
             "addon.Streaming",
+            "addon.Cdn",
+            "addon.Ddos",
+            "addon.Waf",
         ]
     );
 }

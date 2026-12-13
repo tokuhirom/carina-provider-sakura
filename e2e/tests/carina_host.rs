@@ -509,6 +509,9 @@ async fn resources_through_carina_host() {
         "addon.Query",
         "addon.Search",
         "addon.Streaming",
+        "addon.Cdn",
+        "addon.Ddos",
+        "addon.Waf",
     ] {
         assert!(
             host.schemas
@@ -1625,9 +1628,30 @@ async fn addon(host: &Host) {
     let (streaming_identifier, created) = host.create(streaming).await;
     assert!(attribute(&created, "unit_count").contains("10"));
 
+    let cdn = resource(
+        "addon.Cdn",
+        "main",
+        &[
+            ("location", string("japaneast")),
+            ("pricing_level", int(1)),
+            ("patterns", strings(&["/*"])),
+            (
+                "origin",
+                block(&[
+                    ("host_name", string("origin.example.com")),
+                    ("host_header", string("www.example.com")),
+                ]),
+            ),
+        ],
+    );
+    let cdn_id = cdn.id.clone();
+    let (cdn_identifier, created) = host.create(cdn).await;
+    assert!(attribute(&created, "origin").contains("origin.example.com"));
+
     for (id, identifier) in [
         (&search_id, &search_identifier),
         (&streaming_id, &streaming_identifier),
+        (&cdn_id, &cdn_identifier),
     ] {
         host.delete(id, identifier).await;
         assert!(host.read(id, identifier).await.is_none());

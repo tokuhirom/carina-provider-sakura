@@ -160,3 +160,37 @@ fn create_waits_for_the_deployment() {
     assert_eq!(attributes["location"], Value::String("japaneast".into()));
     delete_twice(&provider, &id, &identifier);
 }
+
+#[test]
+fn front_door_families_create_reads_and_delete() {
+    let Some((_mock, provider)) = addon(&[]) else {
+        return;
+    };
+    for resource_type in ["addon.Cdn", "addon.Ddos", "addon.Waf"] {
+        let id = resource_id(resource_type, "main");
+        let desired = attributes(&[
+            location(),
+            ("pricing_level", Value::Int(2)),
+            ("patterns", Value::List(vec![Value::String("/*".into())])),
+            (
+                "origin",
+                Value::Map(BTreeMap::from([
+                    (
+                        "host_name".into(),
+                        Value::String("origin.example.com".into()),
+                    ),
+                    (
+                        "host_header".into(),
+                        Value::String("www.example.com".into()),
+                    ),
+                ])),
+            ),
+        ]);
+        let (identifier, created) = create(&provider, &id, desired.clone());
+        for (key, value) in &desired {
+            assert_eq!(created.get(key), Some(value), "{resource_type}.{key}");
+        }
+        assert_eq!(read(&provider, &id, &identifier), Some(created));
+        delete_twice(&provider, &id, &identifier);
+    }
+}

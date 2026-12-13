@@ -1,4 +1,4 @@
-# Add-on: a data lake and a search service. SAKURA Cloud deploys each
+# Add-on: a data lake, a search service, a streaming service and a CDN. SAKURA Cloud deploys each
 # add-on as an Azure resource group; `carina apply` waits for the
 # deployments, which can take minutes.
 #
@@ -26,4 +26,14 @@ let search = sakura.addon.Search {
 
 let streaming = sakura.addon.Streaming {
   unit_count = '10'
+}
+
+# A CDN in front of a web server: Standard pricing, every path.
+let cdn = sakura.addon.Cdn {
+  pricing_level = 1
+  patterns      = ['/*']
+  origin = {
+    host_name   = 'origin.example.com'
+    host_header = 'www.example.com'
+  }
 }

@@ -28,4 +28,6 @@
 - **2026-12-14**：更新の API がないため、すべての引数が作り直しになります。
 - **2026-12-14**：ステータス API（`DeploymentStatusProperties.provisioningState`）の値は仕様に列挙されていません。Azure Resource Manager の値（`Running`、`Succeeded`、`Failed`、`Canceled`）と仮定しています。
 - **2026-12-14**：リソースグループの `location` は表示名（`Japan East`）で、作成リクエストの `japaneast` と形が違います。Terraform プロバイダと同じく、空白を除いて小文字にしています。
-- **2026-12-14**：脆弱性検知（`/security/vulnerability`）は、作成のレスポンスでエージェントのインストールスクリプトを返します。サーバーが生成した値を state に平文で残さないため、このプロバイダは対応していません。CDN・DDoS 対策・WAF（Front Door 系）は別の PR で対応します。
+- **2026-12-14**：脆弱性検知（`/security/vulnerability`）は、作成のレスポンスでエージェントのインストールスクリプトを返します。サーバーが生成した値を state に平文で残さないため、このプロバイダは対応していません。
+- **2026-12-14**：CDN・DDoS 対策・WAF（Front Door 系）について、Terraform プロバイダは取得のレスポンスの `data.endpoints[0].routes` が空でなくなるまで待っています（デプロイの成功後もルートが遅れて現れるためと推測します）。このプロバイダも同じ条件で作成を完了扱いにしています。仕様には、この待ちが必要なことも `data` の形も書かれていません（[提案](#addon-read-returns-request)）。
+- **2026-12-14**：Front Door 系の作成リクエストは `profile.level` と `endpoint.route.originGroup.origin` の入れ子ですが、取得のレスポンスでは `sku.name`（`Standard_AzureFrontDoor`）、`endpoints[0].routes[0].properties.patternsToMatch`、`originGroups[0].origins[0].properties.{hostName,originHostHeader}` と、別の場所・別の名前になります。リクエストの `hostHeader` はレスポンスでは `originHostHeader` です。
