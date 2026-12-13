@@ -4,6 +4,7 @@
 
 ### Other changes
 - Add sakura.simplemq.Queue by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/14
+- Document SAKURA Cloud conventions and profile-based credentials by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/15
 
 ## [v0.1.0](https://github.com/tokuhirom/carina-provider-sakura/commits/v0.1.0) - 2026-12-13
 
