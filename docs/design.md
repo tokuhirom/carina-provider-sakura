@@ -9,15 +9,17 @@ language is decided in [ADR 0001](adr/0001-implement-in-rust.md).
 ```
 CarinaProvider impl (lib.rs)           resource dispatch, Carina protocol
   └─ resource modules (activation.rs)  desired/persisted values <-> API models
-       └─ API clients (security_control/client.rs)
+       └─ API clients (generated/*.rs, generated from openapi/ by xtask;
+          runtime in openapi_runtime.rs)
             builds *unsigned* http::Request, decodes responses
             └─ Transport (transport.rs)
                  signs (Authorization) and sends
 ```
 
 - **API clients** know URLs, JSON shapes and error bodies. They never see
-  credentials. Wire types live in `security_control/model.rs` and follow
-  the vendored portal spec in `openapi/`.
+  credentials. They are generated from the vendored portal specs in
+  `openapi/` ([ADR 0003](adr/0003-generate-api-clients-in-repo.md));
+  regenerate with `mise run codegen`.
 - **Transport** is the only place that touches credentials. In the
   Carina host it is `HostTransport`; tests use a transport that signs
   with sakumock's dummy credentials and sends with a native HTTP client.
@@ -99,4 +101,4 @@ sakura.security_control.Activation {
   union discriminated by `actionType` (`simpleNotification`,
   `workflows`).
 
-The API client and its sakumock tests already cover both.
+The generated client and its sakumock tests already cover both.

@@ -6,6 +6,8 @@
 
 mod activation;
 mod errors;
+mod generated;
+pub mod openapi_runtime;
 mod schema;
 pub mod security_control;
 pub mod transport;
@@ -19,7 +21,7 @@ use carina_plugin_sdk::{
     PendingDelete, PlanOp, Poll, PollRequest, PollVerdict, Resume, ResumeStep, ResumeVerdict,
     UpdateOutcome,
 };
-use security_control::client::{DEFAULT_ENDPOINT, ENDPOINT_ENV, SecurityControlClient};
+use security_control::{DEFAULT_ENDPOINT, ENDPOINT_ENV};
 use std::collections::BTreeMap;
 use transport::{HostTransport, Transport};
 
@@ -66,8 +68,8 @@ impl<T: Transport> SakuraProvider<T> {
         self
     }
 
-    pub(crate) fn security_control(&self) -> SecurityControlClient<'_, T> {
-        SecurityControlClient::new(&self.transport, &self.security_control_endpoint)
+    pub(crate) fn security_control(&self) -> security_control::Client<'_, T> {
+        security_control::Client::new(&self.transport, &self.security_control_endpoint)
     }
 }
 

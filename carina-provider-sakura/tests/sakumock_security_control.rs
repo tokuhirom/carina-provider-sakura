@@ -7,8 +7,8 @@ use carina_plugin_sdk::protocol::types::CreateStep as WireCreateStep;
 use carina_plugin_sdk::types::*;
 use carina_plugin_sdk::{CarinaProvider, UpdateOutcome, dispatch_create};
 use carina_provider_sakura::SakuraProvider;
-use carina_provider_sakura::security_control::client::SecurityControlClient;
-use carina_provider_sakura::security_control::model::*;
+use carina_provider_sakura::security_control::Client;
+use carina_provider_sakura::security_control::types::*;
 use std::collections::BTreeMap;
 use support::{Sakumock, SignedTransport};
 
@@ -17,7 +17,7 @@ fn provider(mock: &Sakumock) -> SakuraProvider<SignedTransport> {
         .with_security_control_endpoint(mock.endpoint())
 }
 
-// -- API client --------------------------------------------------------------
+// -- Generated API client ----------------------------------------------------
 
 #[test]
 fn client_activation_lifecycle() {
@@ -26,7 +26,7 @@ fn client_activation_lifecycle() {
     };
     let transport = SignedTransport::default();
     let endpoint = mock.endpoint();
-    let client = SecurityControlClient::new(&transport, &endpoint);
+    let client = Client::new(&transport, &endpoint);
 
     assert!(client.read_activation().unwrap_err().is_not_found());
 
@@ -65,37 +65,49 @@ fn client_evaluation_rules() {
     };
     let transport = SignedTransport::default();
     let endpoint = mock.endpoint();
-    let client = SecurityControlClient::new(&transport, &endpoint);
+    let client = Client::new(&transport, &endpoint);
 
-    let rules = client.list_evaluation_rules().unwrap();
-    let ids: Vec<&str> = rules
-        .iter()
-        .map(|rule| rule.rule.evaluation_rule_id.as_str())
-        .collect();
-    let expected: Vec<&str> = EVALUATION_RULES.iter().map(|(id, _)| *id).collect();
-    assert_eq!(ids, expected, "the model's rule table must match the spec");
+    let rules = client
+        .list_evaluation_rules(Some(&100), None, None)
+        .unwrap();
+    assert_eq!(rules.items.len(), 14, "every EvaluationRuleID is listed");
+    assert!(rules.items.iter().all(|rule| !rule.is_enabled));
 
+    let rule = EvaluationRuleUnion::ServerNoPublicIp(ServerNoPublicIp {
+        evaluation_rule_id: ServerNoPublicIpEvaluationRuleId::ServerNoPublicIp,
+        parameter: Some(EvaluationRuleParametersZonedEvaluationTarget {
+            service_principal_id: Some("100".into()),
+            zones: vec!["is1a".into(), "tk1a".into()],
+        }),
+    });
     let updated = client
-        .update_evaluation_rule(&EvaluationRuleInput {
-            rule: EvaluationRuleBody {
-                evaluation_rule_id: "server-no-public-ip".into(),
-                parameter: Some(EvaluationRuleParameter {
-                    service_principal_id: Some("100".into()),
-                    zones: Some(vec!["is1a".into(), "tk1a".into()]),
-                    sites: None,
-                }),
+        .update_evaluation_rule(
+            &EvaluationRuleId::ServerNoPublicIp,
+            &EvaluationRuleInput {
+                rule: rule.clone(),
+                is_enabled: true,
             },
-            is_enabled: true,
-        })
+        )
         .unwrap();
     assert!(updated.is_enabled);
+    assert_eq!(updated.rule, rule);
     assert_eq!(
-        client.read_evaluation_rule("server-no-public-ip").unwrap(),
+        client
+            .read_evaluation_rule(&EvaluationRuleId::ServerNoPublicIp)
+            .unwrap(),
         updated
     );
 
-    let unknown = client.read_evaluation_rule("no-such-rule").unwrap_err();
-    assert!(unknown.is_not_found());
+    // The union decodes each rule into its own member.
+    let listed = client
+        .list_evaluation_rules(Some(&100), None, None)
+        .unwrap();
+    assert!(
+        listed
+            .items
+            .iter()
+            .any(|rule| matches!(rule.rule, EvaluationRuleUnion::AddonThreatDetections(_)))
+    );
 }
 
 #[test]
@@ -105,45 +117,56 @@ fn client_automated_action_lifecycle() {
     };
     let transport = SignedTransport::default();
     let endpoint = mock.endpoint();
-    let client = SecurityControlClient::new(&transport, &endpoint);
+    let client = Client::new(&transport, &endpoint);
 
-    let input = AutomatedActionInput {
-        name: "notify".into(),
-        description: Some("Notify on findings".into()),
-        action: ActionDefinition::SimpleNotification(SimpleNotificationParameter {
+    let notify = ActionDefinition::SimpleNotification(ActionDefinitionSimpleNotification {
+        action_type: ActionDefinitionSimpleNotificationActionType::SimpleNotification,
+        action_parameter: SakuraSimpleNotification {
             service_principal_id: "100".into(),
             notification_group_id: "200".into(),
-        }),
-        execution_condition: "true".into(),
-        is_enabled: true,
-    };
-    let created = client.create_automated_action(&input).unwrap();
-    assert!(!created.automated_action_id.is_empty());
-    assert_eq!(created.action, input.action);
+        },
+    });
+    let created = client
+        .create_automated_action(&AutomatedActionInput {
+            name: "notify".into(),
+            description: Some("Notify on findings".into()),
+            action: notify.clone(),
+            execution_condition: "true".into(),
+            is_enabled: true,
+        })
+        .unwrap();
+    assert!(!created.automated_action_id.0.is_empty());
+    assert_eq!(created.action, notify);
 
-    let workflows = AutomatedActionInput {
-        name: "remediate".into(),
-        description: None,
-        action: ActionDefinition::Workflows(WorkflowsParameter {
+    let workflows = ActionDefinition::Workflows(ActionDefinitionWorkflows {
+        action_type: ActionDefinitionWorkflowsActionType::Workflows,
+        action_parameter: SakuraWorkflows {
             service_principal_id: "100".into(),
             workflow_id: "300".into(),
             revision_id: Some(2),
             revision_alias: None,
             args: Some(r#"{"server_id": 1}"#.into()),
             name: None,
-        }),
-        execution_condition: "true".into(),
-        is_enabled: false,
-    };
+        },
+    });
     let updated = client
-        .update_automated_action(&created.automated_action_id, &workflows)
+        .update_automated_action(
+            &created.automated_action_id,
+            &AutomatedActionInput {
+                name: "remediate".into(),
+                description: None,
+                action: workflows.clone(),
+                execution_condition: "true".into(),
+                is_enabled: false,
+            },
+        )
         .unwrap();
     assert_eq!(updated.automated_action_id, created.automated_action_id);
-    assert_eq!(updated.action, workflows.action);
+    assert_eq!(updated.action, workflows);
     assert!(!updated.is_enabled);
 
-    let listed = client.list_automated_actions().unwrap();
-    assert_eq!(listed, vec![updated]);
+    let listed = client.list_automated_actions(None, None, None).unwrap();
+    assert_eq!(listed.items, vec![updated]);
 
     client
         .delete_automated_action(&created.automated_action_id)

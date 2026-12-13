@@ -21,6 +21,7 @@ mise run lint     # fmt --check + clippy -D warnings
 mise run wasm     # wasm32-wasip2 release build
 mise run ci       # all of the above
 mise run lock     # refresh mise.lock after changing a tool version
+mise run codegen  # regenerate API clients from openapi/
 ```
 
 Add new developer commands as mise tasks. Keep the Rust version in
@@ -34,8 +35,11 @@ Add new developer commands as mise tasks. Keep the Rust version in
 - API clients build unsigned requests only. Credentials are handled
   exclusively by a `Transport`. Never read or hold SAKURA Cloud secrets in
   request-building or resource code.
-- Wire types follow the vendored specs in `openapi/`. Do not edit those
-  files; refresh them from <https://manual.sakura.ad.jp/api/cloud/portal/>.
+- API clients are generated from the vendored specs in `openapi/` by
+  `xtask` (ADR 0003). Never edit `carina-provider-sakura/src/generated/`;
+  change the spec or the generator and run `mise run codegen`. Do not edit
+  the specs either; refresh them from
+  <https://manual.sakura.ad.jp/api/cloud/portal/>.
 - `carina-plugin-sdk` and `carina-core` are pinned to the same carina
   revision in the workspace `Cargo.toml`. `carina-core` with `test-utils`
   / `provider-host` is a native dev-dependency only and must never enter
