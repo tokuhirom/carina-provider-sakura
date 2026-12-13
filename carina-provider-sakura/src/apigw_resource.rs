@@ -347,7 +347,7 @@ fn finish<T: Transport>(
     identifier: AppliedIdentifier,
     result: Result<(), ApiError>,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let issued = attempt.issued(identifier, Sent::AllRequestAttributes);
     let observed = observe(provider, kind, issued.identifier());
     match (result, observed) {
@@ -374,7 +374,7 @@ fn create_subscription<T: Transport>(
     id: &ResourceId,
     attrs: &Attrs,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let kind = Kind::Subscription;
     let built = (|| {
         let name = attrs.required_string("name")?;
@@ -536,7 +536,7 @@ fn create_service<T: Transport>(
     id: &ResourceId,
     attrs: &Attrs,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let kind = Kind::Service;
     let built = (|| {
         let name = attrs.required_string("name")?;
@@ -587,7 +587,7 @@ fn create_route<T: Transport>(
     id: &ResourceId,
     attrs: &Attrs,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let kind = Kind::Route;
     let built = (|| {
         let name = attrs.required_string("name")?;
@@ -827,7 +827,7 @@ fn create_oidc<T: Transport>(
     id: &ResourceId,
     attrs: &Attrs,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let kind = Kind::Oidc;
     let built = (|| {
         let name = attrs.required_string("name")?;
@@ -871,7 +871,7 @@ fn create_group<T: Transport>(
     id: &ResourceId,
     attrs: &Attrs,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let kind = Kind::Group;
     let built = (|| {
         let name = attrs.required_string("name")?;
@@ -1119,7 +1119,7 @@ fn create_user<T: Transport>(
     id: &ResourceId,
     attrs: &Attrs,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let kind = Kind::User;
     let built = (|| {
         let name = attrs.required_string("name")?;
@@ -1392,7 +1392,7 @@ fn create_domain<T: Transport>(
     id: &ResourceId,
     attrs: &Attrs,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let kind = Kind::Domain;
     let built = (|| {
         let name = attrs.required_string("domain_name")?;
@@ -1472,7 +1472,7 @@ fn create_cert<T: Transport>(
     id: &ResourceId,
     attrs: &Attrs,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let kind = Kind::Cert;
     let built = (|| {
         let name = attrs.required_string("name")?;
@@ -1563,7 +1563,7 @@ pub(crate) fn create<T: Transport>(
     id: &ResourceId,
     request_: CreateRequest,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let attrs = match Attrs::desired(&request_.resource.attributes) {
         Ok(attrs) => attrs,
         Err(e) => return Err(attempt.not_created(e)),

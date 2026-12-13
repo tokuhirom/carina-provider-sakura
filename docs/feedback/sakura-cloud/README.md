@@ -18,6 +18,7 @@
 | [monitoring-suite.md](monitoring-suite.md) | モニタリングスイート |
 | [cloudhsm.md](cloudhsm.md) | CloudHSM |
 | [networking-suite.md](networking-suite.md) | ネットワーキングスイート |
+| [addon.md](addon.md) | アドオン |
 | [tooling.md](tooling.md) | sakumock、sacloud/guide、sacloud-sdk-go |
 
 各ファイルは 2 部構成です。
@@ -41,6 +42,9 @@
 | [保持期間を作成・更新のリクエストで指定できるようにする](monitoring-suite.md#monitoring-retention-in-body) | モニタリングスイート | P2 |
 | [ピア作成のレスポンスで作成したピアを返し、ピア単体を取得できるようにする](cloudhsm.md#cloudhsm-peer-response) | CloudHSM | P2 |
 | [ペアリング用のシークレットキーを読み取りのレスポンスに含めない](cloudhsm.md#cloudhsm-secret-in-responses) | CloudHSM | P2 |
+| [取得のレスポンスで作成時の指定値を返す](addon.md#addon-read-returns-request) | アドオン | P2 |
+| [デプロイ中のリソースグループを 404 にしない](addon.md#addon-get-while-deploying) | アドオン | P2 |
+| [作成をクライアントの名前またはトークンで冪等にする](addon.md#addon-idempotent-create) | アドオン | P1 |
 | [シークレットの「新規作成のみ」の書き込み](kms-secret-manager.md#secret-create-only) | シークレットマネージャ | P1 |
 | [IAM ポリシーのバインディング単位の更新、または同時更新の制御](iam.md#iam-policy-bindings) | IAM | P1 |
 | [イベントバスでサービスプリンシパルの認証情報を使えるようにする](eventbus.md#eventbus-sp-credentials) | イベントバス | P1 |

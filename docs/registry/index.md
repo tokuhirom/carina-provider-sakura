@@ -122,6 +122,19 @@ services (such as service endpoint gateways).
 | [sakura.networking_suite.Subnet](resources/networking_suite_subnet.md) | A zone's part of a subnet group |
 | [sakura.networking_suite.Address](resources/networking_suite_address.md) | An address reserved in a subnet |
 
+Add-on provides Azure-based services, each deployed as an Azure resource
+group. Creating one waits for its deployment, which can take minutes.
+
+| Resource | What it manages |
+| -------- | --------------- |
+| [sakura.addon.Ai](resources/addon_ai.md) | An AI service (Azure AI Services) |
+| [sakura.addon.Datalake](resources/addon_datalake.md) | A data lake (Azure Data Lake Storage) |
+| [sakura.addon.Dwh](resources/addon_dwh.md) | A data warehouse |
+| [sakura.addon.Etl](resources/addon_etl.md) | A data ETL service |
+| [sakura.addon.Query](resources/addon_query.md) | A query service |
+| [sakura.addon.Search](resources/addon_search.md) | A search service (Azure AI Search) |
+| [sakura.addon.Streaming](resources/addon_streaming.md) | A streaming service (Azure Stream Analytics) |
+
 ## Installing
 
 Install a release from
@@ -250,6 +263,7 @@ Things to know:
 | Monitoring Suite | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/monitoring/1.0` | `SAKURA_ENDPOINTS_MONITORING_SUITE` |
 | CloudHSM | `https://secure.sakura.ad.jp/cloud/zone/is1b/api/cloud/1.1` | `SAKURA_ENDPOINTS_CLOUDHSM` |
 | Networking Suite | `https://secure.sakura.ad.jp/cloud/zone/is1c/api/cloud/1.1` | `SAKURA_ENDPOINTS_NETWORKING_SUITE` |
+| Add-on | `https://secure.sakura.ad.jp/cloud/api/addon/1.0` | `SAKURA_ENDPOINTS_ADDON` |
 
 CloudHSM uses `is1b` (Ishikari zone 2), the default zone of
 sacloud-sdk-go's CloudHSM client. CloudHSMs in other zones are not

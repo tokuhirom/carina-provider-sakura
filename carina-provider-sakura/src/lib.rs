@@ -6,6 +6,8 @@
 #![allow(clippy::result_large_err)]
 
 mod activation;
+pub mod addon;
+mod addon_resource;
 pub mod apigw;
 mod apigw_resource;
 mod attrs;
@@ -48,14 +50,44 @@ use carina_plugin_sdk::core::schema::{
 use carina_plugin_sdk::types::*;
 use carina_plugin_sdk::{
     CarinaProvider, CreateAttempt, CreateStep, CreateVerdict, DeleteOutcome, Never, Pending,
-    PendingDelete, PlanOp, Poll, PollRequest, PollVerdict, Resume, ResumeStep, ResumeVerdict,
-    UpdateOutcome,
+    PendingDelete, PhasedToken, PlanOp, Poll, PollRequest, PollVerdict, Resume, ResumeStep,
+    ResumeVerdict, UpdateOutcome,
 };
 use std::collections::BTreeMap;
 use transport::{BearerToken, HostTransport, Transport};
 
 /// The provider name used in `.crn` files (`sakura.…`).
 pub const PROVIDER_NAME: &str = "sakura";
+
+/// Continuation of a create that has not settled yet.
+///
+/// Only Add-on deployments are asynchronous. The token carries nothing: the
+/// identifier (`<resource_group_name>/<deployment_name>`) names the
+/// deployment to check, and the host passes the request on every poll.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum CreateToken {
+    /// An Add-on deployment is running.
+    Deploying,
+}
+
+impl PhasedToken for CreateToken {
+    type Operation = ();
+
+    fn from_operation(_operation: ()) -> Self {
+        Self::Deploying
+    }
+
+    fn into_operation(self) -> Result<(), Self> {
+        Ok(())
+    }
+
+    fn operation(&self) -> Option<&()> {
+        Some(&())
+    }
+}
+
+/// The result of one resumed-create step.
+pub(crate) type ResumeCreateStep = Result<ResumeStep<CreateToken>, ResumeVerdict<CreateToken>>;
 
 /// Return the validated resource schemas exported by the provider.
 pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
@@ -111,6 +143,13 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
         schema::networking_suite_subnet_group(),
         schema::networking_suite_subnet(),
         schema::networking_suite_address(),
+        schema::addon_ai(),
+        schema::addon_datalake(),
+        schema::addon_dwh(),
+        schema::addon_etl(),
+        schema::addon_query(),
+        schema::addon_search(),
+        schema::addon_streaming(),
     ]
 }
 
@@ -129,6 +168,7 @@ pub struct SakuraProvider<T = HostTransport> {
     monitoring_suite_endpoint: String,
     cloudhsm_endpoint: String,
     networking_suite_endpoint: String,
+    addon_endpoint: String,
 }
 
 impl Default for SakuraProvider<HostTransport> {
@@ -157,6 +197,7 @@ impl Default for SakumockE2eProvider {
             .with_monitoring_suite_endpoint(transport::SAKUMOCK_E2E_MONITORING_SUITE_ENDPOINT)
             .with_cloudhsm_endpoint(transport::SAKUMOCK_E2E_CLOUDHSM_ENDPOINT)
             .with_networking_suite_endpoint(transport::SAKUMOCK_E2E_NETWORKING_SUITE_ENDPOINT)
+            .with_addon_endpoint(transport::SAKUMOCK_E2E_ADDON_ENDPOINT)
     }
 }
 
@@ -178,6 +219,7 @@ impl<T> std::fmt::Debug for SakuraProvider<T> {
             .field("monitoring_suite_endpoint", &self.monitoring_suite_endpoint)
             .field("cloudhsm_endpoint", &self.cloudhsm_endpoint)
             .field("networking_suite_endpoint", &self.networking_suite_endpoint)
+            .field("addon_endpoint", &self.addon_endpoint)
             .finish_non_exhaustive()
     }
 }
@@ -199,6 +241,7 @@ impl<T: Transport> SakuraProvider<T> {
             monitoring_suite_endpoint: monitoring_suite::DEFAULT_ENDPOINT.into(),
             cloudhsm_endpoint: cloudhsm::DEFAULT_ENDPOINT.into(),
             networking_suite_endpoint: networking_suite::DEFAULT_ENDPOINT.into(),
+            addon_endpoint: addon::DEFAULT_ENDPOINT.into(),
         }
     }
 
@@ -294,6 +337,16 @@ impl<T: Transport> SakuraProvider<T> {
         networking_suite::Client::new(&self.transport, &self.networking_suite_endpoint)
     }
 
+    /// Override the Add-on endpoint.
+    pub fn with_addon_endpoint(mut self, endpoint: impl Into<String>) -> Self {
+        self.addon_endpoint = endpoint.into();
+        self
+    }
+
+    pub(crate) fn addon(&self) -> addon::Client<'_, T> {
+        addon::Client::new(&self.transport, &self.addon_endpoint)
+    }
+
     /// Override the IAM endpoint.
     pub fn with_iam_endpoint(mut self, endpoint: impl Into<String>) -> Self {
         self.iam_endpoint = endpoint.into();
@@ -351,8 +404,15 @@ fn unknown_resource_type(resource_type: &str) -> ProviderError {
         .for_provider(PROVIDER_NAME)
 }
 
+fn invalid_token(resource_type: &str) -> ProviderError {
+    ProviderError::invalid_input(format!(
+        "{resource_type} has no pending create the provider can continue"
+    ))
+    .for_provider(PROVIDER_NAME)
+}
+
 impl<T: Transport> CarinaProvider for SakuraProvider<T> {
-    type CreateToken = Never;
+    type CreateToken = CreateToken;
     type UpdateToken = Never;
     type DeleteToken = Never;
 
@@ -427,6 +487,7 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
                 networking_suite::ENDPOINT_ENV,
                 &mut self.networking_suite_endpoint,
             ),
+            (addon::ENDPOINT_ENV, &mut self.addon_endpoint),
         ] {
             if let Ok(value) = std::env::var(variable)
                 && !value.is_empty()
@@ -476,6 +537,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         if let Some(kind) = networking_suite_resource::Kind::of(&id.resource_type) {
             return networking_suite_resource::read(self, kind, id, identifier);
         }
+        if let Some(kind) = addon_resource::Kind::of(&id.resource_type) {
+            return addon_resource::read(self, kind, id, identifier);
+        }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::read(self, id, identifier),
             schema::EVALUATION_RULE => evaluation_rule::read(self, id, identifier),
@@ -500,7 +564,7 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         id: &ResourceId,
         request: CreateRequest,
         attempt: CreateAttempt,
-    ) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+    ) -> Result<CreateStep<CreateToken>, CreateVerdict<CreateToken>> {
         if let Some(kind) = simple_notification_resource::Kind::of(&id.resource_type) {
             return simple_notification_resource::create(self, kind, request, attempt);
         }
@@ -534,6 +598,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         if let Some(kind) = networking_suite_resource::Kind::of(&id.resource_type) {
             return networking_suite_resource::create(self, kind, id, request, attempt);
         }
+        if let Some(kind) = addon_resource::Kind::of(&id.resource_type) {
+            return addon_resource::create(self, kind, request, attempt);
+        }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::create(self, id, request, attempt),
             schema::EVALUATION_RULE => evaluation_rule::create(self, id, request, attempt),
@@ -552,25 +619,39 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
 
     fn poll_create(
         &self,
-        _id: &ResourceId,
+        id: &ResourceId,
         _request: CreateRequest,
-        poll: Poll<Never>,
+        poll: Poll<CreateToken>,
         _poll_request: PollRequest,
-    ) -> Result<CreateStep<Never>, PollVerdict<Never>> {
-        match poll {
-            Poll::Unissued(_, token) | Poll::Issued(_, token) => match token {},
+    ) -> Result<CreateStep<CreateToken>, PollVerdict<CreateToken>> {
+        let issued = match poll {
+            Poll::Issued(issued, CreateToken::Deploying) => issued,
+            Poll::Unissued(attempt, ()) => {
+                return Err(attempt.not_created(invalid_token(&id.resource_type)));
+            }
+        };
+        match addon_resource::Kind::of(&id.resource_type) {
+            Some(kind) => addon_resource::poll(self, kind, issued),
+            None => Err(issued.no_resource(invalid_token(&id.resource_type)).into()),
         }
     }
 
     fn resume_create(
         &self,
-        _id: &ResourceId,
+        id: &ResourceId,
         _request: CreateRequest,
-        resume: Resume<Never>,
+        resume: Resume<CreateToken>,
         _poll_request: PollRequest,
-    ) -> Result<ResumeStep<Never>, ResumeVerdict<Never>> {
-        match resume {
-            Resume::Unissued(_, token) | Resume::Issued(_, token) => match token {},
+    ) -> ResumeCreateStep {
+        let resumed = match resume {
+            Resume::Issued(resumed, CreateToken::Deploying) => resumed,
+            Resume::Unissued(attempt, ()) => {
+                return Err(attempt.not_created(invalid_token(&id.resource_type)));
+            }
+        };
+        match addon_resource::Kind::of(&id.resource_type) {
+            Some(kind) => addon_resource::resume(self, kind, id, resumed),
+            None => Err(resumed.no_resource(invalid_token(&id.resource_type))),
         }
     }
 
@@ -612,6 +693,12 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = networking_suite_resource::Kind::of(&id.resource_type) {
             return networking_suite_resource::update(self, kind, id, identifier, request);
+        }
+        if addon_resource::Kind::of(&id.resource_type).is_some() {
+            return Err(attrs::invalid(format!(
+                "{} cannot be updated; every argument replaces it",
+                id.resource_type
+            )));
         }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::update(self, id, identifier, request),
@@ -680,6 +767,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = networking_suite_resource::Kind::of(&id.resource_type) {
             return networking_suite_resource::delete(self, kind, identifier);
+        }
+        if let Some(kind) = addon_resource::Kind::of(&id.resource_type) {
+            return addon_resource::delete(self, kind, identifier);
         }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::delete(self, id, identifier, request),

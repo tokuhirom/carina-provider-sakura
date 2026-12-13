@@ -63,6 +63,13 @@ fn resource_schemas_validate() {
             "networking_suite.SubnetGroup",
             "networking_suite.Subnet",
             "networking_suite.Address",
+            "addon.Ai",
+            "addon.Datalake",
+            "addon.Dwh",
+            "addon.Etl",
+            "addon.Query",
+            "addon.Search",
+            "addon.Streaming",
         ]
     );
 }

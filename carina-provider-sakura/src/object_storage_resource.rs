@@ -186,7 +186,7 @@ fn create_bucket<T: Transport>(
     provider: &SakuraProvider<T>,
     attrs: &Attrs,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let kind = Kind::Bucket;
     let built = (|| {
         let site = site_id(&attrs.required_string("site_id")?)?;
@@ -360,7 +360,7 @@ fn create_permission<T: Transport>(
     provider: &SakuraProvider<T>,
     attrs: &Attrs,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let kind = Kind::Permission;
     let built = (|| {
         Ok((
@@ -498,7 +498,7 @@ pub(crate) fn create<T: Transport>(
     kind: Kind,
     request_: CreateRequest,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let attrs = match Attrs::desired(&request_.resource.attributes) {
         Ok(attrs) => attrs,
         Err(e) => return Err(attempt.not_created(e)),

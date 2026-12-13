@@ -33,6 +33,7 @@ const APIS: &[(&str, &str)] = &[
     ("kms", "kms-api.json"),
     ("secretmanager", "secretmanager-api.json"),
     ("cloudhsm", "cloudhsm-api.json"),
+    ("addon", "addon-api.yaml"),
     ("simple_notification", "simple-notification-api.yaml"),
     ("eventbus", "eventbus-api.yaml"),
     ("iam", "iam-api.yaml"),

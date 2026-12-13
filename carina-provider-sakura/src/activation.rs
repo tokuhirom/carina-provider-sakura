@@ -126,7 +126,7 @@ pub(crate) fn create<T: Transport>(
     id: &ResourceId,
     request: CreateRequest,
     attempt: CreateAttempt,
-) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+) -> Result<CreateStep<crate::CreateToken>, CreateVerdict<crate::CreateToken>> {
     let desired = match desired(&request.resource.attributes) {
         Ok(desired) => desired,
         Err(error) => return Err(attempt.not_created(error)),

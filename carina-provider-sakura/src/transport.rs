@@ -305,6 +305,10 @@ pub const SAKUMOCK_E2E_CLOUDHSM_ENDPOINT: &str =
 pub const SAKUMOCK_E2E_NETWORKING_SUITE_ENDPOINT: &str =
     "http://secure.sakura.ad.jp:18951/networking-suite";
 
+/// The Add-on endpoint of the `sakumock-e2e` component.
+#[cfg(feature = "sakumock-e2e")]
+pub const SAKUMOCK_E2E_ADDON_ENDPOINT: &str = "http://secure.sakura.ad.jp:18951/addon";
+
 /// Test-only transport for end-to-end tests of the built component.
 ///
 /// **Never ship this.** It exists only with the `sakumock-e2e` feature,
