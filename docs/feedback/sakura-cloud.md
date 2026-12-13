@@ -121,3 +121,18 @@ Entries are dated (JST).
   List operations take `page_size`, `next` and `prev`; `next` and `prev`
   together, or a token replayed with a different `page_size`, are `400`.
   The maximum `page_size` (100 in sakumock) is not stated in the spec.
+
+## sacloud/guide (profile spec)
+
+- **Typos and a key-name mismatch in the profile spec (2026-12-13).**
+  `profile/README.md` in <https://github.com/sacloud/guide> writes
+  `~/config/sakura/current` (missing the leading dot of `.config`) and
+  "profila-name". The v0 table names the key `ServicePrincipalKeyKID`,
+  while the v0 example `profile/v0.json` uses
+  `ServicePrincipalKeyID`.
+- **Profile selection precedence is not specified (2026-12-13).** The
+  guide defines where profiles live and the `current` file, but not how
+  `SAKURA_PROFILE`, a tool flag or a tool attribute rank against
+  `current`. We followed sacloud-sdk-go `common/saclient` (flag >
+  `SAKURA_PROFILE` > tool attribute > `current` > `default`); stating
+  this in the guide would keep third-party tools consistent.

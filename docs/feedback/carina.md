@@ -45,7 +45,15 @@ a bearer token obtained by an RFC 7523 JWT exchange (service principal
 keys) or HTTP Basic. Ideas, in order of preference:
 
 1. Host-resolved credentials per provider kind, like the AWS world (the
-   host performs the exchange and caches/refreshes the token).
+   host performs the exchange and caches/refreshes the token). For SAKURA
+   Cloud the host would read the standard sources every SAKURA tool uses:
+   `SAKURA_*` environment variables, then the profile file
+   (`~/.config/sakura/<name>/config.yaml`, spec in
+   <https://github.com/sacloud/guide/blob/main/profile/README.md>),
+   the same way the AWS world reads `~/.aws/config`. The component cannot
+   do this itself: it only receives `HOME` and `RUST_LOG`, has no
+   preopened directories, and must never hold the private key anyway
+   (see `docs/adr/0006-credentials-from-sakura-profiles.md`).
 2. A generic registered "bearer token" and "basic credentials" material,
    so providers can register what they obtain.
 3. Documentation saying that new credential kinds require an upstream

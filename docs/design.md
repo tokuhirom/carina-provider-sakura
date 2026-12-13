@@ -34,9 +34,13 @@ The provider authenticates with service principal keys only
 ([ADR 0002](adr/0002-service-principal-keys-only.md)): a JWT signed with
 the service principal's RSA private key is exchanged for a temporary
 bearer token (RFC 7523), which is sent as `Authorization: Bearer …`.
-Configuration follows sacloud-sdk-go (`SAKURA_SERVICE_PRINCIPAL_ID`,
+Configuration follows SAKURA Cloud's shared conventions
+([sacloud-conventions.md](sacloud-conventions.md)): the `SAKURA_*`
+variables of sacloud-sdk-go (`SAKURA_SERVICE_PRINCIPAL_ID`,
 `SAKURA_SERVICE_PRINCIPAL_KEY_KID`, `SAKURA_PRIVATE_KEY` /
-`SAKURA_PRIVATE_KEY_PATH`, `SAKURA_TOKEN_ENDPOINT`).
+`SAKURA_PRIVATE_KEY_PATH`, `SAKURA_TOKEN_ENDPOINT`), then the selected
+SAKURA Cloud profile's `credentials` section
+([ADR 0006](adr/0006-credentials-from-sakura-profiles.md)).
 
 Carina's plugin SDK only transmits requests through `RegisteredRequest`,
 which only the SDK can mint from credential material registered with the
@@ -50,8 +54,9 @@ every request with a clear error, and the provider is exercised only
 through native tests against sakumock. The upstream change this project
 would ask Carina for (relayed by the maintainer; this repository does not
 file anything upstream itself) is host-resolved SAKURA Cloud credentials,
-analogous to Carina's AWS world: the host reads the service principal settings, performs and
-caches the token exchange, and the SDK exposes a registered bearer token
+analogous to Carina's AWS world: the host reads the service principal
+settings from the environment and the SAKURA Cloud profile (as the AWS
+world reads `~/.aws/config`), performs and caches the token exchange, and the SDK exposes a registered bearer token
 whose `authorize` sets `Authorization: Bearer …`. See ADR 0002 for the
 alternative.
 

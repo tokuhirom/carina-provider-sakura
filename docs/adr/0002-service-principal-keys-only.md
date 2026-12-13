@@ -1,6 +1,6 @@
 # ADR 0002: Authenticate with service principal keys only
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0006](0006-credentials-from-sakura-profiles.md)
 - Date: 2026-12-13
 
 ## Context
@@ -46,8 +46,9 @@ The JWT carries `iss`, `sub`, `aud`, `iat`, `nbf` (iat − 60 s) and `exp`
 `access_token`, `token_type` and `expires_in`; the SDK treats a token as
 expired 30 s early and caches it per (endpoint, principal, kid, public key).
 
-The legacy `SAKURACLOUD_*` variable names and sacloud profiles
-(`SAKURA_PROFILE`, `~/.config/sakura`) are out of scope for now.
+The legacy `SAKURACLOUD_*` variable names are out of scope. SAKURA Cloud
+profiles (`SAKURA_PROFILE`, `~/.config/sakura`) were out of scope here and
+are now covered by [ADR 0006](0006-credentials-from-sakura-profiles.md).
 
 ## Consequences
 
