@@ -1,0 +1,138 @@
+//! Shared harness for tests that run against a local sakumock.
+//!
+//! The harness starts `sakumock security-control` on a free loopback port
+//! and supplies a [`Transport`] that signs requests with sakumock's dummy
+//! credentials, the role the Carina host plays in production.
+//!
+//! The sakumock binary is taken from `SAKUMOCK_BIN`, or `sakumock` on
+//! `PATH`. Without either, tests are skipped, unless `SAKUMOCK_REQUIRED=1`
+//! (set in CI), in which case they fail.
+
+#![allow(dead_code)]
+
+use base64::Engine;
+use carina_provider_sakura::transport::{Transport, TransportError};
+use http::{Request, Response};
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+/// The dummy credentials `sakumock env` prints.
+const ACCESS_TOKEN: &str = "sakumock-access-token";
+const ACCESS_TOKEN_SECRET: &str = "sakumock-access-token-secret";
+
+/// A running `sakumock security-control` process.
+pub struct Sakumock {
+    child: Child,
+    addr: SocketAddr,
+}
+
+impl Sakumock {
+    /// Start sakumock, or return `None` when it is unavailable and not required.
+    pub fn start() -> Option<Self> {
+        let Some(binary) = binary() else {
+            if std::env::var("SAKUMOCK_REQUIRED").as_deref() == Ok("1") {
+                panic!("SAKUMOCK_REQUIRED=1 but no sakumock binary was found");
+            }
+            eprintln!("skipping: set SAKUMOCK_BIN or put sakumock on PATH");
+            return None;
+        };
+        let addr = free_port();
+        let child = Command::new(binary)
+            .args(["security-control", "--addr", &addr.to_string()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("failed to start sakumock");
+        let mock = Self { child, addr };
+        mock.wait_ready();
+        Some(mock)
+    }
+
+    /// The Security Control endpoint served by this process.
+    pub fn endpoint(&self) -> String {
+        format!("http://{}", self.addr)
+    }
+
+    fn wait_ready(&self) {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while Instant::now() < deadline {
+            if TcpStream::connect(self.addr).is_ok() {
+                let health = SignedTransport::default().send(
+                    Request::get(format!("{}/_sakumock/health", self.endpoint()))
+                        .body(Vec::new())
+                        .unwrap(),
+                );
+                if matches!(health, Ok(response) if response.status().is_success()) {
+                    return;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        panic!("sakumock did not become ready on {}", self.addr);
+    }
+}
+
+impl Drop for Sakumock {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn binary() -> Option<PathBuf> {
+    if let Some(path) = std::env::var_os("SAKUMOCK_BIN") {
+        return Some(PathBuf::from(path));
+    }
+    std::env::var_os("PATH").and_then(|paths| {
+        std::env::split_paths(&paths)
+            .map(|dir| dir.join("sakumock"))
+            .find(|candidate| candidate.is_file())
+    })
+}
+
+fn free_port() -> SocketAddr {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind a free port");
+    listener.local_addr().unwrap()
+}
+
+/// Signs requests with HTTP Basic auth and sends them with a blocking client.
+pub struct SignedTransport {
+    agent: ureq::Agent,
+}
+
+impl Default for SignedTransport {
+    fn default() -> Self {
+        let agent = ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .timeout_global(Some(Duration::from_secs(10)))
+            .build()
+            .new_agent();
+        Self { agent }
+    }
+}
+
+impl Transport for SignedTransport {
+    fn send(&self, mut request: Request<Vec<u8>>) -> Result<Response<Vec<u8>>, TransportError> {
+        assert!(
+            !request.headers().contains_key(http::header::AUTHORIZATION),
+            "the provider must hand over unsigned requests"
+        );
+        let credentials = base64::engine::general_purpose::STANDARD
+            .encode(format!("{ACCESS_TOKEN}:{ACCESS_TOKEN_SECRET}"));
+        request.headers_mut().insert(
+            http::header::AUTHORIZATION,
+            format!("Basic {credentials}").parse().unwrap(),
+        );
+        let response = self
+            .agent
+            .run(request)
+            .map_err(|error| TransportError::MaybeSent(error.to_string()))?;
+        let (parts, mut body) = response.into_parts();
+        let body = body
+            .read_to_vec()
+            .map_err(|error| TransportError::MaybeSent(error.to_string()))?;
+        Ok(Response::from_parts(parts, body))
+    }
+}

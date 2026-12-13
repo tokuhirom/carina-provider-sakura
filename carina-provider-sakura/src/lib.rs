@@ -1,0 +1,235 @@
+//! SAKURA Cloud provider for Carina.
+//!
+//! The first resources wrap the Security Control API. See `docs/design.md`.
+
+#![allow(clippy::result_large_err)]
+
+mod activation;
+mod errors;
+mod schema;
+pub mod security_control;
+pub mod transport;
+
+use carina_plugin_sdk::core::schema::{
+    AssignabilityEdge, ReferenceForms, ValidatedConfigSchema, ValidatedResourceSchema,
+};
+use carina_plugin_sdk::types::*;
+use carina_plugin_sdk::{
+    CarinaProvider, CreateAttempt, CreateStep, CreateVerdict, DeleteOutcome, Never, Pending,
+    PendingDelete, PlanOp, Poll, PollRequest, PollVerdict, Resume, ResumeStep, ResumeVerdict,
+    UpdateOutcome,
+};
+use security_control::client::{DEFAULT_ENDPOINT, ENDPOINT_ENV, SecurityControlClient};
+use std::collections::BTreeMap;
+use transport::{HostTransport, Transport};
+
+/// The provider name used in `.crn` files (`sakura.…`).
+pub const PROVIDER_NAME: &str = "sakura";
+
+/// Return the validated resource schemas exported by the provider.
+pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
+    vec![schema::activation()]
+}
+
+/// The SAKURA Cloud provider over a [`Transport`].
+pub struct SakuraProvider<T = HostTransport> {
+    transport: T,
+    security_control_endpoint: String,
+}
+
+impl Default for SakuraProvider<HostTransport> {
+    fn default() -> Self {
+        Self::with_transport(HostTransport)
+    }
+}
+
+impl<T> std::fmt::Debug for SakuraProvider<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SakuraProvider")
+            .field("security_control_endpoint", &self.security_control_endpoint)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<T: Transport> SakuraProvider<T> {
+    /// Build a provider that sends requests through `transport`.
+    pub fn with_transport(transport: T) -> Self {
+        Self {
+            transport,
+            security_control_endpoint: DEFAULT_ENDPOINT.into(),
+        }
+    }
+
+    /// Override the Security Control endpoint.
+    pub fn with_security_control_endpoint(mut self, endpoint: impl Into<String>) -> Self {
+        self.security_control_endpoint = endpoint.into();
+        self
+    }
+
+    pub(crate) fn security_control(&self) -> SecurityControlClient<'_, T> {
+        SecurityControlClient::new(&self.transport, &self.security_control_endpoint)
+    }
+}
+
+fn unknown_resource_type(resource_type: &str) -> ProviderError {
+    ProviderError::invalid_input(format!("unknown resource type {resource_type}"))
+        .for_provider(PROVIDER_NAME)
+}
+
+impl<T: Transport> CarinaProvider for SakuraProvider<T> {
+    type CreateToken = Never;
+    type UpdateToken = Never;
+    type DeleteToken = Never;
+
+    fn info(&self) -> ProviderInfo {
+        ProviderInfo {
+            name: PROVIDER_NAME.into(),
+            display_name: "SAKURA Cloud".into(),
+            version: env!("CARGO_PKG_VERSION").into(),
+            capabilities: self.capabilities(),
+        }
+    }
+
+    fn schemas(&self) -> Vec<ValidatedResourceSchema> {
+        resource_schemas()
+    }
+
+    fn reference_forms(&self) -> ReferenceForms {
+        ReferenceForms::new()
+    }
+
+    fn assignability_edges(&self) -> Vec<AssignabilityEdge> {
+        Vec::new()
+    }
+
+    fn provider_config_attribute_types(&self) -> ValidatedConfigSchema {
+        ValidatedConfigSchema::default()
+    }
+
+    fn validate_config(&self, _attrs: &BTreeMap<String, Value>) -> Result<(), ProviderError> {
+        Ok(())
+    }
+
+    fn initialize(
+        &mut self,
+        _attrs: &BTreeMap<String, Value>,
+    ) -> Result<ReferenceScope, ProviderError> {
+        if let Ok(endpoint) = std::env::var(ENDPOINT_ENV)
+            && !endpoint.is_empty()
+        {
+            self.security_control_endpoint = endpoint;
+        }
+        Ok(ReferenceScope::Unavailable)
+    }
+
+    fn read(
+        &self,
+        id: &ResourceId,
+        identifier: &AppliedIdentifier,
+        _request: ReadRequest,
+    ) -> Result<ReadOutcome, ProviderError> {
+        match id.resource_type.as_str() {
+            schema::ACTIVATION => activation::read(self, id, identifier),
+            other => Err(unknown_resource_type(other)),
+        }
+    }
+
+    fn read_data_source(&self, _resource: &Resource) -> Result<State, ProviderError> {
+        Err(
+            ProviderError::invalid_input("sakura has no data sources yet")
+                .for_provider(PROVIDER_NAME),
+        )
+    }
+
+    fn create(
+        &self,
+        id: &ResourceId,
+        request: CreateRequest,
+        attempt: CreateAttempt,
+    ) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+        match id.resource_type.as_str() {
+            schema::ACTIVATION => activation::create(self, id, request, attempt),
+            other => Err(attempt.not_created(unknown_resource_type(other))),
+        }
+    }
+
+    fn poll_create(
+        &self,
+        _id: &ResourceId,
+        _request: CreateRequest,
+        poll: Poll<Never>,
+        _poll_request: PollRequest,
+    ) -> Result<CreateStep<Never>, PollVerdict<Never>> {
+        match poll {
+            Poll::Unissued(_, token) | Poll::Issued(_, token) => match token {},
+        }
+    }
+
+    fn resume_create(
+        &self,
+        _id: &ResourceId,
+        _request: CreateRequest,
+        resume: Resume<Never>,
+        _poll_request: PollRequest,
+    ) -> Result<ResumeStep<Never>, ResumeVerdict<Never>> {
+        match resume {
+            Resume::Unissued(_, token) | Resume::Issued(_, token) => match token {},
+        }
+    }
+
+    fn update(
+        &self,
+        id: &ResourceId,
+        identifier: &AppliedIdentifier,
+        request: UpdateRequest,
+    ) -> Result<UpdateOutcome<Never>, ProviderError> {
+        match id.resource_type.as_str() {
+            schema::ACTIVATION => activation::update(self, id, identifier, request),
+            other => Err(unknown_resource_type(other)),
+        }
+    }
+
+    fn poll_update(
+        &self,
+        _id: &ResourceId,
+        _identifier: &AppliedIdentifier,
+        _request: UpdateRequest,
+        pending: Pending<Never>,
+        _poll_request: PollRequest,
+    ) -> Result<UpdateOutcome<Never>, ProviderError> {
+        match pending.token {}
+    }
+
+    fn delete(
+        &self,
+        id: &ResourceId,
+        identifier: &AppliedIdentifier,
+        request: DeleteRequest,
+    ) -> Result<DeleteOutcome<Never>, ProviderError> {
+        match id.resource_type.as_str() {
+            schema::ACTIVATION => activation::delete(self, id, identifier, request),
+            other => Err(unknown_resource_type(other)),
+        }
+    }
+
+    fn poll_delete(
+        &self,
+        _id: &ResourceId,
+        _identifier: &AppliedIdentifier,
+        _request: DeleteRequest,
+        pending: PendingDelete<Never>,
+    ) -> Result<DeleteOutcome<Never>, ProviderError> {
+        match pending.token {}
+    }
+
+    fn required_permissions(
+        &self,
+        _id: &ResourceId,
+        _op: PlanOp,
+    ) -> Result<Vec<String>, ProviderError> {
+        Ok(vec![])
+    }
+}
+
+#[cfg(test)]
+mod tests;
