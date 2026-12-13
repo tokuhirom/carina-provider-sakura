@@ -6,6 +6,8 @@
 #![allow(clippy::result_large_err)]
 
 mod activation;
+pub mod apigw;
+mod apigw_resource;
 mod attrs;
 mod automated_action;
 mod errors;
@@ -74,6 +76,9 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
         schema::object_storage_bucket_encryption_config(),
         schema::object_storage_bucket_replication_config(),
         schema::object_storage_permission(),
+        schema::apigw_subscription(),
+        schema::apigw_service(),
+        schema::apigw_route(),
     ]
 }
 
@@ -88,6 +93,7 @@ pub struct SakuraProvider<T = HostTransport> {
     eventbus_endpoint: String,
     iam_endpoint: String,
     object_storage_endpoint: String,
+    apigw_endpoint: String,
 }
 
 impl Default for SakuraProvider<HostTransport> {
@@ -112,6 +118,7 @@ impl Default for SakumockE2eProvider {
             .with_eventbus_endpoint(transport::SAKUMOCK_E2E_EVENTBUS_ENDPOINT)
             .with_iam_endpoint(transport::SAKUMOCK_E2E_IAM_ENDPOINT)
             .with_object_storage_endpoint(transport::SAKUMOCK_E2E_OBJECT_STORAGE_ENDPOINT)
+            .with_apigw_endpoint(transport::SAKUMOCK_E2E_APIGW_ENDPOINT)
     }
 }
 
@@ -129,6 +136,7 @@ impl<T> std::fmt::Debug for SakuraProvider<T> {
             .field("eventbus_endpoint", &self.eventbus_endpoint)
             .field("iam_endpoint", &self.iam_endpoint)
             .field("object_storage_endpoint", &self.object_storage_endpoint)
+            .field("apigw_endpoint", &self.apigw_endpoint)
             .finish_non_exhaustive()
     }
 }
@@ -146,6 +154,7 @@ impl<T: Transport> SakuraProvider<T> {
             eventbus_endpoint: eventbus::DEFAULT_ENDPOINT.into(),
             iam_endpoint: iam::DEFAULT_ENDPOINT.into(),
             object_storage_endpoint: objectstorage::DEFAULT_ENDPOINT.into(),
+            apigw_endpoint: apigw::DEFAULT_ENDPOINT.into(),
         }
     }
 
@@ -199,6 +208,16 @@ impl<T: Transport> SakuraProvider<T> {
     /// [`Self::object_storage_root`].
     pub(crate) fn object_storage<'a>(&'a self, endpoint: &'a str) -> objectstorage::Client<'a, T> {
         objectstorage::Client::new(&self.transport, endpoint)
+    }
+
+    /// Override the API Gateway endpoint.
+    pub fn with_apigw_endpoint(mut self, endpoint: impl Into<String>) -> Self {
+        self.apigw_endpoint = endpoint.into();
+        self
+    }
+
+    pub(crate) fn apigw(&self) -> apigw::Client<'_, T> {
+        apigw::Client::new(&self.transport, &self.apigw_endpoint)
     }
 
     /// Override the IAM endpoint.
@@ -324,6 +343,7 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
                 objectstorage::ENDPOINT_ENV,
                 &mut self.object_storage_endpoint,
             ),
+            (apigw::ENDPOINT_ENV, &mut self.apigw_endpoint),
         ] {
             if let Ok(value) = std::env::var(variable)
                 && !value.is_empty()
@@ -354,6 +374,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = object_storage_resource::Kind::of(&id.resource_type) {
             return object_storage_resource::read(self, kind, id, identifier);
+        }
+        if let Some(kind) = apigw_resource::Kind::of(&id.resource_type) {
+            return apigw_resource::read(self, kind, id, identifier);
         }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::read(self, id, identifier),
@@ -394,6 +417,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = object_storage_resource::Kind::of(&id.resource_type) {
             return object_storage_resource::create(self, kind, request, attempt);
+        }
+        if let Some(kind) = apigw_resource::Kind::of(&id.resource_type) {
+            return apigw_resource::create(self, kind, id, request, attempt);
         }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::create(self, id, request, attempt),
@@ -456,6 +482,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         if let Some(kind) = object_storage_resource::Kind::of(&id.resource_type) {
             return object_storage_resource::update(self, kind, id, identifier, request);
         }
+        if let Some(kind) = apigw_resource::Kind::of(&id.resource_type) {
+            return apigw_resource::update(self, kind, id, identifier, request);
+        }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::update(self, id, identifier, request),
             schema::EVALUATION_RULE => evaluation_rule::update(self, id, identifier, request),
@@ -505,6 +534,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = object_storage_resource::Kind::of(&id.resource_type) {
             return object_storage_resource::delete(self, kind, identifier);
+        }
+        if let Some(kind) = apigw_resource::Kind::of(&id.resource_type) {
+            return apigw_resource::delete(self, kind, identifier);
         }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::delete(self, id, identifier, request),

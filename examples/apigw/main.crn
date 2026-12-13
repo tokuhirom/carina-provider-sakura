@@ -1,0 +1,40 @@
+# API Gateway: a subscription, a backend service with CORS, and a route
+# that only one address may call.
+#
+# Build the provider with `mise run wasm` and fix the `source` path.
+# Look up plan IDs in the control panel.
+
+provider sakura {
+  source       = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
+  # Run carina through `carina-sakura` to set this from your SAKURA profile.
+  bearer_token = env('SAKURA_BEARER_TOKEN')
+}
+
+let main = sakura.apigw.Subscription {
+  name    = 'main'
+  plan_id = '00000000-0000-4000-8000-000000000001'
+}
+
+let backend = sakura.apigw.Service {
+  subscription_id = main.subscription_id
+  name            = 'backend'
+  protocol        = 'https'
+  host            = 'backend.example.com'
+  port            = 443
+
+  cors_config = {
+    access_control_allow_origins = 'https://example.com'
+  }
+}
+
+let api = sakura.apigw.Route {
+  service_id = backend.service_id
+  name       = 'api'
+  path       = '/api'
+  methods    = ['GET', 'POST']
+
+  ip_restriction = {
+    restricted_by = 'allowIps'
+    ips           = ['192.0.2.10']
+  }
+}

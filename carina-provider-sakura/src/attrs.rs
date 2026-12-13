@@ -126,6 +126,11 @@ impl Attrs {
         }
     }
 
+    /// The raw JSON of `key`, when present and not null.
+    pub(crate) fn json(&self, key: &str) -> Option<&Json> {
+        self.get(key)
+    }
+
     pub(crate) fn contains(&self, key: &str) -> bool {
         self.get(key).is_some()
     }

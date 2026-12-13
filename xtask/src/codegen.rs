@@ -36,6 +36,7 @@ const APIS: &[(&str, &str)] = &[
     ("eventbus", "eventbus-api.yaml"),
     ("iam", "iam-api.yaml"),
     ("objectstorage", "objectstorage-api.yaml"),
+    ("apigw", "apigw-api.yaml"),
 ];
 
 const METHODS: &[&str] = &["get", "put", "post", "delete", "patch"];
@@ -337,6 +338,15 @@ fn normalize_schema(mut schema: Value) -> Value {
                 // that does not conform (IAM's `Folder.parent_id`).
                 if map.get("default") == Some(&Value::Null) {
                     map.remove("default");
+                }
+                // An empty `properties:` key parses as null, which is not
+                // a schema map (API Gateway's `getDomains` response).
+                // In OpenAPI 3.0 a reference's siblings are ignored. API
+                // Gateway puts `type: object` (and an empty `properties:`,
+                // which parses as null) beside `$ref`; typify rejects both.
+                if map.contains_key("$ref") {
+                    map.remove("type");
+                    map.remove("properties");
                 }
                 // A required name with no property schema would become a
                 // required `serde_json::Value` that rejects responses

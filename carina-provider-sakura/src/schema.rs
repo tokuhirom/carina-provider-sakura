@@ -1293,3 +1293,330 @@ pub(crate) fn object_storage_permission() -> ValidatedResourceSchema {
             .map_err(ProviderDiagnostic::new),
     )
 }
+
+/// `sakura.apigw.Subscription`.
+pub(crate) const APIGW_SUBSCRIPTION: &str = "apigw.Subscription";
+/// `sakura.apigw.Service`.
+pub(crate) const APIGW_SERVICE: &str = "apigw.Service";
+/// `sakura.apigw.Route`.
+pub(crate) const APIGW_ROUTE: &str = "apigw.Route";
+
+/// Every HTTP method, the API's default for routes and CORS.
+pub(crate) const APIGW_ALL_METHODS: [&str; 9] = [
+    "GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD", "CONNECT", "TRACE",
+];
+
+fn apigw_tags(noun: &str) -> AttributeSchema {
+    AttributeSchema::optional("tags", string_list())
+        .with_description(format!("Tags to find the {noun} by"))
+        .build()
+}
+
+fn optional_with<T: Into<String>>(
+    name: &str,
+    ty: AttributeType,
+    default: Value,
+    d: T,
+) -> AttributeSchema {
+    AttributeSchema::optional(name, ty)
+        .with_default(default)
+        .with_description(d)
+        .build()
+}
+
+fn bool_default(value: bool) -> Value {
+    Value::Concrete(ConcreteValue::Bool(value))
+}
+
+fn apigw_int_default(value: i64) -> Value {
+    Value::Concrete(ConcreteValue::Int(value))
+}
+
+fn apigw_string_default(value: &str) -> Value {
+    Value::Concrete(ConcreteValue::String(value.into()))
+}
+
+fn apigw_all_methods() -> Value {
+    Value::Concrete(ConcreteValue::List(
+        APIGW_ALL_METHODS
+            .iter()
+            .map(|method| apigw_string_default(method))
+            .collect(),
+    ))
+}
+
+pub(crate) fn apigw_subscription() -> ValidatedResourceSchema {
+    expect_diagnostic(
+        ResourceSchema::new(APIGW_SUBSCRIPTION)
+            .with_description(
+                "API Gateway subscription: a paid plan that services run under. Deleting it \
+                 cancels the subscription.",
+            )
+            .attribute(
+                AttributeSchema::required("name", AttributeType::string())
+                    .with_description("Name of the subscription, unique among your subscriptions")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("plan_id", AttributeType::string())
+                    .create_only()
+                    .with_description(
+                        "ID of the plan to subscribe to. Changing it replaces the subscription",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("subscription_id", AttributeType::string())
+                    .with_description("Subscription ID assigned by SAKURA Cloud")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("resource_id", AttributeType::string())
+                    .with_description("Resource ID assigned by SAKURA Cloud")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("monthly_request", AttributeType::int())
+                    .with_description("Requests made this month")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn apigw_service() -> ValidatedResourceSchema {
+    let cors = AttributeType::struct_(
+        "CorsConfig",
+        vec![
+            StructField::optional("access_control_allow_origins", AttributeType::string())
+                .with_description("Access-Control-Allow-Origin, comma-separated")
+                .build(),
+            StructField::optional("access_control_allow_methods", string_list())
+                .with_description("Allowed methods. Leave it out to allow every method")
+                .build(),
+            StructField::optional("access_control_allow_headers", AttributeType::string())
+                .with_description("Access-Control-Allow-Headers, comma-separated")
+                .build(),
+            StructField::optional("access_control_exposed_headers", AttributeType::string())
+                .with_description("Access-Control-Expose-Headers, comma-separated")
+                .build(),
+            StructField::optional("credentials", AttributeType::bool())
+                .with_description("Access-Control-Allow-Credentials")
+                .build(),
+            StructField::optional("max_age", AttributeType::int())
+                .with_description("Access-Control-Max-Age in seconds. Leave it out for 0")
+                .build(),
+            StructField::optional("preflight_continue", AttributeType::bool())
+                .with_description("Whether preflight requests are passed to the backend")
+                .build(),
+            StructField::optional("private_network", AttributeType::bool())
+                .with_description("Access-Control-Allow-Private-Network")
+                .build(),
+        ],
+    );
+    expect_diagnostic(
+        ResourceSchema::new(APIGW_SERVICE)
+            .with_description("API Gateway service: the backend that routes forward requests to.")
+            .attribute(
+                AttributeSchema::required("subscription_id", AttributeType::string())
+                    .create_only()
+                    .with_description(
+                        "ID of the subscription the service runs under. Changing it replaces \
+                         the service",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("name", AttributeType::string())
+                    .with_description("Service name: letters, digits and underscores")
+                    .build(),
+            )
+            .attribute(apigw_tags("service"))
+            .attribute(
+                AttributeSchema::required("protocol", AttributeType::string())
+                    .with_description("Backend protocol: http or https")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("host", AttributeType::string())
+                    .with_description("Backend host name or IPv4 address")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("port", AttributeType::int())
+                    .with_description("Backend port")
+                    .build(),
+            )
+            .attribute(optional_with(
+                "path",
+                AttributeType::string(),
+                apigw_string_default("/"),
+                "Path prefix on the backend",
+            ))
+            .attribute(optional_with(
+                "retries",
+                AttributeType::int(),
+                apigw_int_default(5),
+                "Retries when the backend fails",
+            ))
+            .attribute(optional_with(
+                "connect_timeout",
+                AttributeType::int(),
+                apigw_int_default(60000),
+                "Connect timeout in milliseconds",
+            ))
+            .attribute(optional_with(
+                "write_timeout",
+                AttributeType::int(),
+                apigw_int_default(60000),
+                "Write timeout in milliseconds",
+            ))
+            .attribute(optional_with(
+                "read_timeout",
+                AttributeType::int(),
+                apigw_int_default(60000),
+                "Read timeout in milliseconds",
+            ))
+            .attribute(optional_with(
+                "authentication",
+                AttributeType::string(),
+                apigw_string_default("none"),
+                "How clients authenticate: none, basic, hmac or jwt (OIDC is not supported yet)",
+            ))
+            .attribute(
+                AttributeSchema::optional("cors_config", cors)
+                    .with_description("CORS settings. Leave it out to turn CORS off")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("service_id", AttributeType::string())
+                    .with_description("Service ID assigned by SAKURA Cloud")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("route_host", AttributeType::string())
+                    .with_description("Host name routes of the service are served at")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("created_at", AttributeType::string())
+                    .with_description("Creation time (RFC 3339)")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn apigw_route() -> ValidatedResourceSchema {
+    let restriction = AttributeType::struct_(
+        "IpRestriction",
+        vec![
+            StructField::required("restricted_by", AttributeType::string())
+                .with_description(
+                    "allowIps to allow only the listed addresses, denyIps to deny them",
+                )
+                .build(),
+            StructField::required("ips", string_list())
+                .with_description("IPv4 addresses")
+                .build(),
+        ],
+    );
+    expect_diagnostic(
+        ResourceSchema::new(APIGW_ROUTE)
+            .with_description("API Gateway route: which requests reach a service.")
+            .attribute(
+                AttributeSchema::required("service_id", AttributeType::string())
+                    .create_only()
+                    .with_description("ID of the service. Changing it replaces the route")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("name", AttributeType::string())
+                    .with_description("Route name: letters, digits and underscores")
+                    .build(),
+            )
+            .attribute(apigw_tags("route"))
+            .attribute(optional_with(
+                "protocols",
+                AttributeType::string(),
+                apigw_string_default("https"),
+                "Protocols the route accepts: https",
+            ))
+            .attribute(
+                AttributeSchema::optional("path", AttributeType::string())
+                    .with_description("Path the route matches")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("hosts", string_list())
+                    .with_description("Host names the route matches")
+                    .build(),
+            )
+            .attribute(optional_with(
+                "methods",
+                string_list(),
+                apigw_all_methods(),
+                "HTTP methods the route matches",
+            ))
+            .attribute(optional_with(
+                "https_redirect_status_code",
+                AttributeType::int(),
+                apigw_int_default(426),
+                "Status code for plain HTTP requests: 301, 302, 303, 307, 308 or 426",
+            ))
+            .attribute(optional_with(
+                "regex_priority",
+                AttributeType::int(),
+                apigw_int_default(0),
+                "Priority among routes whose paths are regular expressions (0 to 255)",
+            ))
+            .attribute(optional_with(
+                "strip_path",
+                AttributeType::bool(),
+                bool_default(true),
+                "Whether the matched path is removed before forwarding",
+            ))
+            .attribute(optional_with(
+                "preserve_host",
+                AttributeType::bool(),
+                bool_default(false),
+                "Whether the client's Host header is forwarded",
+            ))
+            .attribute(optional_with(
+                "request_buffering",
+                AttributeType::bool(),
+                bool_default(true),
+                "Whether request bodies are buffered",
+            ))
+            .attribute(optional_with(
+                "response_buffering",
+                AttributeType::bool(),
+                bool_default(true),
+                "Whether response bodies are buffered",
+            ))
+            .attribute(
+                AttributeSchema::optional("ip_restriction", restriction)
+                    .with_description("Source address restriction. Leave it out for none")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("route_id", AttributeType::string())
+                    .with_description("Route ID assigned by SAKURA Cloud")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("host", AttributeType::string())
+                    .with_description("Host name the route is served at")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("created_at", AttributeType::string())
+                    .with_description("Creation time (RFC 3339)")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}

@@ -50,6 +50,9 @@ is verified against [sakumock](https://github.com/sacloud/sakumock).
 | [`sakura.object_storage.BucketEncryptionConfig`](docs/registry/resources/object_storage_bucket_encryption_config.md) | Encryption of a bucket with a KMS key |
 | [`sakura.object_storage.BucketReplicationConfig`](docs/registry/resources/object_storage_bucket_replication_config.md) | Replication of a bucket to another site |
 | [`sakura.object_storage.Permission`](docs/registry/resources/object_storage_permission.md) | Which buckets a permission's access keys can use |
+| [`sakura.apigw.Subscription`](docs/registry/resources/apigw_subscription.md) | An API Gateway subscription to a plan |
+| [`sakura.apigw.Service`](docs/registry/resources/apigw_service.md) | An API Gateway backend and its CORS settings |
+| [`sakura.apigw.Route`](docs/registry/resources/apigw_route.md) | Which requests reach an API Gateway service |
 
 Start with the [provider overview](docs/registry/index.md) (installing,
 authentication, endpoints) and the
@@ -58,8 +61,9 @@ examples for [Security Control](examples/security-control/main.crn),
 [KMS and Secret Manager](examples/secret-manager/main.crn),
 [Simple Notification](examples/simple-notification/main.crn),
 [EventBus](examples/eventbus/main.crn),
-[IAM](examples/iam/main.crn) and
-[Object Storage](examples/object-storage/main.crn).
+[IAM](examples/iam/main.crn),
+[Object Storage](examples/object-storage/main.crn) and
+[API Gateway](examples/apigw/main.crn).
 Contributors adding resources should read
 [docs/adding-a-resource.md](docs/adding-a-resource.md).
 

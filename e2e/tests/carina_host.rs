@@ -485,6 +485,9 @@ async fn resources_through_carina_host() {
         "object_storage.BucketEncryptionConfig",
         "object_storage.BucketReplicationConfig",
         "object_storage.Permission",
+        "apigw.Subscription",
+        "apigw.Service",
+        "apigw.Route",
     ] {
         assert!(
             host.schemas
@@ -505,6 +508,7 @@ async fn resources_through_carina_host() {
     eventbus(&host).await;
     iam(&host).await;
     object_storage(&host).await;
+    apigw(&host).await;
     authentication_used_the_provider_block_token();
 }
 
@@ -1291,6 +1295,72 @@ async fn object_storage(host: &Host) {
         (&encryption_id, &encryption_identifier),
         (&replica_id, &replica_identifier),
         (&source_id, &source_identifier),
+    ] {
+        host.delete(id, identifier).await;
+        assert!(host.read(id, identifier).await.is_none());
+    }
+}
+
+async fn apigw(host: &Host) {
+    // A subscription to sakumock's trial plan, a service and a route.
+    let subscription = resource(
+        "apigw.Subscription",
+        "main",
+        &[
+            ("name", string("carina-e2e")),
+            ("plan_id", string("5878785c-2f94-5539-80af-e293470d6435")),
+        ],
+    );
+    let subscription_id = subscription.id.clone();
+    let (subscription_identifier, _) = host.create(subscription).await;
+
+    let service_resource = |host_name: &str| {
+        resource(
+            "apigw.Service",
+            "backend",
+            &[
+                ("subscription_id", string(subscription_identifier.as_str())),
+                ("name", string("backend")),
+                ("protocol", string("https")),
+                ("host", string(host_name)),
+                ("port", int(443)),
+            ],
+        )
+    };
+    let service_id = service_resource("backend.example.com").id.clone();
+    let (service_identifier, created) = host.create(service_resource("backend.example.com")).await;
+    assert!(attribute(&created, "retries").contains('5'));
+    host.update(
+        &service_identifier,
+        service_resource("api.example.com"),
+        &created,
+        &["host"],
+    )
+    .await;
+    let read = host
+        .read(&service_id, &service_identifier)
+        .await
+        .expect("service exists");
+    assert!(attribute(&read, "host").contains("api.example.com"));
+
+    let route = resource(
+        "apigw.Route",
+        "api",
+        &[
+            ("service_id", string(service_identifier.as_str())),
+            ("name", string("api")),
+            ("path", string("/api")),
+            ("methods", strings(&["GET"])),
+        ],
+    );
+    let route_id = route.id.clone();
+    let (route_identifier, created) = host.create(route).await;
+    assert!(attribute(&created, "methods").contains("GET"));
+
+    for (id, identifier) in [
+        (&route_id, &route_identifier),
+        (&service_id, &service_identifier),
+        (&subscription_id, &subscription_identifier),
     ] {
         host.delete(id, identifier).await;
         assert!(host.read(id, identifier).await.is_none());
