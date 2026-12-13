@@ -1026,3 +1026,96 @@ pub(crate) fn iam_service_principal_key() -> ValidatedResourceSchema {
             .map_err(ProviderDiagnostic::new),
     )
 }
+
+/// `sakura.iam.Policy`.
+pub(crate) const IAM_POLICY: &str = "iam.Policy";
+/// `sakura.iam.OrganizationIdPolicy`.
+pub(crate) const IAM_ORGANIZATION_ID_POLICY: &str = "iam.OrganizationIdPolicy";
+
+fn iam_enum(noun: &str, name: &str, values: &[&str]) -> AttributeType {
+    AttributeType::enum_(
+        TypeIdentity::new(Some("sakura"), ["iam", noun], name),
+        Some(values.iter().map(|value| value.to_string()).collect()),
+        Vec::new(),
+        None,
+        None,
+    )
+}
+
+/// `bindings` of an IAM or ID policy: roles and who holds them.
+fn iam_bindings(noun: &str, role: &str) -> AttributeSchema {
+    use crate::iam_policy::PRINCIPAL_TYPES;
+    let principal = AttributeType::struct_(
+        "Principal",
+        vec![
+            StructField::required("type", iam_enum(noun, "PrincipalType", &PRINCIPAL_TYPES))
+                .with_description("user, group or service_principal")
+                .build(),
+            StructField::required("id", AttributeType::string())
+                .with_description("ID of the user, group or service principal")
+                .build(),
+        ],
+    );
+    let binding = AttributeType::struct_(
+        "Binding",
+        vec![
+            StructField::required("role", AttributeType::string())
+                .with_description(role)
+                .build(),
+            StructField::required("principals", AttributeType::unordered_list(principal))
+                .with_description("Who holds the role")
+                .build(),
+        ],
+    );
+    AttributeSchema::required("bindings", AttributeType::unordered_list(binding))
+        .with_description("Every role binding of the policy. Bindings not listed here are removed")
+        .build()
+}
+
+pub(crate) fn iam_policy() -> ValidatedResourceSchema {
+    use crate::iam_policy::TARGETS;
+    expect_diagnostic(
+        ResourceSchema::new(IAM_POLICY)
+            .with_description(
+                "IAM policy of a project, a folder or the organization: which users, \
+                 groups and service principals hold which IAM roles. The resource owns the \
+                 whole policy; creating it replaces the bindings the target had.",
+            )
+            .attribute(
+                AttributeSchema::required("target", iam_enum("Policy", "Target", &TARGETS))
+                    .create_only()
+                    .with_description("project, folder or organization")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("target_id", AttributeType::string())
+                    .create_only()
+                    .with_description("ID of the project or folder. Omit for the organization")
+                    .build(),
+            )
+            .attribute(iam_bindings(
+                "Policy",
+                "IAM role ID, for example owner, editor or viewer",
+            ))
+            .default_prevent_destroy()
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn iam_organization_id_policy() -> ValidatedResourceSchema {
+    expect_diagnostic(
+        ResourceSchema::new(IAM_ORGANIZATION_ID_POLICY)
+            .with_description(
+                "ID policy of the organization: who holds the ID roles that manage users, \
+                 groups and sign-in settings. The resource owns the whole policy.",
+            )
+            .attribute(iam_bindings(
+                "OrganizationIdPolicy",
+                "ID role ID, for example admin or member",
+            ))
+            .default_prevent_destroy()
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}

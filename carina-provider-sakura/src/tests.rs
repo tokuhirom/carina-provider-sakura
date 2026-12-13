@@ -30,6 +30,8 @@ fn resource_schemas_validate() {
             "iam.Group",
             "iam.ServicePrincipal",
             "iam.ServicePrincipalKey",
+            "iam.Policy",
+            "iam.OrganizationIdPolicy",
         ]
     );
 }

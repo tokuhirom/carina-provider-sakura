@@ -279,6 +279,19 @@ as `openapi/iam-api.yaml`.
   operation does not. That is standard for OAuth, but a note in the spec
   would help generators that expect JSON throughout; ours skips the
   operation (the token exchange lives in `cmd/carina-sakura`).
+- **Policy schemas make every field optional (2026-12-13).** `IamPolicy`,
+  `IdPolicy` and `Principal` declare no `required` fields, so a binding
+  without a role or a principal without an ID passes spec validation;
+  only `role.type` is an enum (`preset`). The provider checks these
+  itself. The role and principal-type vocabularies (`iam-roles`,
+  `id-roles`, `user` / `group` / `service-principal`) are not tied to
+  the policy schema either.
+- **A policy cannot be removed, only emptied (2026-12-13).** Policies
+  exist as long as their target and have no `DELETE`; whole-document
+  `PUT` is the only write, so two tools that each grant one role
+  overwrite each other. A per-binding add/remove operation (or an etag
+  for optimistic concurrency) would let configurations own just their
+  grants.
 - **IDs are integers while other APIs use strings (2026-12-13).** IAM
   IDs are JSON integers, while `/cloud/1.1` resources and most other
   APIs return string IDs. The provider reports every ID as a string so

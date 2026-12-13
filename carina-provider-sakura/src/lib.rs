@@ -14,6 +14,7 @@ pub mod eventbus;
 mod eventbus_resource;
 mod generated;
 pub mod iam;
+mod iam_policy;
 mod iam_resource;
 pub mod kms;
 mod kms_key;
@@ -65,6 +66,8 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
         schema::iam_group(),
         schema::iam_service_principal(),
         schema::iam_service_principal_key(),
+        schema::iam_policy(),
+        schema::iam_organization_id_policy(),
     ]
 }
 
@@ -315,6 +318,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         if let Some(kind) = iam_resource::Kind::of(&id.resource_type) {
             return iam_resource::read(self, kind, id, identifier);
         }
+        if let Some(kind) = iam_policy::Kind::of(&id.resource_type) {
+            return iam_policy::read(self, kind, id, identifier);
+        }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::read(self, id, identifier),
             schema::EVALUATION_RULE => evaluation_rule::read(self, id, identifier),
@@ -348,6 +354,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = iam_resource::Kind::of(&id.resource_type) {
             return iam_resource::create(self, kind, id, request, attempt);
+        }
+        if let Some(kind) = iam_policy::Kind::of(&id.resource_type) {
+            return iam_policy::create(self, kind, request, attempt);
         }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::create(self, id, request, attempt),
@@ -404,6 +413,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         if let Some(kind) = iam_resource::Kind::of(&id.resource_type) {
             return iam_resource::update(self, kind, id, identifier, request);
         }
+        if let Some(kind) = iam_policy::Kind::of(&id.resource_type) {
+            return iam_policy::update(self, kind, id, identifier, request);
+        }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::update(self, id, identifier, request),
             schema::EVALUATION_RULE => evaluation_rule::update(self, id, identifier, request),
@@ -447,6 +459,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = iam_resource::Kind::of(&id.resource_type) {
             return iam_resource::delete(self, kind, identifier);
+        }
+        if let Some(kind) = iam_policy::Kind::of(&id.resource_type) {
+            return iam_policy::delete(self, kind, identifier);
         }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::delete(self, id, identifier, request),
