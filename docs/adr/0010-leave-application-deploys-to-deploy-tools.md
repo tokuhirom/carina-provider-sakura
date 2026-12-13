@@ -49,6 +49,13 @@ applications, their versions or their traffic.
 - The same rule applies to other services: a resource whose updates
   deploy code or roll out a new version stays out, unless the maintainer
   decides otherwise in an ADR.
+- Workflows: no resources. A workflow's runbook (its definition) is
+  code that runs, and each change of it is a new revision, so it
+  belongs to deploy tools like application versions do. The maintainer
+  decided (2026-12-13) to leave out the workflow itself, its revision
+  aliases and its subscription, which terraform-provider-sakura has as
+  `sakura_workflows`, `sakura_workflows_revision_alias` and
+  `sakura_workflows_subscription`.
 
 Resources the applications depend on remain in scope: IAM, Secret
 Manager secrets, KMS keys, Object Storage, container registries and so
@@ -61,7 +68,7 @@ on. Deploy tools reference them.
 - Users who want everything in one tool cannot manage AppRun (shared)
   with Carina at all; they use a deploy tool for it.
 - This differs from terraform-provider-sakura, which has resources for
-  AppRun (shared) applications and AppRun (dedicated) applications and
-  versions.
+  AppRun (shared) applications, AppRun (dedicated) applications and
+  versions, and Workflows.
 - Observations from the closed prototype stay in
   `docs/feedback/sakura-cloud/apprun-shared.md`.
