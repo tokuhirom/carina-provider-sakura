@@ -10,6 +10,8 @@ pub mod kms;
 #[rustfmt::skip]
 pub mod secretmanager;
 #[rustfmt::skip]
+pub mod cloudhsm;
+#[rustfmt::skip]
 pub mod simple_notification;
 #[rustfmt::skip]
 pub mod eventbus;

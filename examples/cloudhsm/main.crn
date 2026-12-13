@@ -1,0 +1,35 @@
+# CloudHSM: an HSM partition, a client certificate allowed to use it,
+# a peer that pairs it with your local router, and a client software
+# license.
+#
+# Build the provider with `mise run wasm` and fix the `source` path.
+
+provider sakura {
+  source       = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
+  # Run carina through `carina-sakura` to set this from your SAKURA profile.
+  bearer_token = env('SAKURA_BEARER_TOKEN')
+}
+
+let hsm = sakura.cloudhsm.CloudHSM {
+  name                 = 'app-hsm'
+  ipv4_network_address = '192.168.100.0'
+  ipv4_prefix_length   = 24
+}
+
+let app = sakura.cloudhsm.Client {
+  cloudhsm_id = hsm.cloudhsm_id
+  name        = 'app'
+  certificate = env('CLOUDHSM_CLIENT_CERT')
+}
+
+# router_id is your own local router; its pairing secret comes from the
+# control panel.
+let office = sakura.cloudhsm.Peer {
+  cloudhsm_id = hsm.cloudhsm_id
+  router_id   = '113700000999'
+  secret_key  = secret(env('CLOUDHSM_PEER_SECRET'))
+}
+
+let license = sakura.cloudhsm.License {
+  name = 'app-hsm-client'
+}

@@ -70,6 +70,10 @@ is verified against [sakumock](https://github.com/sacloud/sakumock).
 | [`sakura.monitoring_suite.AlertNotificationTarget`](docs/registry/resources/monitoring_suite_alert_notification_target.md) | Where Monitoring Suite alerts are sent |
 | [`sakura.monitoring_suite.AlertNotificationRouting`](docs/registry/resources/monitoring_suite_alert_notification_routing.md) | Which alerts go to a notification target |
 | [`sakura.monitoring_suite.Dashboard`](docs/registry/resources/monitoring_suite_dashboard.md) | A Monitoring Suite dashboard |
+| [`sakura.cloudhsm.CloudHSM`](docs/registry/resources/cloudhsm_cloudhsm.md) | A CloudHSM partition and its network |
+| [`sakura.cloudhsm.Client`](docs/registry/resources/cloudhsm_client.md) | A certificate allowed to use a CloudHSM |
+| [`sakura.cloudhsm.Peer`](docs/registry/resources/cloudhsm_peer.md) | Pairs a CloudHSM with your local router |
+| [`sakura.cloudhsm.License`](docs/registry/resources/cloudhsm_license.md) | A license for the CloudHSM client software |
 | [`sakura.networking_suite.SubnetGroup`](docs/registry/resources/networking_suite_subnet_group.md) | A Networking Suite subnet group (a region's IPv4 range) |
 | [`sakura.networking_suite.Subnet`](docs/registry/resources/networking_suite_subnet.md) | A Networking Suite subnet in a zone |
 | [`sakura.networking_suite.Address`](docs/registry/resources/networking_suite_address.md) | An address reserved in a Networking Suite subnet |
@@ -83,8 +87,9 @@ examples for [Security Control](examples/security-control/main.crn),
 [EventBus](examples/eventbus/main.crn),
 [IAM](examples/iam/main.crn),
 [Object Storage](examples/object-storage/main.crn),
-[API Gateway](examples/apigw/main.crn) and
-[Monitoring Suite](examples/monitoring-suite/main.crn).
+[API Gateway](examples/apigw/main.crn),
+[Monitoring Suite](examples/monitoring-suite/main.crn) and
+[CloudHSM](examples/cloudhsm/main.crn).
 Contributors adding resources should read
 [docs/adding-a-resource.md](docs/adding-a-resource.md).
 

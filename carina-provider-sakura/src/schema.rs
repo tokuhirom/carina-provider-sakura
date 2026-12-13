@@ -2870,3 +2870,194 @@ pub(crate) fn networking_suite_address() -> ValidatedResourceSchema {
             .map_err(ProviderDiagnostic::new),
     )
 }
+
+/// `sakura.cloudhsm.CloudHSM`.
+pub(crate) const CLOUDHSM_CLOUDHSM: &str = "cloudhsm.CloudHSM";
+/// `sakura.cloudhsm.Client`.
+pub(crate) const CLOUDHSM_CLIENT: &str = "cloudhsm.Client";
+/// `sakura.cloudhsm.License`.
+pub(crate) const CLOUDHSM_LICENSE: &str = "cloudhsm.License";
+/// `sakura.cloudhsm.Peer`.
+pub(crate) const CLOUDHSM_PEER: &str = "cloudhsm.Peer";
+
+fn cloudhsm_named(schema: ResourceSchema, noun: &str) -> ResourceSchema {
+    schema
+        .attribute(
+            AttributeSchema::required("name", AttributeType::string())
+                .with_description(format!("Name of the {noun}, up to 255 characters"))
+                .build(),
+        )
+        .attribute(
+            AttributeSchema::optional("description", AttributeType::string())
+                .with_description("Description")
+                .build(),
+        )
+        .attribute(
+            AttributeSchema::optional("tags", string_list())
+                .with_description("Tags")
+                .build(),
+        )
+}
+
+fn cloudhsm_parent() -> AttributeSchema {
+    AttributeSchema::required("cloudhsm_id", AttributeType::string())
+        .with_description("ID of the CloudHSM (sakura.cloudhsm.CloudHSM)")
+        .create_only()
+        .build()
+}
+
+pub(crate) fn cloudhsm_cloudhsm() -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(CLOUDHSM_CLOUDHSM)
+        .with_description("CloudHSM: a partition on a hardware security module.")
+        .default_prevent_destroy();
+    expect_diagnostic(
+        cloudhsm_named(schema, "CloudHSM")
+            .attribute(
+                AttributeSchema::required("ipv4_network_address", AttributeType::string())
+                    .with_description(
+                        "Network address the HSM gets an address in, such as 192.168.100.0",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("ipv4_prefix_length", AttributeType::int())
+                    .with_description("Prefix length of the network, such as 24")
+                    .build(),
+            )
+            .attribute(populated(
+                "cloudhsm_id",
+                AttributeType::string(),
+                "CloudHSM ID assigned by SAKURA Cloud",
+            ))
+            .attribute(populated(
+                "ipv4_address",
+                AttributeType::string(),
+                "Address of the HSM in the network",
+            ))
+            .attribute(populated(
+                "availability",
+                AttributeType::string(),
+                "precreate, available or discontinued",
+            ))
+            .attribute(populated(
+                "local_router_id",
+                AttributeType::string(),
+                "ID of the local router the HSM is reached through",
+            ))
+            .attribute(populated(
+                "partition_name",
+                AttributeType::string(),
+                "Name of the partition on the HSM",
+            ))
+            .attribute(populated(
+                "partition_id",
+                AttributeType::string(),
+                "ID of the partition on the HSM",
+            ))
+            .attribute(populated(
+                "server_certificate",
+                AttributeType::string(),
+                "Server certificate of the HSM (PEM)",
+            ))
+            .attribute(populated(
+                "created_at",
+                AttributeType::string(),
+                "Creation time",
+            ))
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn cloudhsm_client() -> ValidatedResourceSchema {
+    expect_diagnostic(
+        ResourceSchema::new(CLOUDHSM_CLIENT)
+            .with_description("CloudHSM client: a certificate allowed to use a CloudHSM.")
+            .attribute(cloudhsm_parent())
+            .attribute(
+                AttributeSchema::required("name", AttributeType::string())
+                    .with_description("Name of the client, up to 255 characters")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("certificate", AttributeType::string())
+                    .with_description("Client certificate (PEM)")
+                    .create_only()
+                    .build(),
+            )
+            .attribute(populated(
+                "client_id",
+                AttributeType::string(),
+                "Client ID assigned by SAKURA Cloud",
+            ))
+            .attribute(populated(
+                "availability",
+                AttributeType::string(),
+                "precreate, available or discontinued",
+            ))
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn cloudhsm_license() -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(CLOUDHSM_LICENSE)
+        .with_description("CloudHSM software license: the license for the HSM client software.");
+    expect_diagnostic(
+        cloudhsm_named(schema, "license")
+            .attribute(
+                AttributeSchema::optional("service_class", AttributeType::string())
+                    .with_description("License type; only cloud/cloudhsm/license/l7 (Type-L7)")
+                    .with_default(Value::Concrete(ConcreteValue::String(
+                        crate::cloudhsm_resource::LICENSE_CLASS.into(),
+                    )))
+                    .create_only()
+                    .build(),
+            )
+            .attribute(populated(
+                "license_id",
+                AttributeType::string(),
+                "License ID assigned by SAKURA Cloud",
+            ))
+            .attribute(populated(
+                "created_at",
+                AttributeType::string(),
+                "Creation time",
+            ))
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn cloudhsm_peer() -> ValidatedResourceSchema {
+    expect_diagnostic(
+        ResourceSchema::new(CLOUDHSM_PEER)
+            .with_description(
+                "CloudHSM peer: pairs a CloudHSM's local router with another local router.",
+            )
+            .attribute(cloudhsm_parent())
+            .attribute(
+                AttributeSchema::required("router_id", AttributeType::string())
+                    .with_description("Resource ID of the local router to pair with")
+                    .create_only()
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("secret_key", AttributeType::string())
+                    .write_only()
+                    .create_only()
+                    .with_description(
+                        "Pairing secret of that local router. Never read back. Write it with \
+                         secret(...)",
+                    )
+                    .build(),
+            )
+            .attribute(populated(
+                "enabled",
+                AttributeType::bool(),
+                "Whether the pairing is enabled",
+            ))
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}

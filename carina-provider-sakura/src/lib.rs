@@ -10,6 +10,8 @@ pub mod apigw;
 mod apigw_resource;
 mod attrs;
 mod automated_action;
+pub mod cloudhsm;
+mod cloudhsm_resource;
 mod errors;
 mod evaluation_rule;
 pub mod eventbus;
@@ -102,6 +104,10 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
         schema::monitoring_suite_alert_notification_target(),
         schema::monitoring_suite_alert_notification_routing(),
         schema::monitoring_suite_dashboard(),
+        schema::cloudhsm_cloudhsm(),
+        schema::cloudhsm_client(),
+        schema::cloudhsm_license(),
+        schema::cloudhsm_peer(),
         schema::networking_suite_subnet_group(),
         schema::networking_suite_subnet(),
         schema::networking_suite_address(),
@@ -121,6 +127,7 @@ pub struct SakuraProvider<T = HostTransport> {
     object_storage_endpoint: String,
     apigw_endpoint: String,
     monitoring_suite_endpoint: String,
+    cloudhsm_endpoint: String,
     networking_suite_endpoint: String,
 }
 
@@ -148,6 +155,7 @@ impl Default for SakumockE2eProvider {
             .with_object_storage_endpoint(transport::SAKUMOCK_E2E_OBJECT_STORAGE_ENDPOINT)
             .with_apigw_endpoint(transport::SAKUMOCK_E2E_APIGW_ENDPOINT)
             .with_monitoring_suite_endpoint(transport::SAKUMOCK_E2E_MONITORING_SUITE_ENDPOINT)
+            .with_cloudhsm_endpoint(transport::SAKUMOCK_E2E_CLOUDHSM_ENDPOINT)
             .with_networking_suite_endpoint(transport::SAKUMOCK_E2E_NETWORKING_SUITE_ENDPOINT)
     }
 }
@@ -168,6 +176,7 @@ impl<T> std::fmt::Debug for SakuraProvider<T> {
             .field("object_storage_endpoint", &self.object_storage_endpoint)
             .field("apigw_endpoint", &self.apigw_endpoint)
             .field("monitoring_suite_endpoint", &self.monitoring_suite_endpoint)
+            .field("cloudhsm_endpoint", &self.cloudhsm_endpoint)
             .field("networking_suite_endpoint", &self.networking_suite_endpoint)
             .finish_non_exhaustive()
     }
@@ -188,6 +197,7 @@ impl<T: Transport> SakuraProvider<T> {
             object_storage_endpoint: objectstorage::DEFAULT_ENDPOINT.into(),
             apigw_endpoint: apigw::DEFAULT_ENDPOINT.into(),
             monitoring_suite_endpoint: monitoring_suite::DEFAULT_ENDPOINT.into(),
+            cloudhsm_endpoint: cloudhsm::DEFAULT_ENDPOINT.into(),
             networking_suite_endpoint: networking_suite::DEFAULT_ENDPOINT.into(),
         }
     }
@@ -262,6 +272,16 @@ impl<T: Transport> SakuraProvider<T> {
 
     pub(crate) fn monitoring_suite(&self) -> monitoring_suite::Client<'_, T> {
         monitoring_suite::Client::new(&self.transport, &self.monitoring_suite_endpoint)
+    }
+
+    /// Override the CloudHSM endpoint.
+    pub fn with_cloudhsm_endpoint(mut self, endpoint: impl Into<String>) -> Self {
+        self.cloudhsm_endpoint = endpoint.into();
+        self
+    }
+
+    pub(crate) fn cloudhsm(&self) -> cloudhsm::Client<'_, T> {
+        cloudhsm::Client::new(&self.transport, &self.cloudhsm_endpoint)
     }
 
     /// Override the Networking Suite endpoint.
@@ -402,6 +422,7 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
                 monitoring_suite::ENDPOINT_ENV,
                 &mut self.monitoring_suite_endpoint,
             ),
+            (cloudhsm::ENDPOINT_ENV, &mut self.cloudhsm_endpoint),
             (
                 networking_suite::ENDPOINT_ENV,
                 &mut self.networking_suite_endpoint,
@@ -448,6 +469,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = monitoring_suite_alert::Kind::of(&id.resource_type) {
             return monitoring_suite_alert::read(self, kind, id, identifier);
+        }
+        if let Some(kind) = cloudhsm_resource::Kind::of(&id.resource_type) {
+            return cloudhsm_resource::read(self, kind, id, identifier);
         }
         if let Some(kind) = networking_suite_resource::Kind::of(&id.resource_type) {
             return networking_suite_resource::read(self, kind, id, identifier);
@@ -503,6 +527,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = monitoring_suite_alert::Kind::of(&id.resource_type) {
             return monitoring_suite_alert::create(self, kind, id, request, attempt);
+        }
+        if let Some(kind) = cloudhsm_resource::Kind::of(&id.resource_type) {
+            return cloudhsm_resource::create(self, kind, id, request, attempt);
         }
         if let Some(kind) = networking_suite_resource::Kind::of(&id.resource_type) {
             return networking_suite_resource::create(self, kind, id, request, attempt);
@@ -580,6 +607,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         if let Some(kind) = monitoring_suite_alert::Kind::of(&id.resource_type) {
             return monitoring_suite_alert::update(self, kind, id, identifier, request);
         }
+        if let Some(kind) = cloudhsm_resource::Kind::of(&id.resource_type) {
+            return cloudhsm_resource::update(self, kind, id, identifier, request);
+        }
         if let Some(kind) = networking_suite_resource::Kind::of(&id.resource_type) {
             return networking_suite_resource::update(self, kind, id, identifier, request);
         }
@@ -644,6 +674,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = monitoring_suite_alert::Kind::of(&id.resource_type) {
             return monitoring_suite_alert::delete(self, kind, identifier);
+        }
+        if let Some(kind) = cloudhsm_resource::Kind::of(&id.resource_type) {
+            return cloudhsm_resource::delete(self, kind, identifier);
         }
         if let Some(kind) = networking_suite_resource::Kind::of(&id.resource_type) {
             return networking_suite_resource::delete(self, kind, identifier);

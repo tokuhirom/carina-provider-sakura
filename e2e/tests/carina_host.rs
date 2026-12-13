@@ -498,6 +498,10 @@ async fn resources_through_carina_host() {
         "monitoring_suite.TraceStorage",
         "monitoring_suite.LogRouting",
         "monitoring_suite.MetricRouting",
+        "cloudhsm.CloudHSM",
+        "cloudhsm.Client",
+        "cloudhsm.License",
+        "cloudhsm.Peer",
     ] {
         assert!(
             host.schemas
@@ -521,6 +525,7 @@ async fn resources_through_carina_host() {
     apigw(&host).await;
     monitoring_suite(&host).await;
     networking_suite(&host).await;
+    cloudhsm(&host).await;
     authentication_used_the_provider_block_token();
 }
 
@@ -1518,6 +1523,71 @@ async fn networking_suite(host: &Host) {
         (&address_id, &address_identifier),
         (&subnet_id, &subnet_identifier),
         (&group_id, &group_identifier),
+    ] {
+        host.delete(id, identifier).await;
+        assert!(host.read(id, identifier).await.is_none());
+    }
+}
+
+async fn cloudhsm(host: &Host) {
+    // A CloudHSM with a client certificate and a peer, and a license.
+    let hsm = resource(
+        "cloudhsm.CloudHSM",
+        "main",
+        &[
+            ("name", string("carina-e2e")),
+            ("ipv4_network_address", string("192.168.100.0")),
+            ("ipv4_prefix_length", int(24)),
+        ],
+    );
+    let hsm_id = hsm.id.clone();
+    let (hsm_identifier, created) = host.create(hsm).await;
+    assert!(attribute(&created, "cloudhsm_id").contains(hsm_identifier.as_str()));
+    let client = resource(
+        "cloudhsm.Client",
+        "app",
+        &[
+            ("cloudhsm_id", string(hsm_identifier.as_str())),
+            ("name", string("app")),
+            (
+                "certificate",
+                string(include_str!(
+                    "../../carina-provider-sakura/tests/fixtures/apigw/rsa.crt"
+                )),
+            ),
+        ],
+    );
+    let client_id = client.id.clone();
+    let (client_identifier, created) = host.create(client).await;
+    assert!(attribute(&created, "client_id").contains("Some"));
+    let peer = resource(
+        "cloudhsm.Peer",
+        "office",
+        &[
+            ("cloudhsm_id", string(hsm_identifier.as_str())),
+            ("router_id", string("113700000999")),
+            ("secret_key", secret("PAIRINGSECRETKEY")),
+        ],
+    );
+    let peer_id = peer.id.clone();
+    let (peer_identifier, created) = host.create(peer).await;
+    assert!(attribute(&created, "router_id").contains("113700000999"));
+    let license = resource(
+        "cloudhsm.License",
+        "main",
+        &[
+            ("name", string("carina-e2e")),
+            ("service_class", string("cloud/cloudhsm/license/l7")),
+        ],
+    );
+    let license_id = license.id.clone();
+    let (license_identifier, _) = host.create(license).await;
+
+    for (id, identifier) in [
+        (&peer_id, &peer_identifier),
+        (&client_id, &client_identifier),
+        (&hsm_id, &hsm_identifier),
+        (&license_id, &license_identifier),
     ] {
         host.delete(id, identifier).await;
         assert!(host.read(id, identifier).await.is_none());
