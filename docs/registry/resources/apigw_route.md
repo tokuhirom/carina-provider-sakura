@@ -48,6 +48,8 @@ let api = sakura.apigw.Route {
 | `response_buffering` | bool | no | `true` | in place |
 | `ip_restriction` | `{ restricted_by, ips }` | no | none | in place |
 | `authorized_group_ids` | unordered list of string | no | every client | in place |
+| `request_transformation` | block | no | none | in place |
+| `response_transformation` | block | no | none | in place |
 
 - `name`: letters, digits and underscores.
 - `hosts`: the service's `route_host` or the names of
@@ -63,7 +65,49 @@ let api = sakura.apigw.Route {
   [users](apigw_user.md) may call the route. Leave it out to let every
   client that passes the service's authentication call it.
 
-Request and response transformations are not supported yet.
+- `request_transformation` changes requests before they reach the
+  service. Every part is optional:
+  - `http_method`: the method to send upstream.
+  - `allow = { body = [...] }`: JSON body keys to keep; others are
+    dropped.
+  - `remove = { header_keys, query_params, body }`: names to remove.
+  - `rename = { headers, query_params, body }`: lists of
+    `{ from, to }`.
+  - `replace`, `add` (only when missing) and `append`, each
+    `{ headers, query_params, body }`: lists of `{ key, value }`.
+- `response_transformation` changes responses before they reach the
+  client:
+  - `allow = { json_keys = [...] }`: JSON body keys to keep.
+  - `remove = { if_status_code, header_keys, json_keys }`.
+  - `rename = { if_status_code, headers, json }`: lists of
+    `{ from, to }`.
+  - `replace = { if_status_code, headers, json, body }`, `add` and
+    `append` (`{ if_status_code, headers, json }`): lists of
+    `{ key, value }`; `body` replaces the whole body.
+  - `if_status_code` limits a change to those status codes.
+
+  Leave out parts you do not use rather than writing empty lists: the
+  provider reads empty parts back as absent.
+
+```crn
+let users = sakura.apigw.Route {
+  service_id = '3f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b'
+  name       = 'users'
+  path       = '/users'
+
+  request_transformation = {
+    remove = { header_keys = ['X-Debug'] }
+    add    = { headers = [{ key = 'X-From', value = 'gateway' }] }
+  }
+
+  response_transformation = {
+    replace = {
+      if_status_code = [500]
+      body           = '{"error":"internal"}'
+    }
+  }
+}
+```
 
 ## Attributes
 
@@ -75,8 +119,11 @@ Request and response transformations are not supported yet.
 
 ## Lifecycle
 
-- **Update** replaces the whole configuration. A change to
-  `authorized_group_ids` alone only updates the route's authorization.
+- **Update** replaces the whole configuration. Changes to
+  `authorized_group_ids`, `request_transformation` and
+  `response_transformation` are sent with their own calls; a change to
+  only those leaves the rest of the route alone. Removing a
+  transformation clears it.
 - **Delete** removes the route; one that is already gone counts as
   deleted.
 - If the create request times out, the provider adopts the route only

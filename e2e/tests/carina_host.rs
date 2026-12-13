@@ -1574,11 +1574,16 @@ async fn apigw(host: &Host) {
             ("name", string("api")),
             ("path", string("/api")),
             ("methods", strings(&["GET"])),
+            (
+                "request_transformation",
+                block(&[("remove", block(&[("header_keys", strings(&["X-Debug"]))]))]),
+            ),
         ],
     );
     let route_id = route.id.clone();
     let (route_identifier, created) = host.create(route).await;
     assert!(attribute(&created, "methods").contains("GET"));
+    assert!(attribute(&created, "request_transformation").contains("X-Debug"));
 
     // A group, a user in it with Basic credentials, and a route only the
     // group may call. The password goes through secret(...) and is never
@@ -1665,7 +1670,54 @@ async fn apigw(host: &Host) {
     let (domain_identifier, created) = host.create(domain).await;
     assert!(attribute(&created, "certificate_name").contains("api-cert"));
 
+    // OIDC settings (the client secret is write-only) and a service that
+    // authenticates with them.
+    let oidc = resource(
+        "apigw.Oidc",
+        "idp",
+        &[
+            ("name", string("idp")),
+            ("authentication_methods", strings(&["accessToken"])),
+            ("issuer", string("https://login.example.com")),
+            ("client_id", string("carina-e2e")),
+            ("client_secret", secret("e2e-client-secret")),
+        ],
+    );
+    let oidc_id = oidc.id.clone();
+    let (oidc_identifier, created) = host.create(oidc).await;
+    assert!(!attribute(&created, "client_secret").contains("e2e-client-secret"));
+    // A subscription serves one service.
+    let internal_plan = resource(
+        "apigw.Subscription",
+        "internal",
+        &[
+            ("name", string("carina-e2e-internal")),
+            ("plan_id", string("5878785c-2f94-5539-80af-e293470d6435")),
+        ],
+    );
+    let internal_plan_id = internal_plan.id.clone();
+    let (internal_plan_identifier, _) = host.create(internal_plan).await;
+    let internal = resource(
+        "apigw.Service",
+        "internal",
+        &[
+            ("subscription_id", string(internal_plan_identifier.as_str())),
+            ("name", string("internal")),
+            ("protocol", string("https")),
+            ("host", string("internal.example.com")),
+            ("port", int(443)),
+            ("authentication", string("oidc")),
+            ("oidc_id", string(oidc_identifier.as_str())),
+        ],
+    );
+    let internal_id = internal.id.clone();
+    let (internal_identifier, created) = host.create(internal).await;
+    assert!(attribute(&created, "oidc_id").contains(oidc_identifier.as_str()));
+
     for (id, identifier) in [
+        (&internal_id, &internal_identifier),
+        (&internal_plan_id, &internal_plan_identifier),
+        (&oidc_id, &oidc_identifier),
         (&domain_id, &domain_identifier),
         (&cert_id, &cert_identifier),
         (&private_id, &private_identifier),
