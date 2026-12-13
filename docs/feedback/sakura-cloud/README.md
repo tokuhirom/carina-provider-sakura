@@ -33,6 +33,7 @@
 | [すべての仕様にサービスプリンシパル（Bearer）認証を記載する](#bearer-auth) | すべて | P1 |
 | [作成を冪等にする](#idempotent-create) | セキュリティコントロール、`/commonserviceitem`、IAM | P1 |
 | [契約作成のレスポンスで作成した契約を返す](apigw.md#apigw-subscription-response) | API ゲートウェイ | P1 |
+| [ユーザーの認証情報を丸ごと置き換えられるようにする](apigw.md#apigw-replace-credentials) | API ゲートウェイ | P2 |
 | [シークレットの「新規作成のみ」の書き込み](kms-secret-manager.md#secret-create-only) | シークレットマネージャ | P1 |
 | [IAM ポリシーのバインディング単位の更新、または同時更新の制御](iam.md#iam-policy-bindings) | IAM | P1 |
 | [イベントバスでサービスプリンシパルの認証情報を使えるようにする](eventbus.md#eventbus-sp-credentials) | イベントバス | P1 |

@@ -1,5 +1,6 @@
-# API Gateway: a subscription, a backend service with CORS, and a route
-# that only one address may call.
+# API Gateway: a subscription, a backend service with CORS, a route that
+# only one address may call, and a route that only one group's users may
+# call.
 #
 # Build the provider with `mise run wasm` and fix the `source` path.
 # Look up plan IDs in the control panel.
@@ -21,6 +22,8 @@ let backend = sakura.apigw.Service {
   protocol        = 'https'
   host            = 'backend.example.com'
   port            = 443
+  # Clients authenticate as users with Basic credentials.
+  authentication  = 'basic'
 
   cors_config = {
     access_control_allow_origins = 'https://example.com'
@@ -37,4 +40,27 @@ let api = sakura.apigw.Route {
     restricted_by = 'allowIps'
     ips           = ['192.0.2.10']
   }
+}
+
+let readers = sakura.apigw.Group {
+  name = 'readers'
+}
+
+let alice = sakura.apigw.User {
+  name      = 'alice'
+  group_ids = [readers.group_id]
+
+  authentication = {
+    basic_auth = {
+      username = 'alice'
+      password = secret(env('ALICE_PASSWORD'))
+    }
+  }
+}
+
+let reports = sakura.apigw.Route {
+  service_id           = backend.service_id
+  name                 = 'reports'
+  path                 = '/reports'
+  authorized_group_ids = [readers.group_id]
 }

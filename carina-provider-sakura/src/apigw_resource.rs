@@ -25,7 +25,7 @@ use crate::apigw::types::{RouteDetail, ServiceDetail, ServiceDetailRequest, Subs
 use crate::attrs::{Attrs, invalid, persisted, request};
 use crate::errors::provider_error;
 use crate::openapi_runtime::ApiError;
-use crate::schema::{APIGW_ROUTE, APIGW_SERVICE, APIGW_SUBSCRIPTION};
+use crate::schema::{APIGW_GROUP, APIGW_ROUTE, APIGW_SERVICE, APIGW_SUBSCRIPTION, APIGW_USER};
 use crate::transport::Transport;
 use carina_plugin_sdk::types::*;
 use carina_plugin_sdk::{CreateAttempt, CreateStep, CreateVerdict, DeleteOutcome, Never, Sent};
@@ -39,7 +39,13 @@ pub(crate) enum Kind {
     Subscription,
     Service,
     Route,
+    Group,
+    User,
 }
+
+/// User attributes sent with the user itself (not its groups or
+/// credentials).
+const USER_FIELDS: &[&str] = &["name", "custom_id", "tags", "ip_restriction"];
 
 /// Service attributes sent as they are (snake_case to camelCase).
 const SERVICE_FIELDS: &[&str] = &[
@@ -79,6 +85,8 @@ impl Kind {
             APIGW_SUBSCRIPTION => Some(Self::Subscription),
             APIGW_SERVICE => Some(Self::Service),
             APIGW_ROUTE => Some(Self::Route),
+            APIGW_GROUP => Some(Self::Group),
+            APIGW_USER => Some(Self::User),
             _ => None,
         }
     }
@@ -88,6 +96,8 @@ impl Kind {
             Self::Subscription => APIGW_SUBSCRIPTION,
             Self::Service => APIGW_SERVICE,
             Self::Route => APIGW_ROUTE,
+            Self::Group => APIGW_GROUP,
+            Self::User => APIGW_USER,
         }
     }
 
@@ -98,11 +108,22 @@ impl Kind {
             Self::Route => {
                 let mut keys = ROUTE_FIELDS.to_vec();
                 keys.push("ip_restriction");
+                keys.push(AUTHORIZED_GROUPS);
+                keys
+            }
+            Self::Group => vec!["name", "tags"],
+            Self::User => {
+                let mut keys = USER_FIELDS.to_vec();
+                keys.extend([GROUP_IDS, AUTHENTICATION]);
                 keys
             }
         }
     }
 }
+
+const AUTHORIZED_GROUPS: &str = "authorized_group_ids";
+const GROUP_IDS: &str = "group_ids";
+const AUTHENTICATION: &str = "authentication";
 
 fn error(kind: Kind, error: &ApiError) -> ProviderError {
     provider_error(kind.resource_type(), error)
@@ -350,6 +371,30 @@ fn create_subscription<T: Transport>(
 
 // -- Service and route ------------------------------------------------------------
 
+fn ip_restriction_body(attrs: &Attrs) -> Result<Option<Json>, ProviderError> {
+    Ok(match attrs.block("ip_restriction")? {
+        None => None,
+        Some(restriction) => Some(json!({
+            "protocols": "https",
+            "restrictedBy": restriction.required_string("restricted_by")?,
+            "ips": restriction.json("ips").cloned().unwrap_or(json!([])),
+        })),
+    })
+}
+
+fn observed_ip_restriction<T: Serialize>(restriction: &T) -> Result<Value, ProviderError> {
+    let json = serde_json::to_value(restriction)
+        .map_err(|e| invalid(format!("cannot read the IP restriction: {e}")))?;
+    let mut block = BTreeMap::new();
+    if let Some(by) = json.get("restrictedBy").and_then(value) {
+        block.insert("restricted_by".to_string(), by);
+    }
+    if let Some(ips) = json.get("ips").and_then(value) {
+        block.insert("ips".to_string(), ips);
+    }
+    Ok(Value::Map(block))
+}
+
 fn service_body(attrs: &Attrs) -> Map<String, Json> {
     request_object(attrs, SERVICE_FIELDS)
 }
@@ -361,15 +406,8 @@ fn route_body(attrs: &Attrs) -> Result<Map<String, Json>, ProviderError> {
     body.entry("protocols").or_insert(json!("https"));
     body.entry("methods")
         .or_insert(json!(crate::schema::APIGW_ALL_METHODS));
-    if let Some(restriction) = attrs.block("ip_restriction")? {
-        body.insert(
-            "ipRestrictionConfig".into(),
-            json!({
-                "protocols": "https",
-                "restrictedBy": restriction.required_string("restricted_by")?,
-                "ips": restriction.json("ips").cloned().unwrap_or(json!([])),
-            }),
-        );
+    if let Some(restriction) = ip_restriction_body(attrs)? {
+        body.insert("ipRestrictionConfig".into(), restriction);
     }
     Ok(body)
 }
@@ -423,16 +461,10 @@ fn route_attributes(
         map.insert("created_at".into(), string(created.to_rfc3339()));
     }
     if let Some(restriction) = &route.ip_restriction_config {
-        let json = serde_json::to_value(restriction)
-            .map_err(|e| invalid(format!("cannot read the route: {e}")))?;
-        let mut block = BTreeMap::new();
-        if let Some(by) = json.get("restrictedBy").and_then(value) {
-            block.insert("restricted_by".to_string(), by);
-        }
-        if let Some(ips) = json.get("ips").and_then(value) {
-            block.insert("ips".to_string(), ips);
-        }
-        map.insert("ip_restriction".into(), Value::Map(block));
+        map.insert(
+            "ip_restriction".into(),
+            observed_ip_restriction(restriction)?,
+        );
     }
     Ok(map)
 }
@@ -499,9 +531,10 @@ fn create_route<T: Transport>(
         let name = attrs.required_string("name")?;
         let service = uuid(&attrs.required_string("service_id")?, "service")?;
         let body: RouteDetail = request(kind.resource_type(), Json::Object(route_body(attrs)?))?;
-        Ok((name, service, body))
+        let authorized = authorized_groups(attrs)?;
+        Ok((name, service, body, authorized))
     })();
-    let (name, service, body) = match built {
+    let (name, service, body, authorized) = match built {
         Ok(built) => built,
         Err(e) => return Err(attempt.not_created(e)),
     };
@@ -526,7 +559,12 @@ fn create_route<T: Transport>(
             }),
         Err(e) => return Err(attempt.not_created(error(kind, e))),
     };
-    let result = result.map(|_| ());
+    let result = match (result, created) {
+        (Ok(_), Some(route)) if !authorized.is_empty() => {
+            put_authorization(provider, &service, &route, &authorized)
+        }
+        (result, _) => result.map(|_| ()),
+    };
     match (created, result) {
         (Some(route), result) => match applied(format!("{service}/{route}")) {
             Ok(identifier) => finish(provider, kind, id, identifier, result, attempt),
@@ -535,6 +573,457 @@ fn create_route<T: Transport>(
         (None, Err(e)) => Err(attempt.not_created(uncertain(kind, &name, &e))),
         (None, Ok(())) => Err(attempt.not_created(invalid("the created route has no ID"))),
     }
+}
+
+// -- Route authorization --------------------------------------------------------------
+
+/// `authorized_group_ids` as group IDs.
+fn authorized_groups(attrs: &Attrs) -> Result<Vec<uuid::Uuid>, ProviderError> {
+    attrs
+        .string_list(AUTHORIZED_GROUPS)?
+        .unwrap_or_default()
+        .iter()
+        .map(|id| uuid(id, "group"))
+        .collect()
+}
+
+/// Allow only `groups`, or turn the route's ACL off when it is empty.
+fn put_authorization<T: Transport>(
+    provider: &SakuraProvider<T>,
+    service: &uuid::Uuid,
+    route: &uuid::Uuid,
+    groups: &[uuid::Uuid],
+) -> Result<(), ApiError> {
+    use crate::apigw::types::{RouteAuthorization, RouteAuthorizationDetail};
+    // Build the variant directly: the request is an untagged enum whose
+    // first variant would swallow a JSON body and drop `groups`.
+    let body = if groups.is_empty() {
+        RouteAuthorizationDetail::Variant0 {
+            is_acl_enabled: false,
+        }
+    } else {
+        RouteAuthorizationDetail::Variant1 {
+            is_acl_enabled: true,
+            groups: groups
+                .iter()
+                .map(|id| RouteAuthorization {
+                    enabled: Some(true),
+                    id: Some(*id),
+                    name: None,
+                })
+                .collect(),
+        }
+    };
+    provider
+        .apigw()
+        .upsert_route_authorization(service, route, &body)
+}
+
+// -- Group and user ---------------------------------------------------------------------
+
+fn group_body(attrs: &Attrs) -> Map<String, Json> {
+    request_object(attrs, &["name", "tags"])
+}
+
+fn group_attributes(
+    group: &crate::apigw::types::Group,
+) -> Result<BTreeMap<String, Value>, ProviderError> {
+    let mut map = observed(group, &["name", "tags"])?;
+    if let Some(id) = group.id {
+        map.insert("group_id".into(), string(id.to_string()));
+    }
+    if let Some(created) = group.created_at {
+        map.insert("created_at".into(), string(created.to_rfc3339()));
+    }
+    Ok(map)
+}
+
+fn create_group<T: Transport>(
+    provider: &SakuraProvider<T>,
+    id: &ResourceId,
+    attrs: &Attrs,
+    attempt: CreateAttempt,
+) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+    let kind = Kind::Group;
+    let built = (|| {
+        let name = attrs.required_string("name")?;
+        let body = request(kind.resource_type(), Json::Object(group_body(attrs)))?;
+        Ok((name, body))
+    })();
+    let (name, body) = match built {
+        Ok(built) => built,
+        Err(e) => return Err(attempt.not_created(e)),
+    };
+    let result = provider.apigw().add_group(&body);
+    let created = match &result {
+        Ok(r) => r.apigw.group.as_ref().and_then(|g| g.id),
+        Err(e) if e.outcome_unknown() => provider.apigw().get_groups().ok().and_then(|r| {
+            let mut named = r
+                .apigw
+                .groups
+                .iter()
+                .filter(|g| g.name.as_str() == name)
+                .filter_map(|g| g.id);
+            match (named.next(), named.next()) {
+                (Some(one), None) => Some(one),
+                _ => None,
+            }
+        }),
+        Err(e) => return Err(attempt.not_created(error(kind, e))),
+    };
+    match (created, result.map(|_| ())) {
+        (Some(group), result) => match applied(group.to_string()) {
+            Ok(identifier) => finish(provider, kind, id, identifier, result, attempt),
+            Err(e) => Err(attempt.not_created(e)),
+        },
+        (None, Err(e)) => Err(attempt.not_created(uncertain(kind, &name, &e))),
+        (None, Ok(())) => Err(attempt.not_created(invalid("the created group has no ID"))),
+    }
+}
+
+fn user_body(attrs: &Attrs) -> Result<Map<String, Json>, ProviderError> {
+    let mut body = request_object(attrs, &["name", "tags"]);
+    if let Some(custom_id) = attrs.string("custom_id")? {
+        body.insert("customID".into(), json!(custom_id));
+    }
+    if let Some(restriction) = ip_restriction_body(attrs)? {
+        body.insert("ipRestrictionConfig".into(), restriction);
+    }
+    Ok(body)
+}
+
+/// The credentials request from the `authentication` block as Carina sent
+/// it (write-only values in plain text).
+fn authentication_body(authentication: &Json) -> Result<Json, ProviderError> {
+    let block = |key: &str| authentication.get(key).filter(|v| !v.is_null());
+    let field = |block: &Json, key: &str| -> Result<Json, ProviderError> {
+        block
+            .get(key)
+            .filter(|v| v.is_string())
+            .cloned()
+            .ok_or_else(|| invalid(format!("authentication: {key} is required")))
+    };
+    let mut body = Map::new();
+    if let Some(basic) = block("basic_auth") {
+        body.insert(
+            "basicAuth".into(),
+            json!({ "userName": field(basic, "username")?, "password": field(basic, "password")? }),
+        );
+    }
+    if let Some(jwt) = block("jwt") {
+        body.insert(
+            "jwt".into(),
+            json!({
+                "key": field(jwt, "key")?,
+                "secret": field(jwt, "secret")?,
+                "algorithm": field(jwt, "algorithm")?,
+            }),
+        );
+    }
+    if let Some(hmac) = block("hmac_auth") {
+        body.insert(
+            "hmacAuth".into(),
+            json!({ "userName": field(hmac, "username")?, "secret": field(hmac, "secret")? }),
+        );
+    }
+    Ok(Json::Object(body))
+}
+
+/// The credentials as observed, without their secrets.
+fn observed_authentication(
+    authentication: &crate::apigw::types::UserAuthentication,
+) -> Result<Option<Value>, ProviderError> {
+    let json = serde_json::to_value(authentication)
+        .map_err(|e| invalid(format!("cannot read the credentials: {e}")))?;
+    let mut map = BTreeMap::new();
+    let text = |block: &Json, key: &str| block.get(key).and_then(Json::as_str).map(string);
+    if let Some(basic) = json.get("basicAuth").filter(|v| v.is_object()) {
+        let mut b = BTreeMap::new();
+        if let Some(v) = text(basic, "userName") {
+            b.insert("username".to_string(), v);
+        }
+        map.insert("basic_auth".to_string(), Value::Map(b));
+    }
+    if let Some(jwt) = json.get("jwt").filter(|v| v.is_object()) {
+        let mut b = BTreeMap::new();
+        for (from, to) in [("key", "key"), ("algorithm", "algorithm")] {
+            if let Some(v) = text(jwt, from) {
+                b.insert(to.to_string(), v);
+            }
+        }
+        map.insert("jwt".to_string(), Value::Map(b));
+    }
+    if let Some(hmac) = json.get("hmacAuth").filter(|v| v.is_object()) {
+        let mut b = BTreeMap::new();
+        if let Some(v) = text(hmac, "userName") {
+            b.insert("username".to_string(), v);
+        }
+        map.insert("hmac_auth".to_string(), Value::Map(b));
+    }
+    Ok((!map.is_empty()).then_some(Value::Map(map)))
+}
+
+fn put_authentication<T: Transport>(
+    provider: &SakuraProvider<T>,
+    user: &uuid::Uuid,
+    body: Json,
+) -> Result<(), ApiError> {
+    match serde_json::from_value(body) {
+        Ok(body) => provider.apigw().upsert_user_authentication(user, &body),
+        Err(e) => Err(ApiError::Encode {
+            operation: "upsertUserAuthentication",
+            reason: e.to_string(),
+        }),
+    }
+}
+
+/// Assign or unassign groups so that the user is in exactly `desired`.
+fn put_groups<T: Transport>(
+    provider: &SakuraProvider<T>,
+    user: &uuid::Uuid,
+    current: &[uuid::Uuid],
+    desired: &[uuid::Uuid],
+) -> Result<(), ApiError> {
+    let mut changes: Vec<Json> = desired
+        .iter()
+        .filter(|id| !current.contains(id))
+        .map(|id| json!({ "id": id, "isAssigned": true }))
+        .collect();
+    changes.extend(
+        current
+            .iter()
+            .filter(|id| !desired.contains(id))
+            .map(|id| json!({ "id": id, "isAssigned": false })),
+    );
+    if changes.is_empty() {
+        return Ok(());
+    }
+    match serde_json::from_value(Json::Array(changes)) {
+        Ok(body) => provider.apigw().update_user_group(user, &body),
+        Err(e) => Err(ApiError::Encode {
+            operation: "updateUserGroup",
+            reason: e.to_string(),
+        }),
+    }
+}
+
+fn group_ids(attrs: &Attrs) -> Result<Vec<uuid::Uuid>, ProviderError> {
+    attrs
+        .string_list(GROUP_IDS)?
+        .unwrap_or_default()
+        .iter()
+        .map(|id| uuid(id, "group"))
+        .collect()
+}
+
+fn assigned_groups<T: Transport>(
+    provider: &SakuraProvider<T>,
+    user: &uuid::Uuid,
+) -> Result<Vec<uuid::Uuid>, ApiError> {
+    Ok(provider
+        .apigw()
+        .get_user_group(user)?
+        .apigw
+        .groups
+        .iter()
+        .filter(|g| g.is_assigned)
+        .map(|g| g.id)
+        .collect())
+}
+
+fn observe_user<T: Transport>(
+    provider: &SakuraProvider<T>,
+    identifier: &AppliedIdentifier,
+) -> Result<Option<BTreeMap<String, Value>>, ProviderError> {
+    let kind = Kind::User;
+    let user_id = uuid(identifier.as_str(), "user")?;
+    let user = match provider.apigw().get_user(&user_id) {
+        Ok(r) => match r.apigw.user {
+            Some(user) => user,
+            None => return Ok(None),
+        },
+        Err(e) if e.is_not_found() => return Ok(None),
+        Err(e) => return Err(error(kind, &e)),
+    };
+    let json =
+        serde_json::to_value(&user).map_err(|e| invalid(format!("cannot read the user: {e}")))?;
+    let mut map = observed(&user, &["name", "tags"])?;
+    map.insert("user_id".into(), string(user_id.to_string()));
+    if let Some(created) = user.created_at {
+        map.insert("created_at".into(), string(created.to_rfc3339()));
+    }
+    if let Some(custom_id) = json
+        .get("customID")
+        .and_then(Json::as_str)
+        .filter(|s| !s.is_empty())
+    {
+        map.insert("custom_id".into(), string(custom_id));
+    }
+    if let Some(restriction) = json.get("ipRestrictionConfig").filter(|v| v.is_object()) {
+        map.insert(
+            "ip_restriction".into(),
+            observed_ip_restriction(restriction)?,
+        );
+    }
+    let groups = assigned_groups(provider, &user_id).map_err(|e| error(kind, &e))?;
+    if !groups.is_empty() {
+        map.insert(
+            GROUP_IDS.into(),
+            Value::List(groups.iter().map(|g| string(g.to_string())).collect()),
+        );
+    }
+    let authentication = provider
+        .apigw()
+        .get_user_authentication(&user_id)
+        .map_err(|e| error(kind, &e))?
+        .apigw
+        .user_authentication;
+    if let Some(authentication) = authentication
+        && let Some(observed) = observed_authentication(&authentication)?
+    {
+        map.insert(AUTHENTICATION.into(), observed);
+    }
+    Ok(Some(map))
+}
+
+fn create_user<T: Transport>(
+    provider: &SakuraProvider<T>,
+    id: &ResourceId,
+    attrs: &Attrs,
+    attempt: CreateAttempt,
+) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
+    let kind = Kind::User;
+    let built = (|| {
+        let name = attrs.required_string("name")?;
+        let body = request(kind.resource_type(), Json::Object(user_body(attrs)?))?;
+        let groups = group_ids(attrs)?;
+        let authentication = attrs
+            .json(AUTHENTICATION)
+            .map(authentication_body)
+            .transpose()?;
+        Ok((name, body, groups, authentication))
+    })();
+    let (name, body, groups, authentication) = match built {
+        Ok(built) => built,
+        Err(e) => return Err(attempt.not_created(e)),
+    };
+    let result = provider.apigw().add_user(&body);
+    let created = match &result {
+        Ok(r) => r.apigw.user.as_ref().and_then(|u| {
+            serde_json::to_value(u).ok().and_then(|v| {
+                v.get("id")?
+                    .as_str()
+                    .and_then(|s| uuid::Uuid::parse_str(s).ok())
+            })
+        }),
+        Err(e) if e.outcome_unknown() => provider.apigw().get_users().ok().and_then(|r| {
+            let mut named = r
+                .apigw
+                .users
+                .iter()
+                .filter(|u| u.name.as_str() == name)
+                .filter_map(|u| u.id);
+            match (named.next(), named.next()) {
+                (Some(one), None) => Some(one),
+                _ => None,
+            }
+        }),
+        Err(e) => return Err(attempt.not_created(error(kind, e))),
+    };
+    let result = match (result, created) {
+        (Ok(_), Some(user)) => {
+            put_groups(provider, &user, &[], &groups).and_then(|()| match authentication {
+                Some(body) => put_authentication(provider, &user, body),
+                None => Ok(()),
+            })
+        }
+        (result, _) => result.map(|_| ()),
+    };
+    match (created, result) {
+        (Some(user), result) => match applied(user.to_string()) {
+            Ok(identifier) => finish(provider, kind, id, identifier, result, attempt),
+            Err(e) => Err(attempt.not_created(e)),
+        },
+        (None, Err(e)) => Err(attempt.not_created(uncertain(kind, &name, &e))),
+        (None, Ok(())) => Err(attempt.not_created(invalid("the created user has no ID"))),
+    }
+}
+
+fn update_user<T: Transport>(
+    provider: &SakuraProvider<T>,
+    id: &ResourceId,
+    identifier: &AppliedIdentifier,
+    request_: &UpdateRequest,
+    attrs: &Attrs,
+) -> Result<carina_plugin_sdk::UpdateOutcome<Never>, ProviderError> {
+    let kind = Kind::User;
+    let user = uuid(identifier.as_str(), "user")?;
+    let changed = |key: &str| request_.patch.ops.iter().any(|op| op.key() == key);
+    // Check every request before the first call.
+    let body: Option<crate::apigw::types::UserDetail> =
+        if USER_FIELDS.iter().any(|key| changed(key)) {
+            Some(request(
+                kind.resource_type(),
+                Json::Object(user_body(attrs)?),
+            )?)
+        } else {
+            None
+        };
+    let groups = changed(GROUP_IDS).then(|| group_ids(attrs)).transpose()?;
+    let authentication = match request_
+        .patch
+        .ops
+        .iter()
+        .find(|op| op.key() == AUTHENTICATION)
+    {
+        None => None,
+        Some(op) => match op.sent_value() {
+            None => {
+                return Err(invalid(
+                    "credentials cannot be removed from an API Gateway user; replace the user \
+                     instead",
+                ));
+            }
+            Some(sent) => {
+                let sent = serde_json::to_value(sent)
+                    .map_err(|e| invalid(format!("authentication is not representable: {e}")))?;
+                let before = Attrs::persisted(&request_.from.attributes)?;
+                if let Some(Json::Object(before)) = before.json(AUTHENTICATION) {
+                    for key in before.keys() {
+                        if sent.get(key).is_none_or(Json::is_null) {
+                            return Err(invalid(format!(
+                                "authentication.{key} cannot be removed from an API Gateway \
+                                 user; replace the user instead"
+                            )));
+                        }
+                    }
+                }
+                Some(authentication_body(&sent)?)
+            }
+        },
+    };
+    let fail = |e: ApiError| error(kind, &e);
+    if let Some(body) = body {
+        provider.apigw().update_user(&user, &body).map_err(fail)?;
+    }
+    if let Some(groups) = groups {
+        let current = assigned_groups(provider, &user).map_err(fail)?;
+        put_groups(provider, &user, &current, &groups).map_err(fail)?;
+    }
+    if let Some(body) = authentication {
+        put_authentication(provider, &user, body).map_err(fail)?;
+    }
+    let attributes = observe_user(provider, identifier)?
+        .ok_or_else(|| invalid(format!("user {} no longer exists", identifier.as_str())))?;
+    Ok(carina_plugin_sdk::UpdateOutcome::Done(
+        carina_plugin_sdk::types::UpdateOutcome::Success {
+            state: AppliedPersistedState {
+                id: id.clone(),
+                identifier: identifier.clone(),
+                attributes: persisted(attributes),
+            },
+        },
+    ))
 }
 
 // -- Operations -----------------------------------------------------------------------
@@ -561,18 +1050,40 @@ fn observe<T: Transport>(
                 Err(e) => Err(error(kind, &e)),
             }
         }
-        Kind::Route => {
-            let (service, route) = route_ids(identifier)?;
-            match provider.apigw().get_route(&service, &route) {
-                Ok(r) => r
-                    .apigw
-                    .route
-                    .as_ref()
-                    .map(|r| route_attributes(&service, r))
-                    .transpose(),
+        Kind::Group => {
+            let group = uuid(identifier.as_str(), "group")?;
+            match provider.apigw().get_group(&group) {
+                Ok(r) => r.apigw.group.as_ref().map(group_attributes).transpose(),
                 Err(e) if e.is_not_found() => Ok(None),
                 Err(e) => Err(error(kind, &e)),
             }
+        }
+        Kind::User => observe_user(provider, identifier),
+        Kind::Route => {
+            let (service, route) = route_ids(identifier)?;
+            let mut map = match provider.apigw().get_route(&service, &route) {
+                Ok(r) => match r.apigw.route.as_ref() {
+                    Some(r) => route_attributes(&service, r)?,
+                    None => return Ok(None),
+                },
+                Err(e) if e.is_not_found() => return Ok(None),
+                Err(e) => return Err(error(kind, &e)),
+            };
+            let authorization = match provider.apigw().get_route_authorization(&service, &route) {
+                Ok(r) => r.apigw.route_authorization,
+                Err(e) if e.is_not_found() => return Ok(None),
+                Err(e) => return Err(error(kind, &e)),
+            };
+            let ids: Vec<Value> = authorization
+                .iter()
+                .flat_map(|a| a.groups.iter())
+                .filter(|g| g.enabled != Some(false))
+                .filter_map(|g| g.id.map(|id| string(id.to_string())))
+                .collect();
+            if !ids.is_empty() {
+                map.insert(AUTHORIZED_GROUPS.into(), Value::List(ids));
+            }
+            Ok(Some(map))
         }
     }
 }
@@ -610,6 +1121,8 @@ pub(crate) fn create<T: Transport>(
         Kind::Subscription => create_subscription(provider, id, &attrs, attempt),
         Kind::Service => create_service(provider, id, &attrs, attempt),
         Kind::Route => create_route(provider, id, &attrs, attempt),
+        Kind::Group => create_group(provider, id, &attrs, attempt),
+        Kind::User => create_user(provider, id, &attrs, attempt),
     }
 }
 
@@ -642,8 +1155,28 @@ pub(crate) fn update<T: Transport>(
             let (service, route) = route_ids(identifier)?;
             let body: RouteDetail =
                 request(kind.resource_type(), Json::Object(route_body(&attrs)?))?;
-            provider.apigw().update_route(&service, &route, &body)
+            let authorized = authorized_groups(&attrs)?;
+            let changed = |key: &str| request_.patch.ops.iter().any(|op| op.key() == key);
+            let route_changed = request_
+                .patch
+                .ops
+                .iter()
+                .any(|op| op.key() != AUTHORIZED_GROUPS);
+            let mut result = Ok(());
+            if route_changed {
+                result = provider.apigw().update_route(&service, &route, &body);
+            }
+            if result.is_ok() && changed(AUTHORIZED_GROUPS) {
+                result = put_authorization(provider, &service, &route, &authorized);
+            }
+            result
         }
+        Kind::Group => {
+            let group = uuid(identifier.as_str(), "group")?;
+            let body = request(kind.resource_type(), Json::Object(group_body(&attrs)))?;
+            provider.apigw().update_group(&group, &body)
+        }
+        Kind::User => return update_user(provider, id, identifier, &request_, &attrs),
     };
     result.map_err(|e| error(kind, &e))?;
     let attributes = observe(provider, kind, identifier)?
@@ -675,6 +1208,12 @@ pub(crate) fn delete<T: Transport>(
             let (service, route) = route_ids(identifier)?;
             provider.apigw().delete_route(&service, &route)
         }
+        Kind::Group => provider
+            .apigw()
+            .delete_group(&uuid(identifier.as_str(), "group")?),
+        Kind::User => provider
+            .apigw()
+            .delete_user(&uuid(identifier.as_str(), "user")?),
     };
     match result {
         Ok(()) => Ok(DeleteOutcome::Deleted),

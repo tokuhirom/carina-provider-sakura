@@ -488,6 +488,8 @@ async fn resources_through_carina_host() {
         "apigw.Subscription",
         "apigw.Service",
         "apigw.Route",
+        "apigw.Group",
+        "apigw.User",
     ] {
         assert!(
             host.schemas
@@ -1357,7 +1359,53 @@ async fn apigw(host: &Host) {
     let (route_identifier, created) = host.create(route).await;
     assert!(attribute(&created, "methods").contains("GET"));
 
+    // A group, a user in it with Basic credentials, and a route only the
+    // group may call. The password goes through secret(...) and is never
+    // read back.
+    let group = resource("apigw.Group", "readers", &[("name", string("readers"))]);
+    let group_id = group.id.clone();
+    let (group_identifier, _) = host.create(group).await;
+    let user = resource(
+        "apigw.User",
+        "alice",
+        &[
+            ("name", string("alice")),
+            ("group_ids", strings(&[group_identifier.as_str()])),
+            (
+                "authentication",
+                block(&[(
+                    "basic_auth",
+                    block(&[("username", string("alice")), ("password", secret("pw"))]),
+                )]),
+            ),
+        ],
+    );
+    let user_id = user.id.clone();
+    let (user_identifier, created) = host.create(user).await;
+    assert!(attribute(&created, "group_ids").contains(group_identifier.as_str()));
+    assert!(attribute(&created, "authentication").contains("alice"));
+    assert!(!attribute(&created, "authentication").contains("pw\""));
+    let private = resource(
+        "apigw.Route",
+        "private",
+        &[
+            ("service_id", string(service_identifier.as_str())),
+            ("name", string("private")),
+            ("path", string("/private")),
+            (
+                "authorized_group_ids",
+                strings(&[group_identifier.as_str()]),
+            ),
+        ],
+    );
+    let private_id = private.id.clone();
+    let (private_identifier, created) = host.create(private).await;
+    assert!(attribute(&created, "authorized_group_ids").contains(group_identifier.as_str()));
+
     for (id, identifier) in [
+        (&private_id, &private_identifier),
+        (&user_id, &user_identifier),
+        (&group_id, &group_identifier),
         (&route_id, &route_identifier),
         (&service_id, &service_identifier),
         (&subscription_id, &subscription_identifier),

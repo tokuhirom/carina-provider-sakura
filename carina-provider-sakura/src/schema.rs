@@ -1300,6 +1300,10 @@ pub(crate) const APIGW_SUBSCRIPTION: &str = "apigw.Subscription";
 pub(crate) const APIGW_SERVICE: &str = "apigw.Service";
 /// `sakura.apigw.Route`.
 pub(crate) const APIGW_ROUTE: &str = "apigw.Route";
+/// `sakura.apigw.Group`.
+pub(crate) const APIGW_GROUP: &str = "apigw.Group";
+/// `sakura.apigw.User`.
+pub(crate) const APIGW_USER: &str = "apigw.User";
 
 /// Every HTTP method, the API's default for routes and CORS.
 pub(crate) const APIGW_ALL_METHODS: [&str; 9] = [
@@ -1509,8 +1513,8 @@ pub(crate) fn apigw_service() -> ValidatedResourceSchema {
     )
 }
 
-pub(crate) fn apigw_route() -> ValidatedResourceSchema {
-    let restriction = AttributeType::struct_(
+fn apigw_ip_restriction() -> AttributeType {
+    AttributeType::struct_(
         "IpRestriction",
         vec![
             StructField::required("restricted_by", AttributeType::string())
@@ -1522,7 +1526,11 @@ pub(crate) fn apigw_route() -> ValidatedResourceSchema {
                 .with_description("IPv4 addresses")
                 .build(),
         ],
-    );
+    )
+}
+
+pub(crate) fn apigw_route() -> ValidatedResourceSchema {
+    let restriction = apigw_ip_restriction();
     expect_diagnostic(
         ResourceSchema::new(APIGW_ROUTE)
             .with_description("API Gateway route: which requests reach a service.")
@@ -1602,6 +1610,17 @@ pub(crate) fn apigw_route() -> ValidatedResourceSchema {
                     .build(),
             )
             .attribute(
+                AttributeSchema::optional(
+                    "authorized_group_ids",
+                    AttributeType::unordered_list(AttributeType::string()),
+                )
+                .with_description(
+                    "IDs of the groups (sakura.apigw.Group) whose users may call the route. \
+                     Leave it out to let every authenticated client call it",
+                )
+                .build(),
+            )
+            .attribute(
                 AttributeSchema::provider_populated("route_id", AttributeType::string())
                     .with_description("Route ID assigned by SAKURA Cloud")
                     .build(),
@@ -1609,6 +1628,134 @@ pub(crate) fn apigw_route() -> ValidatedResourceSchema {
             .attribute(
                 AttributeSchema::provider_populated("host", AttributeType::string())
                     .with_description("Host name the route is served at")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("created_at", AttributeType::string())
+                    .with_description("Creation time (RFC 3339)")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn apigw_group() -> ValidatedResourceSchema {
+    expect_diagnostic(
+        ResourceSchema::new(APIGW_GROUP)
+            .with_description(
+                "API Gateway group: users in it may call the routes that authorize it.",
+            )
+            .attribute(
+                AttributeSchema::required("name", AttributeType::string())
+                    .with_description("Group name: letters, digits and underscores")
+                    .build(),
+            )
+            .attribute(apigw_tags("group"))
+            .attribute(
+                AttributeSchema::provider_populated("group_id", AttributeType::string())
+                    .with_description("Group ID assigned by SAKURA Cloud")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("created_at", AttributeType::string())
+                    .with_description("Creation time (RFC 3339)")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn apigw_user() -> ValidatedResourceSchema {
+    let secret = |name: &str, d: &str| {
+        StructField::required(name, AttributeType::string())
+            .write_only()
+            .with_description(format!("{d}. Never read back. Write it with secret(...)"))
+            .build()
+    };
+    let basic = AttributeType::struct_(
+        "BasicAuth",
+        vec![
+            StructField::required("username", AttributeType::string())
+                .with_description("User name for Basic authentication")
+                .build(),
+            secret("password", "Password for Basic authentication"),
+        ],
+    );
+    let jwt = AttributeType::struct_(
+        "Jwt",
+        vec![
+            StructField::required("key", AttributeType::string())
+                .with_description("Key that identifies the JWT credential")
+                .build(),
+            secret("secret", "Secret the tokens are signed with"),
+            StructField::required("algorithm", AttributeType::string())
+                .with_description("Signing algorithm: HS256, HS384 or HS512")
+                .build(),
+        ],
+    );
+    let hmac = AttributeType::struct_(
+        "HmacAuth",
+        vec![
+            StructField::required("username", AttributeType::string())
+                .with_description("User name for HMAC authentication")
+                .build(),
+            secret("secret", "Secret for HMAC signatures"),
+        ],
+    );
+    let authentication = AttributeType::struct_(
+        "Authentication",
+        vec![
+            StructField::optional("basic_auth", basic)
+                .with_description("Basic authentication credentials")
+                .build(),
+            StructField::optional("jwt", jwt)
+                .with_description("JWT credentials")
+                .build(),
+            StructField::optional("hmac_auth", hmac)
+                .with_description("HMAC credentials")
+                .build(),
+        ],
+    );
+    expect_diagnostic(
+        ResourceSchema::new(APIGW_USER)
+            .with_description("API Gateway user: a client that calls routes, with credentials.")
+            .attribute(
+                AttributeSchema::required("name", AttributeType::string())
+                    .with_description("User name: letters, digits and underscores")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("custom_id", AttributeType::string())
+                    .with_description("Your own identifier for the user")
+                    .build(),
+            )
+            .attribute(apigw_tags("user"))
+            .attribute(
+                AttributeSchema::optional("ip_restriction", apigw_ip_restriction())
+                    .with_description("Source address restriction. Leave it out for none")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional(
+                    "group_ids",
+                    AttributeType::unordered_list(AttributeType::string()),
+                )
+                .with_description("IDs of the groups (sakura.apigw.Group) the user is in")
+                .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("authentication", authentication)
+                    .with_description(
+                        "Credentials the user calls routes with. Credentials can be added or \
+                         changed but not removed; replace the user to remove them",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("user_id", AttributeType::string())
+                    .with_description("User ID assigned by SAKURA Cloud")
                     .build(),
             )
             .attribute(

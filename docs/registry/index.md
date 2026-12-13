@@ -81,6 +81,8 @@ API Gateway publishes backends as managed HTTP APIs.
 | [sakura.apigw.Subscription](resources/apigw_subscription.md) | A subscription to a plan |
 | [sakura.apigw.Service](resources/apigw_service.md) | A backend and its CORS settings |
 | [sakura.apigw.Route](resources/apigw_route.md) | Which requests reach a service |
+| [sakura.apigw.Group](resources/apigw_group.md) | Users that may call a route |
+| [sakura.apigw.User](resources/apigw_user.md) | A client, its credentials and groups |
 
 ## Installing
 
