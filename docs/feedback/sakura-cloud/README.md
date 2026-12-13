@@ -13,6 +13,7 @@
 | [eventbus.md](eventbus.md) | イベントバス |
 | [iam.md](iam.md) | IAM |
 | [object-storage.md](object-storage.md) | オブジェクトストレージ |
+| [apprun-shared.md](apprun-shared.md) | AppRun 共用型 |
 | [tooling.md](tooling.md) | sakumock、sacloud/guide、sacloud-sdk-go |
 
 各ファイルは 2 部構成です。
@@ -46,9 +47,10 @@
 | [フィールドの型を 1 つにし、送受信で揃える](#one-type-per-field) | イベントバス、`/commonserviceitem`、IAM | P2 |
 | [「すべて」の表現を 1 つに決める](security-control.md#canonical-all) | セキュリティコントロール | P2 |
 | [判別子付きの union にする](#discriminated-unions) | セキュリティコントロール、シンプル通知 | P3 |
-| [妥当で一貫したスキーマにする](#valid-schemas) | IAM、KMS、シークレットマネージャ、エラー | P3 |
+| [妥当で一貫したスキーマにする](#valid-schemas) | IAM、KMS、シークレットマネージャ、AppRun 共用型、エラー | P3 |
 | [バージョン管理された、OpenAPI のバージョンを揃えた仕様の配布](#spec-distribution) | すべて | P3 |
 | [フェデレーション API とサイト API の使い分けを機械可読にする](object-storage.md#object-storage-bases) | オブジェクトストレージ | P3 |
+| [vCPU とメモリの組み合わせを機械可読にする](apprun-shared.md#apprun-cpu-memory) | AppRun 共用型 | P3 |
 | [sakumock で Bearer トークンを受け付ける](tooling.md#sakumock-bearer) | sakumock | P3 |
 
 ## 複数の API にまたがる提案
@@ -168,6 +170,7 @@
 - セキュリティコントロールで RFC 7807 の `title` と `detail` の役割が逆になっている。
 - `/cloud/1.1` だけ別のエラー形式を使っている。
 - `page_size` の上限が書かれていない。
+- AppRun 共用型のスキーマ名が、生成器がネストした型に付ける名前と衝突し、生成器固有の `x-go-name` でしか回避できない。
 - プロジェクト作成のリクエストは `parent_folder_id: null` を受け付けないのに、移動のリクエストでは最上位を `null` で表す。
 
 **IaC への影響**：生成器ごとに手元でのパッチが必要になり（このリポジトリの `xtask/src/codegen.rs` にもいくつかあります）、レスポンスが検証に通らないこともあります。
