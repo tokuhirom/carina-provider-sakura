@@ -69,6 +69,26 @@ Entries are dated (JST).
   It is not documented whether other zones are valid or whether the
   activation is per project or per zone.
 
+- **No idempotency key for creates (2026-12-13).** `POST
+  /automated_actions` has no client token or `Idempotency-Key`. When a
+  create times out, a client cannot tell whether the action exists, and
+  names are not unique, so retrying can register duplicates against the
+  `automatedActionLimit`. The provider can only list actions and adopt
+  an exact match. An idempotency key (or unique names) would make this
+  safe.
+- **Rule parameters depend on the rule, but only via an untagged union
+  (2026-12-13).** `EvaluationRule.rule` is a `oneOf` of 14 schemas
+  distinguished only by a one-value `evaluationRuleId` enum, with no
+  `discriminator`. `addon-threat-detections` and
+  `addon-vulnerability-detections` take no `parameter` at all, which is
+  visible only by reading each member. A `discriminator` mapping, and a
+  sentence per rule saying which parameters apply, would let generators
+  and users get this right without trial and error.
+- **The rules' IAM requirements are only discoverable at runtime
+  (2026-12-13).** `iamRolesRequired` is returned by `GET`, but the spec
+  and docs do not list the roles per rule, so a user cannot prepare the
+  service principal before applying.
+
 ## Error responses
 
 - **`title` and `detail` are swapped relative to RFC 7807 (2026-12-13).**

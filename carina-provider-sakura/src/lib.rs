@@ -1,11 +1,14 @@
 //! SAKURA Cloud provider for Carina.
 //!
-//! The first resources wrap the Security Control API. See `docs/design.md`.
+//! The resources wrap the Security Control API. See `docs/design.md`.
 
 #![allow(clippy::result_large_err)]
 
 mod activation;
+mod attrs;
+mod automated_action;
 mod errors;
+mod evaluation_rule;
 mod generated;
 pub mod openapi_runtime;
 mod schema;
@@ -30,7 +33,11 @@ pub const PROVIDER_NAME: &str = "sakura";
 
 /// Return the validated resource schemas exported by the provider.
 pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
-    vec![schema::activation()]
+    vec![
+        schema::activation(),
+        schema::evaluation_rule(),
+        schema::automated_action(),
+    ]
 }
 
 /// The SAKURA Cloud provider over a [`Transport`].
@@ -132,6 +139,8 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
     ) -> Result<ReadOutcome, ProviderError> {
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::read(self, id, identifier),
+            schema::EVALUATION_RULE => evaluation_rule::read(self, id, identifier),
+            schema::AUTOMATED_ACTION => automated_action::read(self, id, identifier),
             other => Err(unknown_resource_type(other)),
         }
     }
@@ -151,6 +160,8 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
     ) -> Result<CreateStep<Never>, CreateVerdict<Never>> {
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::create(self, id, request, attempt),
+            schema::EVALUATION_RULE => evaluation_rule::create(self, id, request, attempt),
+            schema::AUTOMATED_ACTION => automated_action::create(self, id, request, attempt),
             other => Err(attempt.not_created(unknown_resource_type(other))),
         }
     }
@@ -187,6 +198,8 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
     ) -> Result<UpdateOutcome<Never>, ProviderError> {
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::update(self, id, identifier, request),
+            schema::EVALUATION_RULE => evaluation_rule::update(self, id, identifier, request),
+            schema::AUTOMATED_ACTION => automated_action::update(self, id, identifier, request),
             other => Err(unknown_resource_type(other)),
         }
     }
@@ -210,6 +223,8 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
     ) -> Result<DeleteOutcome<Never>, ProviderError> {
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::delete(self, id, identifier, request),
+            schema::EVALUATION_RULE => evaluation_rule::delete(self, id, identifier, request),
+            schema::AUTOMATED_ACTION => automated_action::delete(self, id, identifier, request),
             other => Err(unknown_resource_type(other)),
         }
     }

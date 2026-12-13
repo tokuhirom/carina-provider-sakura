@@ -1,9 +1,11 @@
 //! Resource schemas.
 
+use crate::automated_action::{SIMPLE_NOTIFICATION, WORKFLOW};
 use carina_plugin_sdk::core::provider_text::ProviderDiagnostic;
 use carina_plugin_sdk::core::resource::{ConcreteValue, Value};
 use carina_plugin_sdk::core::schema::{
-    AttributeSchema, AttributeType, ResourceSchema, ValidatedResourceSchema,
+    AttributeSchema, AttributeType, FieldGroup, FieldGroupKind, ResourceSchema, StructField,
+    TypeIdentity, ValidatedResourceSchema,
 };
 use carina_plugin_sdk::expect_diagnostic;
 
@@ -40,6 +42,192 @@ pub(crate) fn activation() -> ValidatedResourceSchema {
                     .build(),
             )
             .default_prevent_destroy()
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+/// `sakura.security_control.EvaluationRule`.
+pub(crate) const EVALUATION_RULE: &str = "security_control.EvaluationRule";
+
+/// `sakura.security_control.AutomatedAction`.
+pub(crate) const AUTOMATED_ACTION: &str = "security_control.AutomatedAction";
+
+fn string_list() -> AttributeType {
+    AttributeType::list(AttributeType::string())
+}
+
+pub(crate) fn evaluation_rule() -> ValidatedResourceSchema {
+    let rule_id = AttributeType::enum_(
+        TypeIdentity::new(
+            Some("sakura"),
+            ["security_control", "EvaluationRule"],
+            "EvaluationRuleId",
+        ),
+        Some(
+            crate::evaluation_rule::RULE_IDS
+                .iter()
+                .map(|id| id.to_string())
+                .collect(),
+        ),
+        Vec::new(),
+        None,
+        None,
+    );
+    expect_diagnostic(
+        ResourceSchema::new(EVALUATION_RULE)
+            .with_description(
+                "Configuration of one Security Control evaluation rule. SAKURA Cloud defines \
+                 the rules; they cannot be created or removed. Creating this resource writes \
+                 the configuration, and deleting it disables the rule.",
+            )
+            .attribute(
+                AttributeSchema::required("evaluation_rule_id", rule_id)
+                    .create_only()
+                    .with_description("ID of the evaluation rule, for example server-no-public-ip")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("is_enabled", AttributeType::bool())
+                    .with_description("Whether the rule is evaluated")
+                    .with_default(Value::Concrete(ConcreteValue::Bool(true)))
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("service_principal_id", AttributeType::string())
+                    .with_description(
+                        "ID of the service principal used to read the evaluated resources",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("zones", string_list())
+                    .with_description(
+                        "Zones to evaluate, for zoned rules. Omit to evaluate every zone",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("sites", string_list())
+                    .with_description(
+                        "Object storage sites to evaluate, for \
+                         objectstorage-bucket-encryption-enabled. Omit to evaluate every site",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("description", AttributeType::string())
+                    .with_description("Description of the rule")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("iam_roles_required", string_list())
+                    .with_description("IAM roles the service principal needs for the rule")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn automated_action() -> ValidatedResourceSchema {
+    let simple_notification = AttributeType::struct_(
+        "SimpleNotification",
+        vec![
+            StructField::required("service_principal_id", AttributeType::string())
+                .with_description(
+                    "ID of a service principal with the create/delete role, used to send \
+                     the notification",
+                )
+                .build(),
+            StructField::required("notification_group_id", AttributeType::string())
+                .with_description("ID of the simple notification group to notify")
+                .build(),
+        ],
+    );
+    let workflow = AttributeType::struct_(
+        "Workflow",
+        vec![
+            StructField::required("service_principal_id", AttributeType::string())
+                .with_description(
+                    "ID of a service principal with the workflow role, used to run the workflow",
+                )
+                .build(),
+            StructField::required("workflow_id", AttributeType::string())
+                .with_description("ID of the workflow to run")
+                .build(),
+            StructField::optional("args", AttributeType::string())
+                .with_description(
+                    "Arguments passed to the workflow, as a JSON string. Required when the \
+                     workflow takes arguments",
+                )
+                .build(),
+            StructField::optional("name", AttributeType::string())
+                .with_description("Name of the workflow execution")
+                .build(),
+            StructField::optional("revision_id", AttributeType::int())
+                .with_description("Workflow revision to run. Defaults to the latest revision")
+                .build(),
+            StructField::optional("revision_alias", AttributeType::string())
+                .with_description(
+                    "Alias of the workflow revision to run. Defaults to the latest revision",
+                )
+                .build(),
+        ],
+    );
+    expect_diagnostic(
+        ResourceSchema::new(AUTOMATED_ACTION)
+            .with_description(
+                "Security Control automated action: a notification or workflow run triggered \
+                 by findings that match a CEL condition.",
+            )
+            .attribute(
+                AttributeSchema::required("name", AttributeType::string())
+                    .with_description("Name of the automated action")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("description", AttributeType::string())
+                    .with_description("Description of the automated action")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("execution_condition", AttributeType::string())
+                    .with_description(
+                        "CEL expression over a finding. The action runs only when it is true",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("is_enabled", AttributeType::bool())
+                    .with_description("Whether the automated action runs")
+                    .with_default(Value::Concrete(ConcreteValue::Bool(true)))
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional(SIMPLE_NOTIFICATION, simple_notification)
+                    .with_description("Send a simple notification")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional(WORKFLOW, workflow)
+                    .with_description("Run a workflow")
+                    .build(),
+            )
+            .field_group(
+                FieldGroup::new(FieldGroupKind::ExactlyOne, [SIMPLE_NOTIFICATION, WORKFLOW])
+                    .expect("two distinct fields"),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("automated_action_id", AttributeType::string())
+                    .with_description("ID assigned by SAKURA Cloud")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("created_at", AttributeType::string())
+                    .with_description("Creation time (RFC 3339)")
+                    .build(),
+            )
             .validate()
             .map_err(ProviderDiagnostic::new),
     )

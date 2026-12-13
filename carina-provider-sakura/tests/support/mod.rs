@@ -1,6 +1,6 @@
 //! Shared harness for tests that run against a local sakumock.
 //!
-//! The harness starts `sakumock security-control` on a free loopback port
+//! The harness starts a sakumock service on a free loopback port
 //! and supplies a [`Transport`] that signs requests with sakumock's dummy
 //! credentials, the role the Carina host plays in production.
 //!
@@ -22,15 +22,23 @@ use std::time::{Duration, Instant};
 const ACCESS_TOKEN: &str = "sakumock-access-token";
 const ACCESS_TOKEN_SECRET: &str = "sakumock-access-token-secret";
 
-/// A running `sakumock security-control` process.
+/// A running sakumock service process.
 pub struct Sakumock {
     child: Child,
     addr: SocketAddr,
 }
 
 impl Sakumock {
-    /// Start sakumock, or return `None` when it is unavailable and not required.
+    /// Start `sakumock security-control`, or return `None` when sakumock is
+    /// unavailable and not required.
     pub fn start() -> Option<Self> {
+        Self::start_service("security-control")
+    }
+
+    /// Start one sakumock service (its subcommand name, for example
+    /// `security-control`), or return `None` when sakumock is unavailable
+    /// and not required.
+    pub fn start_service(service: &str) -> Option<Self> {
         let Some(binary) = binary() else {
             if std::env::var("SAKUMOCK_REQUIRED").as_deref() == Ok("1") {
                 panic!("SAKUMOCK_REQUIRED=1 but no sakumock binary was found");
@@ -40,7 +48,7 @@ impl Sakumock {
         };
         let addr = free_port();
         let child = Command::new(binary)
-            .args(["security-control", "--addr", &addr.to_string()])
+            .args([service, "--addr", &addr.to_string()])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()

@@ -1,0 +1,34 @@
+# Security Control for one project: turn it on, enable two evaluation
+# rules, and notify a group about every finding.
+#
+# Replace the IDs with ones from your project, build the provider with
+# `mise run wasm`, and fix the `source` path.
+
+provider sakura {
+  source = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
+}
+
+let activation = sakura.security_control.Activation {
+  service_principal_id = '113700000000'
+}
+
+let no_public_servers = sakura.security_control.EvaluationRule {
+  evaluation_rule_id   = 'server-no-public-ip'
+  service_principal_id = activation.service_principal_id
+  zones                = ['is1a', 'tk1a']
+}
+
+let disk_encryption = sakura.security_control.EvaluationRule {
+  evaluation_rule_id   = 'disk-encryption-enabled'
+  service_principal_id = activation.service_principal_id
+}
+
+let notify = sakura.security_control.AutomatedAction {
+  name                = 'notify-security-team'
+  execution_condition = 'true'
+
+  simple_notification = {
+    service_principal_id  = activation.service_principal_id
+    notification_group_id = '113700000001'
+  }
+}
