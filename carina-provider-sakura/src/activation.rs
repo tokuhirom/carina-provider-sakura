@@ -6,7 +6,7 @@
 
 use crate::errors::provider_error;
 use crate::schema::ACTIVATION;
-use crate::security_control::model::{
+use crate::security_control::types::{
     ActivationCreateInput, ActivationOutput, ActivationUpdateInput,
 };
 use crate::transport::Transport;

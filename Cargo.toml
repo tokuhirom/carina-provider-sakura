@@ -1,5 +1,5 @@
 [workspace]
-members = ["carina-provider-sakura"]
+members = ["carina-provider-sakura", "xtask"]
 default-members = ["carina-provider-sakura"]
 resolver = "3"
 

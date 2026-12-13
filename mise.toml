@@ -34,10 +34,26 @@ run = "cargo build --locked -p carina-provider-sakura --target wasm32-wasip2 --r
 description = "Run sakumock (all services on 127.0.0.1:18000) for manual testing"
 run = "sakumock all"
 
+[tasks.codegen-check]
+description = "Fail if the generated API clients are stale"
+depends = ["codegen"]
+run = """
+status=$(git status --porcelain -- carina-provider-sakura/src/generated)
+if [ -n "$status" ]; then
+  echo "$status"
+  echo "Generated clients are stale: run 'mise run codegen' and commit the result." >&2
+  exit 1
+fi
+"""
+
 [tasks.ci]
 description = "Run every check CI runs"
-depends = ["lint", "test", "wasm"]
+depends = ["lint", "test", "wasm", "codegen-check"]
 
 [tasks.lock]
 description = "Refresh mise.lock (all platforms)"
 run = "mise lock"
+
+[tasks.codegen]
+description = "Regenerate API clients in carina-provider-sakura/src/generated from openapi/"
+run = "cargo run --locked -p xtask -- codegen"

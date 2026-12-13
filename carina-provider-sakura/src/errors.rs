@@ -1,7 +1,7 @@
 //! Mapping API failures to Carina provider errors.
 
 use crate::PROVIDER_NAME;
-use crate::security_control::client::ApiError;
+use crate::openapi_runtime::ApiError;
 use crate::transport::TransportError;
 use carina_plugin_sdk::core::provider_text::Retryability;
 use carina_plugin_sdk::types::ProviderError;
