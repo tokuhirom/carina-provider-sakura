@@ -19,9 +19,10 @@
 //! - Not zoned: the API is served from `is1a` only and the queue is used
 //!   from the SimpleMQ data plane endpoint.
 //! - The queue's data-plane API key is not managed. `rotate-apikey`
-//!   returns the key in its response, and how a provider should hand a
-//!   server-generated secret to Carina without persisting it is still
-//!   open, so the key is left to the control panel for now.
+//!   returns the key in its response, and Carina stores provider-populated
+//!   values in plain text in state, so users issue the key with
+//!   `skr simplemq-api rotate-api-key` instead (see the registry page and
+//!   docs/feedback/carina.md).
 
 use crate::SakuraProvider;
 use crate::attrs::{Attrs, check_patch_keys, invalid, persisted, put_some};

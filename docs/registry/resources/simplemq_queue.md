@@ -57,10 +57,18 @@ Removing `description` or `tags` from the configuration clears them.
 - **Delete** removes the queue and **discards every message in it**. A
   queue that is already gone counts as deleted.
 - **API keys are not managed.** A queue needs an API key before
-  applications can use it. Issue it in the control panel or with the
-  SimpleMQ API after the queue is created. The provider does not issue
-  keys yet, because the API returns the key as a secret and the
-  provider has no safe place to put it.
+  applications can use it. After `apply`, issue one with the
+  [skr](https://github.com/sacloud/skr) CLI, which authenticates with
+  a service principal key like this provider:
+
+  ```bash
+  skr simplemq-api rotate-api-key <queue_id> > simplemq.key
+  ```
+
+  Each run invalidates the previous key and prints a new one, so store
+  it in your secret manager rather than re-running it. The provider
+  does not issue keys, because Carina would store a key returned by the
+  provider in plain text in its state file.
 
 ## Import
 

@@ -261,7 +261,8 @@ pub(crate) fn simplemq_queue() -> ValidatedResourceSchema {
             .with_description(
                 "SimpleMQ message queue. Deleting it discards the messages in it. Send and \
                  receive messages through the SimpleMQ API with an API key issued for the \
-                 queue; the provider does not manage that key.",
+                 queue (`skr simplemq-api rotate-api-key`); the provider does not manage that \
+                 key.",
             )
             .attribute(
                 AttributeSchema::required("name", AttributeType::string())
