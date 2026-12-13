@@ -83,6 +83,7 @@ to relay.
 | Secret Manager   | `https://secure.sakura.ad.jp/cloud/zone/tk1a/api/cloud/1.1`           | `SAKURA_ENDPOINTS_SECRETMANAGER`    |
 | Simple Notification | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/cloud/1.1`        | `SAKURA_ENDPOINTS_SIMPLE_NOTIFICATION` |
 | EventBus         | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/cloud/1.1`           | `SAKURA_ENDPOINTS_EVENTBUS`         |
+| IAM              | `https://secure.sakura.ad.jp/cloud/api/iam/1.0`                       | `SAKURA_ENDPOINTS_IAM`              |
 
 KMS and Secret Manager use `tk1a`, the endpoint sacloud-sdk-go and the
 Terraform provider use, rather than the first server of their specs

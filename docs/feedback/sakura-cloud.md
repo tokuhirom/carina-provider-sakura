@@ -242,6 +242,48 @@ Entries are dated (JST).
   omitting `Tags` keeps or clears them matters. The spec does not say;
   the provider always sends the list (`[]` to clear).
 
+## IAM (`/cloud/api/iam/1.0`)
+
+References are to `iam/openapi/openapi.yaml` of sakumock v0.17.0, vendored
+as `openapi/iam-api.yaml`.
+
+- **`Folder` requires a property it never declares (2026-12-13).** The
+  `Folder` schema lists `type` under `required` but has no `type`
+  property, and the API (as modelled by sakumock) does not send one. A
+  generator treats it as a required field of unknown shape and rejects
+  every folder response. Our generator now drops required names that an
+  object does not declare (`xtask/src/codegen.rs`, `normalize_schema`).
+- **`default: null` on nullable fields (2026-12-13).** `Folder.parent_id`
+  and the create body's `parent_id` say `nullable: true, default: null`.
+  JSON Schema tools (typify) reject a default that is not of the
+  declared type before nullability is applied; the default adds nothing
+  over nullable. We drop null defaults.
+- **The project create body rejects a null parent (2026-12-13).**
+  `CreateProject.parent_folder_id` is not nullable, so a top-level
+  project must omit the field, while the move body
+  (`MoveProjects.parent_folder_id`) uses `null` for the top level and
+  folders accept `null` everywhere. One convention for "top level" would
+  be easier to drive.
+- **A project's and a folder's parent are read-only outside the move
+  APIs (2026-12-13).** `Project.parent_folder_id` is `readOnly`, and
+  `PUT /projects/{id}` and `PUT /folders/{id}` cannot change the parent:
+  callers must notice the change and call `move-projects` /
+  `move-folders` separately. Accepting the parent in `PUT` would make
+  "update to the desired state" one call.
+- **No way to read one service principal key (2026-12-13).** There is no
+  `GET /service-principals/{id}/keys/{key_id}`; the provider pages
+  through the key list to read one key.
+- **The token endpoint is the only form-encoded operation
+  (2026-12-13).** `issueServicePrincipalToken` takes
+  `application/x-www-form-urlencoded` (RFC 7523), which every other
+  operation does not. That is standard for OAuth, but a note in the spec
+  would help generators that expect JSON throughout; ours skips the
+  operation (the token exchange lives in `cmd/carina-sakura`).
+- **IDs are integers while other APIs use strings (2026-12-13).** IAM
+  IDs are JSON integers, while `/cloud/1.1` resources and most other
+  APIs return string IDs. The provider reports every ID as a string so
+  that references between services look the same.
+
 ## sakumock coverage
 
 - **The SimpleMQ control plane accepts only HTTP Basic (2026-12-13).**

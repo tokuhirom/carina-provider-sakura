@@ -474,6 +474,11 @@ async fn resources_through_carina_host() {
         "eventbus.ProcessConfiguration",
         "eventbus.Schedule",
         "eventbus.Trigger",
+        "iam.Project",
+        "iam.Folder",
+        "iam.Group",
+        "iam.ServicePrincipal",
+        "iam.ServicePrincipalKey",
     ] {
         assert!(
             host.schemas
@@ -492,6 +497,7 @@ async fn resources_through_carina_host() {
     kms_and_secretmanager(&host).await;
     simple_notification(&host).await;
     eventbus(&host).await;
+    iam(&host).await;
     authentication_used_the_provider_block_token();
 }
 
@@ -984,4 +990,113 @@ async fn eventbus(host: &Host) {
     );
     host.delete(&process_id, &process_identifier).await;
     assert!(host.read(&process_id, &process_identifier).await.is_none());
+}
+
+/// A throwaway RSA public key; sakumock stores keys verbatim.
+const IAM_PUBLIC_KEY: &str = "\\
+-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA55TLmKrkQEMbUu8Rlyx+
+Kw8DcwF6JoRaG+allI7kCpXcUlcmqmqTiPTmvwy4g3mUI2IrKjPj2qmlBXUYuF9E
+XGYYNFLNFQh8QbuHshnb/TUmiNuD906P+nqmElv6qVWy4HLyFo858qvoR7NNmKza
+aUgqqa1NCMSSGUhHFJNiwUz+81W7QoNO+k1UfSJTFmm69FpCgbyS5dQuSqCbOV+c
+AqXr8br3yVUBf9HbFqsXQkTKJ6SfeYpzsbTK46sH3GAO2XfX4gdOqRPV7GAIqH2f
+eqCwmfeo7N/qDcZQsPDxs8dkL/LFh6GyyTWbdnwTTFhfVOBKiIu5PofkDKv4D1RI
+BQIDAQAB
+-----END PUBLIC KEY-----
+";
+
+async fn iam(host: &Host) {
+    // Folder -> project in it -> service principal -> key, plus a group.
+    let folder = resource("iam.Folder", "platform", &[("name", string("platform"))]);
+    let folder_id = folder.id.clone();
+    let (folder_identifier, created) = host.create(folder).await;
+    assert!(attribute(&created, "folder_id").contains(folder_identifier.as_str()));
+
+    let project_resource = |name: &str| {
+        resource(
+            "iam.Project",
+            "app",
+            &[
+                ("code", string("carina-e2e")),
+                ("name", string(name)),
+                ("parent_folder_id", string(folder_identifier.as_str())),
+            ],
+        )
+    };
+    let project_id = project_resource("app").id.clone();
+    let (project_identifier, created) = host.create(project_resource("app")).await;
+    assert!(attribute(&created, "parent_folder_id").contains(folder_identifier.as_str()));
+    host.update(
+        &project_identifier,
+        project_resource("application"),
+        &created,
+        &["name"],
+    )
+    .await;
+    let read = host
+        .read(&project_id, &project_identifier)
+        .await
+        .expect("project exists");
+    assert!(attribute(&read, "name").contains("application"));
+
+    let group = resource("iam.Group", "ops", &[("name", string("ops"))]);
+    let group_id = group.id.clone();
+    let (group_identifier, _) = host.create(group).await;
+
+    let service_principal = resource(
+        "iam.ServicePrincipal",
+        "deployer",
+        &[
+            ("name", string("deployer")),
+            ("project_id", string(project_identifier.as_str())),
+        ],
+    );
+    let service_principal_id = service_principal.id.clone();
+    let (service_principal_identifier, _) = host.create(service_principal).await;
+
+    let key_resource = |enabled: bool| {
+        resource(
+            "iam.ServicePrincipalKey",
+            "deployer",
+            &[
+                (
+                    "service_principal_id",
+                    string(service_principal_identifier.as_str()),
+                ),
+                ("public_key", string(IAM_PUBLIC_KEY)),
+                ("enabled", boolean(enabled)),
+            ],
+        )
+    };
+    let key_id = key_resource(true).id.clone();
+    let (key_identifier, created) = host.create(key_resource(true)).await;
+    assert!(
+        key_identifier
+            .as_str()
+            .starts_with(&format!("{}/", service_principal_identifier.as_str()))
+    );
+    assert!(attribute(&created, "kid").starts_with("Some"));
+    host.update(&key_identifier, key_resource(false), &created, &["enabled"])
+        .await;
+    let read = host
+        .read(&key_id, &key_identifier)
+        .await
+        .expect("key exists");
+    assert!(attribute(&read, "enabled").contains("false"));
+
+    host.delete(&key_id, &key_identifier).await;
+    assert!(host.read(&key_id, &key_identifier).await.is_none());
+    host.delete(&service_principal_id, &service_principal_identifier)
+        .await;
+    assert!(
+        host.read(&service_principal_id, &service_principal_identifier)
+            .await
+            .is_none()
+    );
+    host.delete(&group_id, &group_identifier).await;
+    assert!(host.read(&group_id, &group_identifier).await.is_none());
+    host.delete(&project_id, &project_identifier).await;
+    assert!(host.read(&project_id, &project_identifier).await.is_none());
+    host.delete(&folder_id, &folder_identifier).await;
+    assert!(host.read(&folder_id, &folder_identifier).await.is_none());
 }

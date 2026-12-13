@@ -51,6 +51,17 @@ autoscale action) on a schedule or when an event matches.
 | [sakura.eventbus.Schedule](resources/eventbus_schedule.md) | When a process runs periodically |
 | [sakura.eventbus.Trigger](resources/eventbus_trigger.md) | Which events run a process |
 
+IAM organizes projects and controls who can use them. Service
+principals are the identities tools such as `carina-sakura` sign in as.
+
+| Resource | What it manages |
+| -------- | --------------- |
+| [sakura.iam.Folder](resources/iam_folder.md) | A folder of projects and folders |
+| [sakura.iam.Project](resources/iam_project.md) | A project and the folder it is in |
+| [sakura.iam.Group](resources/iam_group.md) | A group of users (members are not managed) |
+| [sakura.iam.ServicePrincipal](resources/iam_service_principal.md) | A non-human identity in a project |
+| [sakura.iam.ServicePrincipalKey](resources/iam_service_principal_key.md) | A public key a service principal signs in with |
+
 ## Installing
 
 Install a release from
@@ -173,6 +184,7 @@ Things to know:
 | Secret Manager | `https://secure.sakura.ad.jp/cloud/zone/tk1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_SECRETMANAGER` |
 | Simple Notification | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_SIMPLE_NOTIFICATION` |
 | EventBus | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_EVENTBUS` |
+| IAM | `https://secure.sakura.ad.jp/cloud/api/iam/1.0` | `SAKURA_ENDPOINTS_IAM` |
 
 The override variables are honoured only when the provider runs
 outside Carina (its tests). Carina passes no environment variables to

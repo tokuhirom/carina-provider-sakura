@@ -853,3 +853,176 @@ pub(crate) fn eventbus_trigger() -> ValidatedResourceSchema {
             .map_err(ProviderDiagnostic::new),
     )
 }
+
+/// `sakura.iam.Project`.
+pub(crate) const IAM_PROJECT: &str = "iam.Project";
+/// `sakura.iam.Folder`.
+pub(crate) const IAM_FOLDER: &str = "iam.Folder";
+/// `sakura.iam.Group`.
+pub(crate) const IAM_GROUP: &str = "iam.Group";
+/// `sakura.iam.ServicePrincipal`.
+pub(crate) const IAM_SERVICE_PRINCIPAL: &str = "iam.ServicePrincipal";
+/// `sakura.iam.ServicePrincipalKey`.
+pub(crate) const IAM_SERVICE_PRINCIPAL_KEY: &str = "iam.ServicePrincipalKey";
+
+/// `name`, `description`, the ID and `created_at` of an IAM resource.
+fn iam_common(schema: ResourceSchema, noun: &str, id_attribute: &str) -> ResourceSchema {
+    schema
+        .attribute(
+            AttributeSchema::required("name", AttributeType::string())
+                .with_description(format!("Name of the {noun}"))
+                .build(),
+        )
+        .attribute(
+            AttributeSchema::optional("description", AttributeType::string())
+                .with_description(format!("Description of the {noun}"))
+                .build(),
+        )
+        .attribute(
+            AttributeSchema::provider_populated(id_attribute, AttributeType::string())
+                .with_description("Resource ID assigned by SAKURA Cloud")
+                .build(),
+        )
+        .attribute(
+            AttributeSchema::provider_populated("created_at", AttributeType::string())
+                .with_description("Creation time (RFC 3339)")
+                .build(),
+        )
+}
+
+pub(crate) fn iam_project() -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(IAM_PROJECT)
+        .with_description(
+            "IAM project: the unit that owns SAKURA Cloud resources. Deleting it fails \
+             while the project still holds resources.",
+        )
+        .default_prevent_destroy();
+    expect_diagnostic(
+        iam_common(schema, "project", "project_id")
+            .attribute(
+                AttributeSchema::required("code", AttributeType::string())
+                    .create_only()
+                    .with_description(
+                        "Project code, unique across SAKURA Cloud. Changing it replaces the \
+                         project",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("parent_folder_id", AttributeType::string())
+                    .with_description(
+                        "ID of the folder the project is in. Omit for the top level. \
+                         Changing it moves the project",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("status", AttributeType::string())
+                    .with_description("Project status reported by SAKURA Cloud")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn iam_folder() -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(IAM_FOLDER)
+        .with_description("IAM folder: groups projects and folders into a tree.");
+    expect_diagnostic(
+        iam_common(schema, "folder", "folder_id")
+            .attribute(
+                AttributeSchema::optional("parent_id", AttributeType::string())
+                    .with_description(
+                        "ID of the parent folder. Omit for the top level. Changing it moves \
+                         the folder",
+                    )
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn iam_group() -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(IAM_GROUP).with_description(
+        "IAM group of users. Grant it roles with IAM policies. Memberships are not managed by \
+         this resource.",
+    );
+    expect_diagnostic(
+        iam_common(schema, "group", "group_id")
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn iam_service_principal() -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(IAM_SERVICE_PRINCIPAL).with_description(
+        "IAM service principal: a non-human identity in a project, for tools and \
+         automation. Give it keys with sakura.iam.ServicePrincipalKey.",
+    );
+    expect_diagnostic(
+        iam_common(schema, "service principal", "service_principal_id")
+            .attribute(
+                AttributeSchema::required("project_id", AttributeType::string())
+                    .create_only()
+                    .with_description(
+                        "ID of the project the service principal belongs to. Changing it \
+                         replaces the service principal",
+                    )
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn iam_service_principal_key() -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(IAM_SERVICE_PRINCIPAL_KEY).with_description(
+        "Key of an IAM service principal, uploaded from a public key you hold. The private \
+         key never reaches SAKURA Cloud or the state.",
+    );
+    expect_diagnostic(
+        schema
+            .attribute(
+                AttributeSchema::required("service_principal_id", AttributeType::string())
+                    .create_only()
+                    .with_description("ID of the service principal. Changing it replaces the key")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("public_key", AttributeType::string())
+                    .create_only()
+                    .with_description("RSA public key in PEM format. Changing it replaces the key")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("enabled", AttributeType::bool())
+                    .with_description("Whether the key can be used to sign in")
+                    .with_default(Value::Concrete(ConcreteValue::Bool(true)))
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("key_id", AttributeType::string())
+                    .with_description("Key ID assigned by SAKURA Cloud (a UUID)")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("kid", AttributeType::string())
+                    .with_description("Key ID to put in the kid header of JWTs signed with the key")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("created_at", AttributeType::string())
+                    .with_description("Creation time (RFC 3339)")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("key_expires_at", AttributeType::string())
+                    .with_description("Expiry time of the key (RFC 3339), when it has one")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}

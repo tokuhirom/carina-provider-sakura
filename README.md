@@ -39,14 +39,20 @@ is verified against [sakumock](https://github.com/sacloud/sakumock).
 | [`sakura.eventbus.ProcessConfiguration`](docs/registry/resources/eventbus_process_configuration.md) | What an EventBus schedule or trigger runs |
 | [`sakura.eventbus.Schedule`](docs/registry/resources/eventbus_schedule.md) | When an EventBus process runs periodically |
 | [`sakura.eventbus.Trigger`](docs/registry/resources/eventbus_trigger.md) | Which events run an EventBus process |
+| [`sakura.iam.Folder`](docs/registry/resources/iam_folder.md) | An IAM folder of projects and folders |
+| [`sakura.iam.Project`](docs/registry/resources/iam_project.md) | An IAM project and the folder it is in |
+| [`sakura.iam.Group`](docs/registry/resources/iam_group.md) | An IAM group of users |
+| [`sakura.iam.ServicePrincipal`](docs/registry/resources/iam_service_principal.md) | A non-human identity in a project |
+| [`sakura.iam.ServicePrincipalKey`](docs/registry/resources/iam_service_principal_key.md) | A public key a service principal signs in with |
 
 Start with the [provider overview](docs/registry/index.md) (installing,
 authentication, endpoints) and the
 examples for [Security Control](examples/security-control/main.crn),
 [SimpleMQ](examples/simple-mq/main.crn),
 [KMS and Secret Manager](examples/secret-manager/main.crn),
-[Simple Notification](examples/simple-notification/main.crn) and
-[EventBus](examples/eventbus/main.crn).
+[Simple Notification](examples/simple-notification/main.crn),
+[EventBus](examples/eventbus/main.crn) and
+[IAM](examples/iam/main.crn).
 Contributors adding resources should read
 [docs/adding-a-resource.md](docs/adding-a-resource.md).
 

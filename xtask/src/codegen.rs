@@ -34,9 +34,19 @@ const APIS: &[(&str, &str)] = &[
     ("secretmanager", "secretmanager-api.json"),
     ("simple_notification", "simple-notification-api.yaml"),
     ("eventbus", "eventbus-api.yaml"),
+    ("iam", "iam-api.yaml"),
 ];
 
 const METHODS: &[&str] = &["get", "put", "post", "delete", "patch"];
+
+/// Operations not generated: (vendored spec file, operationId, reason).
+const SKIPPED_OPERATIONS: &[(&str, &str, &str)] = &[(
+    "iam-api.yaml",
+    "issueServicePrincipalToken",
+    // A form-encoded body. The token exchange lives in the Go wrapper
+    // `cmd/carina-sakura` (ADR 0008); the component never calls it.
+    "form-encoded request body",
+)];
 
 pub fn run() -> Result<()> {
     let root = workspace_root();
@@ -73,7 +83,7 @@ fn generate(spec_path: &Path, spec_name: &str) -> Result<String> {
     let text = std::fs::read_to_string(spec_path)?;
     let mut spec: Value = serde_norway::from_str(&text)?;
     rewrite_refs(&mut spec);
-    let spec = Spec(spec);
+    let spec = Spec(spec, spec_name.to_string());
 
     let settings = TypeSpaceSettings::default();
     let mut types = TypeSpace::new(&settings);
@@ -164,7 +174,8 @@ fn rewrite_refs(value: &mut Value) {
     }
 }
 
-struct Spec(Value);
+/// A spec and its vendored file name.
+struct Spec(Value, String);
 
 impl Spec {
     fn schemas(&self) -> Result<BTreeMap<String, schemars::schema::Schema>> {
@@ -210,6 +221,13 @@ impl Spec {
                 let Some(op) = item.get(*method) else {
                     continue;
                 };
+                let id = op.get("operationId").and_then(Value::as_str);
+                if SKIPPED_OPERATIONS
+                    .iter()
+                    .any(|(file, skipped, _)| *file == self.1 && Some(*skipped) == id)
+                {
+                    continue;
+                }
                 operations.push(self.operation(path, method, op, &shared)?);
             }
         }
@@ -313,6 +331,25 @@ fn normalize_schema(mut schema: Value) -> Value {
                 // tag with a single-value enum, which typify turns into a
                 // tagged enum.
                 map.remove("discriminator");
+                // `default: null` on a nullable property says nothing an
+                // `Option` does not, and typify rejects it as a default
+                // that does not conform (IAM's `Folder.parent_id`).
+                if map.get("default") == Some(&Value::Null) {
+                    map.remove("default");
+                }
+                // A required name with no property schema would become a
+                // required `serde_json::Value` that rejects responses
+                // without it (IAM's `Folder` requires an undeclared
+                // `type`, which the API does not send). Keep only the
+                // required names the object declares.
+                if let (Some(Value::Object(properties)), Some(Value::Array(required))) =
+                    (map.get("properties").cloned(), map.get_mut("required"))
+                {
+                    required.retain(|name| {
+                        name.as_str()
+                            .is_some_and(|name| properties.contains_key(name))
+                    });
+                }
                 // typify names types after `title`. The KMS and Secret
                 // Manager specs title fields in Japanese (`名前`), which
                 // would become Rust identifiers; drop those titles so the
