@@ -1,5 +1,5 @@
 [workspace]
-members = ["carina-provider-sakura", "carina-sakura", "xtask"]
+members = ["carina-provider-sakura", "xtask"]
 # e2e/ is its own workspace: it builds wasmtime and the Carina host.
 exclude = ["e2e"]
 default-members = ["carina-provider-sakura"]

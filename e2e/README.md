@@ -21,20 +21,18 @@ the pinned revision into `target/carina` once.
 
 ## Gaps
 
-- **Endpoints and the token endpoint.** `carina_host.rs` runs a
-  component built with the test-only `sakumock-e2e` feature. It ships the
-  production transport (service principal key signing, token exchange,
-  host registration) and only moves the endpoints to
-  `http://secure.sakura.ad.jp:18951`, including sakumock's IAM token
-  endpoint. The test passes a throwaway key in the provider block.
-  Carina's integration-test route maps that host and port to a small
-  proxy in the test, which records each `Authorization` header (the test
-  checks the assertion, then the issued token), replaces it with
-  sakumock's dummy HTTP Basic credentials (the SimpleMQ control plane
-  accepts only Basic) and forwards to `sakumock all` on the next port.
-  `sakumock all` serves each API under its path prefix (`/iam`,
-  `/security-control`, `/simplemq`). Whether the production IAM endpoint
-  accepts the token request is not covered (no real key in CI).
+- **Endpoints.** `carina_host.rs` runs a component built with the
+  test-only `sakumock-e2e` feature. It ships the production transport
+  (the provider block's `bearer_token`, registered with the host and sent
+  as a bearer token) and only moves the endpoints to
+  `http://secure.sakura.ad.jp:18951`. Carina's integration-test route maps
+  that host and port to a small proxy in the test, which records each
+  `Authorization` header (the test checks every request carried the
+  token), replaces it with sakumock's dummy HTTP Basic credentials (the
+  SimpleMQ control plane accepts only Basic) and forwards to
+  `sakumock all` on the next port, which serves each API under its path
+  prefix. Obtaining the token from a service principal key is tested in
+  `cmd/carina-sakura` against sakumock's IAM token endpoint.
 - **`carina apply` through the CLI.** The CLI denies loopback egress and
   has no test route, so it cannot reach sakumock. `docs_examples.rs`
   stops at `plan`; `carina_host.rs` drives create/update/delete through

@@ -8,7 +8,6 @@
 mod activation;
 mod attrs;
 mod automated_action;
-pub mod credentials;
 mod errors;
 mod evaluation_rule;
 mod generated;
@@ -34,7 +33,7 @@ use carina_plugin_sdk::{
     UpdateOutcome,
 };
 use std::collections::BTreeMap;
-use transport::{HostTransport, Transport};
+use transport::{BearerToken, HostTransport, Transport};
 
 /// The provider name used in `.crn` files (`sakura.…`).
 pub const PROVIDER_NAME: &str = "sakura";
@@ -146,6 +145,22 @@ impl<T: Transport> SakuraProvider<T> {
     }
 }
 
+/// The provider block attribute carrying the SAKURA Cloud access token.
+pub const ATTR_BEARER_TOKEN: &str = "bearer_token";
+
+/// Read the access token from the provider block. Absent or empty means
+/// none; requests then fail with a message naming the attribute.
+fn bearer_token(attrs: &BTreeMap<String, Value>) -> Result<Option<BearerToken>, ProviderError> {
+    match attrs.get(ATTR_BEARER_TOKEN) {
+        None => Ok(None),
+        Some(Value::String(token)) => Ok(BearerToken::new(token.clone())),
+        Some(_) => Err(ProviderError::invalid_input(format!(
+            "{ATTR_BEARER_TOKEN} must be a string"
+        ))
+        .for_provider(PROVIDER_NAME)),
+    }
+}
+
 fn unknown_resource_type(resource_type: &str) -> ProviderError {
     ProviderError::invalid_input(format!("unknown resource type {resource_type}"))
         .for_provider(PROVIDER_NAME)
@@ -182,7 +197,7 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
     }
 
     fn validate_config(&self, attrs: &BTreeMap<String, Value>) -> Result<(), ProviderError> {
-        credentials::ServicePrincipalKey::from_attributes(attrs)?;
+        bearer_token(attrs)?;
         Ok(())
     }
 
@@ -192,8 +207,7 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
     ) -> Result<ReferenceScope, ProviderError> {
         // Missing credentials are reported by the first request, so that
         // `validate` and `plan` without state work with no credentials.
-        self.transport
-            .configure(credentials::ServicePrincipalKey::from_attributes(attrs)?);
+        self.transport.configure(bearer_token(attrs)?);
         for (variable, endpoint) in [
             (
                 security_control::ENDPOINT_ENV,

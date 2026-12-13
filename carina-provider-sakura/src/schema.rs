@@ -11,14 +11,16 @@ use carina_plugin_sdk::expect_diagnostic;
 
 /// Attributes of the `provider sakura { ... }` block.
 ///
-/// All are strings; `validate_config` checks that the credential
-/// attributes are given together and that the key parses.
+/// `bearer_token` is the SAKURA Cloud access token that `carina-sakura`
+/// obtains from a service principal key (ADR 0007).
 pub(crate) fn provider_config() -> ValidatedConfigSchema {
     ValidatedConfigSchema::validate(
-        crate::credentials::CREDENTIAL_ATTRIBUTES
-            .iter()
-            .map(|name| (name.to_string(), AttributeType::string()))
-            .collect(),
+        [(
+            crate::ATTR_BEARER_TOKEN.to_string(),
+            AttributeType::string(),
+        )]
+        .into_iter()
+        .collect(),
     )
     .expect("the provider config schema is valid")
 }

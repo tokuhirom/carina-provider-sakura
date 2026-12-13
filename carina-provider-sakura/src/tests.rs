@@ -56,7 +56,7 @@ fn requests_without_credentials_fail_without_being_sent() {
         format!("{verdict:?}").starts_with("NotCreated("),
         "{verdict:?}"
     );
-    assert!(MISSING_CREDENTIALS.contains("service_principal_key_kid"));
+    assert!(MISSING_CREDENTIALS.contains("bearer_token"));
 }
 
 #[test]
@@ -84,52 +84,35 @@ fn activation_rejects_foreign_identifiers() {
 }
 
 #[test]
-fn provider_config_declares_the_credential_attributes() {
+fn provider_config_declares_the_bearer_token() {
     let config = SakuraProvider::default().provider_config_attribute_types();
     let names: Vec<&String> = config.parts().keys().collect();
-    assert_eq!(
-        names,
-        [
-            "private_key",
-            "service_principal_id",
-            "service_principal_key_kid"
-        ]
-    );
+    assert_eq!(names, ["bearer_token"]);
 }
 
 #[test]
-fn validate_config_rejects_incomplete_and_bad_keys() {
+fn validate_config_accepts_a_token_or_nothing() {
     let provider = SakuraProvider::default();
     assert!(provider.validate_config(&BTreeMap::new()).is_ok());
-    let bad = BTreeMap::from([
-        (
-            "service_principal_id".to_string(),
-            Value::String("1".into()),
-        ),
-        (
-            "service_principal_key_kid".to_string(),
-            Value::String("k".into()),
-        ),
-        ("private_key".to_string(), Value::String("nope".into())),
-    ]);
-    assert!(provider.validate_config(&bad).is_err());
+    let token = BTreeMap::from([("bearer_token".to_string(), Value::String("t".into()))]);
+    assert!(provider.validate_config(&token).is_ok());
+    let wrong = BTreeMap::from([("bearer_token".to_string(), Value::Int(1))]);
+    assert!(provider.validate_config(&wrong).is_err());
 }
 
-mod service_principal_transport {
-    use crate::credentials::ServicePrincipalKey;
-    use crate::transport::{BearerSender, ServicePrincipalTransport, Transport, TransportError};
+mod bearer_token_transport {
+    use crate::transport::{
+        BearerSender, BearerToken, BearerTokenTransport, TOKEN_REJECTED, Transport, TransportError,
+    };
     use http::{Request, Response};
     use std::sync::Mutex;
 
-    const KEY: &str = include_str!("../tests/fixtures/test-sp-key.pem");
-
-    /// Records what would have been sent and answers like the API.
+    /// Records what would have been sent.
     #[derive(Default)]
     struct FakeSender {
-        log: Mutex<Vec<(String, String)>>,
+        sent: Mutex<Vec<String>>,
         protected: Mutex<Vec<String>>,
-        unauthorized_once: Mutex<bool>,
-        tokens: Mutex<u32>,
+        status: Mutex<u16>,
     }
 
     impl BearerSender for &FakeSender {
@@ -146,24 +129,12 @@ mod service_principal_transport {
             request: Request<Vec<u8>>,
         ) -> Result<Response<Vec<u8>>, TransportError> {
             assert!(!request.headers().contains_key(http::header::AUTHORIZATION));
-            let uri = request.uri().to_string();
-            self.log.lock().unwrap().push((uri.clone(), bearer.clone()));
-            if uri.ends_with("/oauth2/token") {
-                let body = std::str::from_utf8(request.body()).unwrap();
-                assert!(body.contains(&format!("assertion={bearer}")), "{body}");
-                let mut tokens = self.tokens.lock().unwrap();
-                *tokens += 1;
-                return Ok(Response::new(
-                    format!(r#"{{"access_token":"token-{tokens}","token_type":"Bearer","expires_in":3600}}"#)
-                        .into_bytes(),
-                ));
-            }
-            let mut unauthorized = self.unauthorized_once.lock().unwrap();
-            if *unauthorized {
-                *unauthorized = false;
-                return Ok(Response::builder().status(401).body(Vec::new()).unwrap());
-            }
-            Ok(Response::new(b"{}".to_vec()))
+            self.sent.lock().unwrap().push(bearer.clone());
+            let status = *self.status.lock().unwrap();
+            Ok(Response::builder()
+                .status(if status == 0 { 200 } else { status })
+                .body(Vec::new())
+                .unwrap())
         }
     }
 
@@ -173,55 +144,41 @@ mod service_principal_transport {
             .unwrap()
     }
 
-    fn transport(sender: &FakeSender) -> ServicePrincipalTransport<&FakeSender> {
-        let mut transport = ServicePrincipalTransport::new(sender)
-            .with_token_endpoint("https://secure.sakura.ad.jp/iam/oauth2/token");
-        transport.configure(Some(ServicePrincipalKey::new("1", "k", KEY).unwrap()));
-        transport
+    #[test]
+    fn registers_once_and_sends_the_token() {
+        let sender = FakeSender::default();
+        let transport =
+            BearerTokenTransport::new(&sender).with_token(BearerToken::new(" token-1 ").unwrap());
+        transport.send(get()).unwrap();
+        transport.send(get()).unwrap();
+        assert_eq!(*sender.sent.lock().unwrap(), ["token-1", "token-1"]);
+        assert_eq!(*sender.protected.lock().unwrap(), ["token-1"]);
     }
 
     #[test]
-    fn exchanges_once_and_reuses_the_token() {
+    fn unauthorized_tells_the_user_to_refresh() {
         let sender = FakeSender::default();
-        let transport = transport(&sender);
-        transport.send(get()).unwrap();
-        transport.send(get()).unwrap();
-        let log = sender.log.lock().unwrap();
-        assert_eq!(log.len(), 3, "{log:?}");
-        assert!(log[0].0.ends_with("/oauth2/token"));
+        *sender.status.lock().unwrap() = 401;
+        let transport =
+            BearerTokenTransport::new(&sender).with_token(BearerToken::new("old").unwrap());
+        let error = transport.send(get()).unwrap_err();
         assert_eq!(
-            log[0].1.split('.').count(),
-            3,
-            "the assertion is the bearer"
+            error,
+            TransportError::Unauthenticated(TOKEN_REJECTED.into())
         );
-        assert_eq!(log[1].1, "token-1");
-        assert_eq!(log[2].1, "token-1");
-        // Both the assertion and the access token were registered.
-        assert_eq!(sender.protected.lock().unwrap().len(), 2);
     }
 
     #[test]
-    fn refreshes_once_after_unauthorized() {
+    fn missing_token_is_unauthenticated_and_sends_nothing() {
         let sender = FakeSender::default();
-        let transport = transport(&sender);
-        *sender.unauthorized_once.lock().unwrap() = true;
-        let response = transport.send(get()).unwrap();
-        assert_eq!(response.status(), 200);
-        let log = sender.log.lock().unwrap();
-        let bearers: Vec<&str> = log.iter().map(|(_, bearer)| bearer.as_str()).collect();
-        assert_eq!(bearers[1], "token-1");
-        assert_eq!(bearers[3], "token-2");
-    }
-
-    #[test]
-    fn missing_key_is_unauthenticated_and_sends_nothing() {
-        let sender = FakeSender::default();
-        let transport = ServicePrincipalTransport::new(&sender);
+        let transport = BearerTokenTransport::new(&sender);
         let error = transport.send(get()).unwrap_err();
         assert!(
             matches!(error, TransportError::Unauthenticated(_)),
             "{error:?}"
         );
-        assert!(sender.log.lock().unwrap().is_empty());
+        assert!(sender.sent.lock().unwrap().is_empty());
+        assert!(BearerToken::new("  ").is_none());
+        assert!(!format!("{:?}", BearerToken::new("secret").unwrap()).contains("secret"));
     }
 }

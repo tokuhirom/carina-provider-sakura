@@ -6,10 +6,9 @@
 //! export and admission by the host, the host's request preparation from
 //! `carina-core` values, egress policy, and the real wasi:http transport.
 //!
-//! Authentication runs the production path: the provider block carries a
-//! (throwaway) service principal key, the component signs an RFC 7523
-//! assertion, exchanges it at sakumock's IAM token endpoint, registers the
-//! token with the host and sends it as a bearer token. The component under
+//! Authentication runs the production path: the provider block carries an
+//! access token (what `carina-sakura` passes), which the component
+//! registers with the host and sends as a bearer token. The component under
 //! test is built with the test-only `sakumock-e2e` feature, which only
 //! moves the endpoints to sakumock (see
 //! `carina-provider-sakura/src/transport.rs`). The host
@@ -265,14 +264,13 @@ fn provider_config() -> carina_core::parser::ResolvedProviderConfig {
     let mut parsed = carina_core::parser::ExpandedInferredFile::default();
     parsed.providers = vec![carina_core::parser::ProviderConfig {
         name: PROVIDER.to_string(),
-        // The production credential path: a service principal key, signed
-        // and exchanged inside the component at sakumock's IAM token
-        // endpoint. The key is a throwaway test fixture.
-        attributes: indexmap::IndexMap::<String, Value>::from_iter([
-            ("service_principal_id".to_string(), string("100000000001")),
-            ("service_principal_key_kid".to_string(), string("e2e-kid")),
-            ("private_key".to_string(), string(TEST_PRIVATE_KEY)),
-        ])
+        // The production credential path: the access token that
+        // `carina-sakura` would pass, registered by the component and sent
+        // as a bearer token.
+        attributes: indexmap::IndexMap::<String, Value>::from_iter([(
+            "bearer_token".to_string(),
+            string(E2E_TOKEN),
+        )])
         .try_into()
         .unwrap(),
         default_tags: Default::default(),
@@ -392,9 +390,8 @@ impl Host {
 
 // -- Values -------------------------------------------------------------------
 
-/// The throwaway service principal key the component signs with.
-const TEST_PRIVATE_KEY: &str =
-    include_str!("../../carina-provider-sakura/tests/fixtures/test-sp-key.pem");
+/// The access token the provider block passes in this test.
+const E2E_TOKEN: &str = "e2e-access-token";
 
 fn string(value: &str) -> Value {
     Value::Concrete(ConcreteValue::String(value.into()))
@@ -487,23 +484,15 @@ async fn resources_through_carina_host() {
     security_control(&host).await;
     simple_mq_queue(&host).await;
     kms_and_secretmanager(&host).await;
-    authentication_used_the_exchanged_token();
+    authentication_used_the_provider_block_token();
 }
 
-/// The first request exchanged the signed assertion; every later request
-/// carried the token sakumock issued, fetched once and reused.
-fn authentication_used_the_exchanged_token() {
+/// Every request carried the provider block's token as a bearer token.
+fn authentication_used_the_provider_block_token() {
     let seen = SEEN_AUTHORIZATION.lock().unwrap();
-    let (first_target, first_auth) = seen.first().expect("requests reached the proxy");
-    assert_eq!(first_target, "POST /iam/service-principals/oauth2/token");
-    let assertion = first_auth
-        .strip_prefix("Bearer ")
-        .expect("a bearer assertion");
-    assert_eq!(assertion.split('.').count(), 3, "a JWT: {assertion}");
-    let token = &seen[1].1;
-    assert!(token.starts_with("Bearer mock-access-token-"), "{token}");
-    for (target, auth) in &seen[1..] {
-        assert_eq!(auth, token, "{target} used another credential");
+    assert!(!seen.is_empty(), "requests reached the proxy");
+    for (target, auth) in seen.iter() {
+        assert_eq!(auth, &format!("Bearer {E2E_TOKEN}"), "{target}");
     }
 }
 
