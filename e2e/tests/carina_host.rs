@@ -1523,11 +1523,16 @@ async fn apigw(host: &Host) {
             ("name", string("api")),
             ("path", string("/api")),
             ("methods", strings(&["GET"])),
+            (
+                "request_transformation",
+                block(&[("remove", block(&[("header_keys", strings(&["X-Debug"]))]))]),
+            ),
         ],
     );
     let route_id = route.id.clone();
     let (route_identifier, created) = host.create(route).await;
     assert!(attribute(&created, "methods").contains("GET"));
+    assert!(attribute(&created, "request_transformation").contains("X-Debug"));
 
     // A group, a user in it with Basic credentials, and a route only the
     // group may call. The password goes through secret(...) and is never

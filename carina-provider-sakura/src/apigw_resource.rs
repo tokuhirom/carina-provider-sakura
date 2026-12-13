@@ -130,7 +130,11 @@ impl Kind {
             Self::Route => {
                 let mut keys = ROUTE_FIELDS.to_vec();
                 keys.push("ip_restriction");
-                keys.push(AUTHORIZED_GROUPS);
+                keys.extend([
+                    AUTHORIZED_GROUPS,
+                    REQUEST_TRANSFORMATION,
+                    RESPONSE_TRANSFORMATION,
+                ]);
                 keys
             }
             Self::Group => vec!["name", "tags"],
@@ -152,6 +156,8 @@ impl Kind {
 
 const AUTHORIZED_GROUPS: &str = "authorized_group_ids";
 const OIDC_ID: &str = "oidc_id";
+const REQUEST_TRANSFORMATION: &str = "request_transformation";
+const RESPONSE_TRANSFORMATION: &str = "response_transformation";
 const CLIENT_SECRET: &str = "client_secret";
 
 /// OIDC attributes sent and read as they are (the client secret is
@@ -615,12 +621,19 @@ fn create_route<T: Transport>(
             }),
         Err(e) => return Err(attempt.not_created(error(kind, e))),
     };
-    let result = match (result, created) {
+    let mut result = match (result, created) {
         (Ok(_), Some(route)) if !authorized.is_empty() => {
             put_authorization(provider, &service, &route, &authorized)
         }
         (result, _) => result.map(|_| ()),
     };
+    if let (Ok(()), Some(route)) = (&result, created) {
+        for key in [REQUEST_TRANSFORMATION, RESPONSE_TRANSFORMATION] {
+            if result.is_ok() && attrs.json(key).is_some() {
+                result = put_transformation(provider, &service, &route, key, attrs);
+            }
+        }
+    }
     match (created, result) {
         (Some(route), result) => match applied(format!("{service}/{route}")) {
             Ok(identifier) => finish(provider, kind, id, identifier, result, attempt),
@@ -673,6 +686,85 @@ fn put_authorization<T: Transport>(
     provider
         .apigw()
         .upsert_route_authorization(service, route, &body)
+}
+
+// -- Route transformations -------------------------------------------------------------
+
+/// `json` without nulls, empty lists and empty objects; `None` when nothing
+/// is left. An unset transformation reads back as empty blocks.
+fn prune(json: &Json) -> Option<Json> {
+    match json {
+        Json::Null => None,
+        Json::Array(items) if items.is_empty() => None,
+        Json::Array(items) => Some(Json::Array(items.iter().filter_map(prune).collect())),
+        Json::Object(map) => {
+            let map: Map<String, Json> = map
+                .iter()
+                .filter_map(|(k, v)| prune(v).map(|v| (k.clone(), v)))
+                .collect();
+            (!map.is_empty()).then_some(Json::Object(map))
+        }
+        other => Some(other.clone()),
+    }
+}
+
+/// Set the route's request or response transformation to `key`'s value,
+/// or clear it when the attribute is unset.
+fn put_transformation<T: Transport>(
+    provider: &SakuraProvider<T>,
+    service: &uuid::Uuid,
+    route: &uuid::Uuid,
+    key: &str,
+    attrs: &Attrs,
+) -> Result<(), ApiError> {
+    let body = attrs
+        .json(key)
+        .map(|v| rename_keys(v, camel))
+        .unwrap_or_else(|| json!({}));
+    let invalid_body = |e: serde_json::Error| ApiError::Encode {
+        operation: "upsertTransformation",
+        reason: format!("invalid {key}: {e}"),
+    };
+    if key == REQUEST_TRANSFORMATION {
+        let body = serde_json::from_value(body).map_err(invalid_body)?;
+        provider
+            .apigw()
+            .upsert_request_transformation(service, route, &body)
+    } else {
+        let body = serde_json::from_value(body).map_err(invalid_body)?;
+        provider
+            .apigw()
+            .upsert_response_transformation(service, route, &body)
+    }
+}
+
+/// The route's transformations as attributes.
+fn observed_transformations<T: Transport>(
+    provider: &SakuraProvider<T>,
+    service: &uuid::Uuid,
+    route: &uuid::Uuid,
+    map: &mut BTreeMap<String, Value>,
+) -> Result<(), ApiError> {
+    let as_attribute = |json: Json| prune(&rename_keys(&json, snake)).and_then(|j| value(&j));
+    let request = provider
+        .apigw()
+        .get_request_transformation(service, route)?
+        .apigw
+        .request_transformation;
+    let request = request.and_then(|t| serde_json::to_value(t).ok());
+    if let Some(v) = request.and_then(as_attribute) {
+        map.insert(REQUEST_TRANSFORMATION.into(), v);
+    }
+    let response = provider
+        .apigw()
+        .get_response_transformation(service, route)?
+        .apigw
+        .response_transformation;
+    let response = response.and_then(|t| serde_json::to_value(t).ok());
+    if let Some(v) = response.and_then(as_attribute) {
+        map.insert(RESPONSE_TRANSFORMATION.into(), v);
+    }
+    Ok(())
 }
 
 // -- Group and user ---------------------------------------------------------------------
@@ -1255,6 +1347,11 @@ fn observe<T: Transport>(
             if !ids.is_empty() {
                 map.insert(AUTHORIZED_GROUPS.into(), Value::List(ids));
             }
+            match observed_transformations(provider, &service, &route, &mut map) {
+                Ok(()) => {}
+                Err(e) if e.is_not_found() => return Ok(None),
+                Err(e) => return Err(error(kind, &e)),
+            }
             Ok(Some(map))
         }
     }
@@ -1514,17 +1611,27 @@ pub(crate) fn update<T: Transport>(
                 request(kind.resource_type(), Json::Object(route_body(&attrs)?))?;
             let authorized = authorized_groups(&attrs)?;
             let changed = |key: &str| request_.patch.ops.iter().any(|op| op.key() == key);
+            let separate = [
+                AUTHORIZED_GROUPS,
+                REQUEST_TRANSFORMATION,
+                RESPONSE_TRANSFORMATION,
+            ];
             let route_changed = request_
                 .patch
                 .ops
                 .iter()
-                .any(|op| op.key() != AUTHORIZED_GROUPS);
+                .any(|op| !separate.contains(&op.key()));
             let mut result = Ok(());
             if route_changed {
                 result = provider.apigw().update_route(&service, &route, &body);
             }
             if result.is_ok() && changed(AUTHORIZED_GROUPS) {
                 result = put_authorization(provider, &service, &route, &authorized);
+            }
+            for key in [REQUEST_TRANSFORMATION, RESPONSE_TRANSFORMATION] {
+                if result.is_ok() && changed(key) {
+                    result = put_transformation(provider, &service, &route, key, &attrs);
+                }
             }
             result
         }

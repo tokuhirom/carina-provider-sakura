@@ -1576,6 +1576,194 @@ fn apigw_ip_restriction() -> AttributeType {
     )
 }
 
+/// A list of `{name_a, name_b}` string pairs.
+fn apigw_pairs(name: &str, a: &str, b: &str) -> AttributeType {
+    AttributeType::list(AttributeType::struct_(
+        name,
+        vec![
+            StructField::required(a, AttributeType::string()).build(),
+            StructField::required(b, AttributeType::string()).build(),
+        ],
+    ))
+}
+
+fn apigw_block(name: &str, fields: Vec<(&str, AttributeType, &str)>) -> AttributeType {
+    AttributeType::struct_(
+        name,
+        fields
+            .into_iter()
+            .map(|(field, ty, d)| StructField::optional(field, ty).with_description(d).build())
+            .collect(),
+    )
+}
+
+/// `request_transformation`: the API's `RequestTransformation` in
+/// snake_case.
+fn apigw_request_transformation() -> AttributeType {
+    let renames = |name: &str| apigw_pairs(name, "from", "to");
+    let values = |name: &str| apigw_pairs(name, "key", "value");
+    let modification = |name: &str| {
+        apigw_block(
+            name,
+            vec![
+                ("headers", values(&format!("{name}Header")), "Headers"),
+                (
+                    "query_params",
+                    values(&format!("{name}QueryParam")),
+                    "Query parameters",
+                ),
+                ("body", values(&format!("{name}BodyKey")), "JSON body keys"),
+            ],
+        )
+    };
+    apigw_block(
+        "RequestTransformation",
+        vec![
+            (
+                "http_method",
+                AttributeType::string(),
+                "Method to send upstream instead of the client's",
+            ),
+            (
+                "allow",
+                apigw_block(
+                    "RequestAllow",
+                    vec![(
+                        "body",
+                        string_list(),
+                        "JSON body keys to keep (others are dropped)",
+                    )],
+                ),
+                "What to keep",
+            ),
+            (
+                "remove",
+                apigw_block(
+                    "RequestRemove",
+                    vec![
+                        ("header_keys", string_list(), "Headers"),
+                        ("query_params", string_list(), "Query parameters"),
+                        ("body", string_list(), "JSON body keys"),
+                    ],
+                ),
+                "What to remove",
+            ),
+            (
+                "rename",
+                apigw_block(
+                    "RequestRename",
+                    vec![
+                        ("headers", renames("RequestRenameHeader"), "Headers"),
+                        (
+                            "query_params",
+                            renames("RequestRenameQueryParam"),
+                            "Query parameters",
+                        ),
+                        ("body", renames("RequestRenameBodyKey"), "JSON body keys"),
+                    ],
+                ),
+                "What to rename (from, to)",
+            ),
+            (
+                "replace",
+                modification("RequestReplace"),
+                "Values to replace",
+            ),
+            (
+                "add",
+                modification("RequestAdd"),
+                "Values to add when missing",
+            ),
+            ("append", modification("RequestAppend"), "Values to append"),
+        ],
+    )
+}
+
+/// `response_transformation`: the API's `ResponseTransformation` in
+/// snake_case.
+fn apigw_response_transformation() -> AttributeType {
+    let status = || {
+        (
+            "if_status_code",
+            AttributeType::list(AttributeType::int()),
+            "Status codes the change applies to (all when left out)",
+        )
+    };
+    let renames = |name: &str| apigw_pairs(name, "from", "to");
+    let values = |name: &str| apigw_pairs(name, "key", "value");
+    let modification = |name: &str, body: bool| {
+        let mut fields = vec![
+            status(),
+            ("headers", values(&format!("{name}Header")), "Headers"),
+            ("json", values(&format!("{name}JsonKey")), "JSON body keys"),
+        ];
+        if body {
+            fields.push((
+                "body",
+                AttributeType::string(),
+                "Whole body to send instead",
+            ));
+        }
+        apigw_block(name, fields)
+    };
+    apigw_block(
+        "ResponseTransformation",
+        vec![
+            (
+                "allow",
+                apigw_block(
+                    "ResponseAllow",
+                    vec![(
+                        "json_keys",
+                        string_list(),
+                        "JSON body keys to keep (others are dropped)",
+                    )],
+                ),
+                "What to keep",
+            ),
+            (
+                "remove",
+                apigw_block(
+                    "ResponseRemove",
+                    vec![
+                        status(),
+                        ("header_keys", string_list(), "Headers"),
+                        ("json_keys", string_list(), "JSON body keys"),
+                    ],
+                ),
+                "What to remove",
+            ),
+            (
+                "rename",
+                apigw_block(
+                    "ResponseRename",
+                    vec![
+                        status(),
+                        ("headers", renames("ResponseRenameHeader"), "Headers"),
+                        ("json", renames("ResponseRenameJsonKey"), "JSON body keys"),
+                    ],
+                ),
+                "What to rename (from, to)",
+            ),
+            (
+                "replace",
+                modification("ResponseReplace", true),
+                "Values to replace",
+            ),
+            (
+                "add",
+                modification("ResponseAdd", false),
+                "Values to add when missing",
+            ),
+            (
+                "append",
+                modification("ResponseAppend", false),
+                "Values to append",
+            ),
+        ],
+    )
+}
+
 pub(crate) fn apigw_route() -> ValidatedResourceSchema {
     let restriction = apigw_ip_restriction();
     expect_diagnostic(
@@ -1664,6 +1852,25 @@ pub(crate) fn apigw_route() -> ValidatedResourceSchema {
                 .with_description(
                     "IDs of the groups (sakura.apigw.Group) whose users may call the route. \
                      Leave it out to let every authenticated client call it",
+                )
+                .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("request_transformation", apigw_request_transformation())
+                    .with_description(
+                        "How requests are changed before they reach the service. Leave it out \
+                         for none",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional(
+                    "response_transformation",
+                    apigw_response_transformation(),
+                )
+                .with_description(
+                    "How responses are changed before they reach the client. Leave it out for \
+                     none",
                 )
                 .build(),
             )
