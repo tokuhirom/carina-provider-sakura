@@ -113,6 +113,15 @@ CloudHSM provides hardware security module partitions.
 | [sakura.cloudhsm.Peer](resources/cloudhsm_peer.md) | Pairs a CloudHSM with your local router |
 | [sakura.cloudhsm.License](resources/cloudhsm_license.md) | A license for the client software |
 
+Networking Suite reserves private address ranges for SAKURA Cloud
+services (such as service endpoint gateways).
+
+| Resource | What it manages |
+| -------- | --------------- |
+| [sakura.networking_suite.SubnetGroup](resources/networking_suite_subnet_group.md) | A region's IPv4 address range |
+| [sakura.networking_suite.Subnet](resources/networking_suite_subnet.md) | A zone's part of a subnet group |
+| [sakura.networking_suite.Address](resources/networking_suite_address.md) | An address reserved in a subnet |
+
 ## Installing
 
 Install a release from
@@ -240,6 +249,7 @@ Things to know:
 | API Gateway | `https://secure.sakura.ad.jp/cloud/api/apigw/1.0` | `SAKURA_ENDPOINTS_APIGW` |
 | Monitoring Suite | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/monitoring/1.0` | `SAKURA_ENDPOINTS_MONITORING_SUITE` |
 | CloudHSM | `https://secure.sakura.ad.jp/cloud/zone/is1b/api/cloud/1.1` | `SAKURA_ENDPOINTS_CLOUDHSM` |
+| Networking Suite | `https://secure.sakura.ad.jp/cloud/zone/is1c/api/cloud/1.1` | `SAKURA_ENDPOINTS_NETWORKING_SUITE` |
 
 CloudHSM uses `is1b` (Ishikari zone 2), the default zone of
 sacloud-sdk-go's CloudHSM client. CloudHSMs in other zones are not

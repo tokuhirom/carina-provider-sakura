@@ -524,6 +524,7 @@ async fn resources_through_carina_host() {
     object_storage(&host).await;
     apigw(&host).await;
     monitoring_suite(&host).await;
+    networking_suite(&host).await;
     cloudhsm(&host).await;
     authentication_used_the_provider_block_token();
 }
@@ -1472,6 +1473,56 @@ async fn monitoring_suite(host: &Host) {
         (&logs_id, &logs_identifier),
         (&metrics_id, &metrics_identifier),
         (&traces_id, &traces_identifier),
+    ] {
+        host.delete(id, identifier).await;
+        assert!(host.read(id, identifier).await.is_none());
+    }
+}
+
+async fn networking_suite(host: &Host) {
+    // A subnet group, a subnet and an address picked by the API.
+    let group = resource(
+        "networking_suite.SubnetGroup",
+        "main",
+        &[
+            ("name", string("main")),
+            ("ipv4_address_range_cidr", string("10.0.0.0/16")),
+            ("region", string("is1")),
+        ],
+    );
+    let group_id = group.id.clone();
+    let (group_identifier, created) = host.create(group).await;
+    let srn = |state: &State| match state.attributes.get("srn") {
+        Some(Value::Concrete(ConcreteValue::String(srn))) => srn.expose_plaintext().to_string(),
+        other => panic!("srn: {other:?}"),
+    };
+    let group_srn = srn(&created);
+    assert!(group_srn.ends_with(&format!(":{}", group_identifier.as_str())));
+    let subnet = resource(
+        "networking_suite.Subnet",
+        "app",
+        &[
+            ("name", string("app")),
+            ("subnet_group_srn", string(&group_srn)),
+            ("ipv4_address_range_cidr", string("10.0.1.0/24")),
+            ("zone", string("is1c")),
+        ],
+    );
+    let subnet_id = subnet.id.clone();
+    let (subnet_identifier, created) = host.create(subnet).await;
+    let address = resource(
+        "networking_suite.Address",
+        "gateway",
+        &[("subnet_srn", string(&srn(&created)))],
+    );
+    let address_id = address.id.clone();
+    let (address_identifier, created) = host.create(address).await;
+    assert!(attribute(&created, "ip_address").contains("10.0.1."));
+
+    for (id, identifier) in [
+        (&address_id, &address_identifier),
+        (&subnet_id, &subnet_identifier),
+        (&group_id, &group_identifier),
     ] {
         host.delete(id, identifier).await;
         assert!(host.read(id, identifier).await.is_none());

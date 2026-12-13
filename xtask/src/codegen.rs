@@ -39,6 +39,7 @@ const APIS: &[(&str, &str)] = &[
     ("objectstorage", "objectstorage-api.yaml"),
     ("apigw", "apigw-api.yaml"),
     ("monitoring_suite", "monitoring-suite-api.yaml"),
+    ("networking_suite", "networking-suite-api.yaml"),
 ];
 
 const METHODS: &[&str] = &["get", "put", "post", "delete", "patch"];

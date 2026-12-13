@@ -74,6 +74,9 @@ is verified against [sakumock](https://github.com/sacloud/sakumock).
 | [`sakura.cloudhsm.Client`](docs/registry/resources/cloudhsm_client.md) | A certificate allowed to use a CloudHSM |
 | [`sakura.cloudhsm.Peer`](docs/registry/resources/cloudhsm_peer.md) | Pairs a CloudHSM with your local router |
 | [`sakura.cloudhsm.License`](docs/registry/resources/cloudhsm_license.md) | A license for the CloudHSM client software |
+| [`sakura.networking_suite.SubnetGroup`](docs/registry/resources/networking_suite_subnet_group.md) | A Networking Suite subnet group (a region's IPv4 range) |
+| [`sakura.networking_suite.Subnet`](docs/registry/resources/networking_suite_subnet.md) | A Networking Suite subnet in a zone |
+| [`sakura.networking_suite.Address`](docs/registry/resources/networking_suite_address.md) | An address reserved in a Networking Suite subnet |
 
 Start with the [provider overview](docs/registry/index.md) (installing,
 authentication, endpoints) and the

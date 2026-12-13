@@ -23,3 +23,5 @@ pub mod objectstorage;
 pub mod apigw;
 #[rustfmt::skip]
 pub mod monitoring_suite;
+#[rustfmt::skip]
+pub mod networking_suite;

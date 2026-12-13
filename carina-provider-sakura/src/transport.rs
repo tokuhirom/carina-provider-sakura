@@ -300,6 +300,10 @@ pub const SAKUMOCK_E2E_MONITORING_SUITE_ENDPOINT: &str =
 #[cfg(feature = "sakumock-e2e")]
 pub const SAKUMOCK_E2E_CLOUDHSM_ENDPOINT: &str =
     "http://secure.sakura.ad.jp:18951/cloudhsm/is1b/api/cloud/1.1";
+/// The Networking Suite endpoint of the `sakumock-e2e` component.
+#[cfg(feature = "sakumock-e2e")]
+pub const SAKUMOCK_E2E_NETWORKING_SUITE_ENDPOINT: &str =
+    "http://secure.sakura.ad.jp:18951/networking-suite";
 
 /// Test-only transport for end-to-end tests of the built component.
 ///

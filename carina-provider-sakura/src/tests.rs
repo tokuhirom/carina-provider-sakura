@@ -60,6 +60,9 @@ fn resource_schemas_validate() {
             "cloudhsm.Client",
             "cloudhsm.License",
             "cloudhsm.Peer",
+            "networking_suite.SubnetGroup",
+            "networking_suite.Subnet",
+            "networking_suite.Address",
         ]
     );
 }

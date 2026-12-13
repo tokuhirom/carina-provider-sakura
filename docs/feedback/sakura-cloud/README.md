@@ -17,6 +17,7 @@
 | [apigw.md](apigw.md) | API ゲートウェイ |
 | [monitoring-suite.md](monitoring-suite.md) | モニタリングスイート |
 | [cloudhsm.md](cloudhsm.md) | CloudHSM |
+| [networking-suite.md](networking-suite.md) | ネットワーキングスイート |
 | [tooling.md](tooling.md) | sakumock、sacloud/guide、sacloud-sdk-go |
 
 各ファイルは 2 部構成です。
