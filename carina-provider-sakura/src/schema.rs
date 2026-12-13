@@ -1882,3 +1882,212 @@ pub(crate) fn apigw_cert() -> ValidatedResourceSchema {
             .map_err(ProviderDiagnostic::new),
     )
 }
+
+/// `sakura.monitoring_suite.LogStorage`.
+pub(crate) const MONITORING_SUITE_LOG_STORAGE: &str = "monitoring_suite.LogStorage";
+/// `sakura.monitoring_suite.MetricStorage`.
+pub(crate) const MONITORING_SUITE_METRIC_STORAGE: &str = "monitoring_suite.MetricStorage";
+/// `sakura.monitoring_suite.TraceStorage`.
+pub(crate) const MONITORING_SUITE_TRACE_STORAGE: &str = "monitoring_suite.TraceStorage";
+/// `sakura.monitoring_suite.LogRouting`.
+pub(crate) const MONITORING_SUITE_LOG_ROUTING: &str = "monitoring_suite.LogRouting";
+/// `sakura.monitoring_suite.MetricRouting`.
+pub(crate) const MONITORING_SUITE_METRIC_ROUTING: &str = "monitoring_suite.MetricRouting";
+
+fn populated(name: &str, ty: AttributeType, d: &str) -> AttributeSchema {
+    AttributeSchema::provider_populated(name, ty)
+        .with_description(d)
+        .build()
+}
+
+fn storage_name(noun: &str) -> AttributeSchema {
+    AttributeSchema::required("name", AttributeType::string())
+        .with_description(format!("Name of the {noun}, up to 64 characters"))
+        .build()
+}
+
+fn storage_is_system(noun: &str) -> AttributeSchema {
+    AttributeSchema::optional("is_system", AttributeType::bool())
+        .create_only()
+        .with_default(bool_default(false))
+        .with_description(format!(
+            "Whether this is a system {noun}, for SAKURA Cloud's own telemetry. Changing it \
+             replaces the storage"
+        ))
+        .build()
+}
+
+/// Classification, KMS key and service principal of a log or trace storage.
+fn storage_encryption() -> Vec<AttributeSchema> {
+    vec![
+        AttributeSchema::optional("classification", AttributeType::string())
+            .create_only()
+            .with_default(apigw_string_default("shared"))
+            .with_description(
+                "Bucket classification: shared or dedicated. Changing it replaces the storage",
+            )
+            .build(),
+        AttributeSchema::optional("kms_key_id", AttributeType::string())
+            .create_only()
+            .with_description(
+                "ID of the KMS key (sakura.kms.Key) that encrypts a dedicated storage. Changing \
+                 it replaces the storage",
+            )
+            .build(),
+        AttributeSchema::optional("service_principal_id", AttributeType::string())
+            .with_description(
+                "ID of the service principal (sakura.iam.ServicePrincipal) that reads the KMS key",
+            )
+            .build(),
+    ]
+}
+
+fn retention(name: &str, d: &str) -> AttributeSchema {
+    AttributeSchema::optional(name, AttributeType::int())
+        .with_default(apigw_int_default(31))
+        .with_description(d)
+        .build()
+}
+
+fn storage_common(schema: ResourceSchema, noun: &str) -> ResourceSchema {
+    schema
+        .attribute(populated(
+            "resource_id",
+            AttributeType::string(),
+            &format!("{noun} ID assigned by SAKURA Cloud"),
+        ))
+        .attribute(populated(
+            "created_at",
+            AttributeType::string(),
+            "Creation time (RFC 3339)",
+        ))
+}
+
+fn ingester(schema: ResourceSchema) -> ResourceSchema {
+    schema
+        .attribute(populated(
+            "ingester_address",
+            AttributeType::string(),
+            "Address that telemetry is sent to",
+        ))
+        .attribute(populated(
+            "ingester_insecure",
+            AttributeType::bool(),
+            "Whether the ingester accepts plain connections",
+        ))
+}
+
+pub(crate) fn monitoring_suite_log_storage() -> ValidatedResourceSchema {
+    let mut schema = ResourceSchema::new(MONITORING_SUITE_LOG_STORAGE)
+        .with_description("Monitoring Suite log storage.")
+        .attribute(storage_name("log storage"))
+        .attribute(storage_is_system("log storage"));
+    for attribute in storage_encryption() {
+        schema = schema.attribute(attribute);
+    }
+    let schema = schema.attribute(retention("expire_day", "Days logs are kept (1 to 730)"));
+    expect_diagnostic(
+        ingester(storage_common(schema, "Log storage"))
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn monitoring_suite_metric_storage() -> ValidatedResourceSchema {
+    let schema = ResourceSchema::new(MONITORING_SUITE_METRIC_STORAGE)
+        .with_description("Monitoring Suite metric storage.")
+        .attribute(storage_name("metric storage"))
+        .attribute(storage_is_system("metric storage"))
+        .attribute(populated(
+            "endpoint_address",
+            AttributeType::string(),
+            "Address that metrics are written to and queried at",
+        ));
+    expect_diagnostic(
+        storage_common(schema, "Metric storage")
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn monitoring_suite_trace_storage() -> ValidatedResourceSchema {
+    let mut schema = ResourceSchema::new(MONITORING_SUITE_TRACE_STORAGE)
+        .with_description("Monitoring Suite trace storage.")
+        .attribute(storage_name("trace storage"));
+    for attribute in storage_encryption() {
+        schema = schema.attribute(attribute);
+    }
+    let schema = schema.attribute(retention(
+        "retention_period_days",
+        "Days traces are kept (1 to 730)",
+    ));
+    expect_diagnostic(
+        ingester(storage_common(schema, "Trace storage"))
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+fn monitoring_suite_routing(
+    resource_type: &str,
+    noun: &str,
+    storage_key: &str,
+    storage: &str,
+) -> ValidatedResourceSchema {
+    expect_diagnostic(
+        ResourceSchema::new(resource_type)
+            .with_description(format!(
+                "Monitoring Suite {noun} routing: sends a service's {noun}s to a {noun} storage."
+            ))
+            .attribute(
+                AttributeSchema::required(storage_key, AttributeType::string())
+                    .with_description(format!("ID of the {storage} ({noun}s go there)"))
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("publisher_code", AttributeType::string())
+                    .with_description("Code of the publisher (the service that sends them)")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("variant", AttributeType::string())
+                    .with_description("Variant of the publisher's telemetry")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("resource_id", AttributeType::string())
+                    .with_description("ID of the resource whose telemetry is routed")
+                    .build(),
+            )
+            .attribute(populated(
+                "routing_id",
+                AttributeType::string(),
+                "Routing UID assigned by SAKURA Cloud",
+            ))
+            .attribute(populated(
+                "created_at",
+                AttributeType::string(),
+                "Creation time (RFC 3339)",
+            ))
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn monitoring_suite_log_routing() -> ValidatedResourceSchema {
+    monitoring_suite_routing(
+        MONITORING_SUITE_LOG_ROUTING,
+        "log",
+        "log_storage_id",
+        "log storage (sakura.monitoring_suite.LogStorage)",
+    )
+}
+
+pub(crate) fn monitoring_suite_metric_routing() -> ValidatedResourceSchema {
+    monitoring_suite_routing(
+        MONITORING_SUITE_METRIC_ROUTING,
+        "metric",
+        "metrics_storage_id",
+        "metric storage (sakura.monitoring_suite.MetricStorage)",
+    )
+}
