@@ -40,6 +40,10 @@ tags and releases (ADR 0004, ADR 0005). Do not bump
 `[workspace.package] version`, edit `CHANGELOG.md`, push tags, or create
 GitHub releases yourself unless the maintainer asks.
 
+A pull request that adds support for a new SAKURA Cloud service (a new
+API, not another resource of a supported one) gets the `minor` label.
+tagpr then proposes a minor version for the next release.
+
 ## Rules
 
 - Docs, code comments, commit messages and PR text are written in English.

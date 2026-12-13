@@ -7,6 +7,8 @@ changelog:
   categories:
     - title: Breaking changes
       labels: [breaking-change, tagpr:major]
+    - title: New services
+      labels: [minor]
     - title: New features
       labels: [enhancement, tagpr:minor]
     - title: Fixes
