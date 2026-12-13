@@ -18,7 +18,7 @@ a generated API client builds unsigned requests, a `Transport` signs and
 sends them, and a resource module translates between Carina values and
 API models.
 
-## 1. Vendor the API spec
+## Vendor the API spec
 
 1. Download the API's OpenAPI document from the
    [portal](https://manual.sakura.ad.jp/api/cloud/portal/) (sakumock ships
@@ -27,7 +27,7 @@ API models.
    spec. If the generator cannot handle it, change the generator
    (`xtask/src/codegen.rs`) instead.
 
-## 2. Generate the client
+## Generate the client
 
 1. Add the API to the `APIS` table in `xtask/src/codegen.rs`:
    `("<module>", "<api>-api.yaml")`. Use the snake_case API name as the
@@ -41,7 +41,7 @@ API models.
    Use the variable name the SAKURA Cloud SDKs and `sakumock env` use
    (`SAKURA_ENDPOINTS_<API>`).
 
-## 3. Wire the endpoint into the provider
+## Wire the endpoint into the provider
 
 For the first resource of a new API:
 
@@ -56,7 +56,7 @@ For the first resource of a new API:
 4. Add the endpoint to the table in [design.md](design.md) and in
    [the registry index](registry/index.md).
 
-## 4. Decide the resource's lifecycle
+## Decide the resource's lifecycle
 
 Most of the work is mapping the API onto Carina's create, read, update
 and delete. Answer these before writing code, and write the answers in
@@ -72,7 +72,7 @@ the module's doc comment:
 | Is destroying it dangerous? | If deleting loses data or protection, call `default_prevent_destroy()`. |
 | Is it zoned? | Many IaaS APIs are per zone. Model the zone as a required, create-only attribute and put it in the identifier, so two zones never collide. |
 
-## 5. Write the schema
+## Write the schema
 
 Add the schema to `src/schema.rs` and list it in `resource_schemas()`
 in `src/lib.rs`.
@@ -119,7 +119,7 @@ Shapes:
 - Write a `with_description` for every attribute. The descriptions are
   what users see in the editor.
 
-## 6. Write the resource module
+## Write the resource module
 
 Create `src/<resource>.rs` with `read`, `create`, `update` and `delete`
 functions and add them to the four `match` blocks in `src/lib.rs`.
@@ -154,7 +154,7 @@ tracks an object:
 Never read credentials in a resource module. Requests are unsigned until
 the `Transport` sends them.
 
-## 7. Test it
+## Test it
 
 - **Unit tests** in the module (`#[cfg(test)] mod tests`) for pure
   logic: enum parsing, union selection, validation errors.
@@ -212,7 +212,7 @@ carina fmt --check .
 through `carina-sakura` with a service principal key (see
 [registry/index.md](registry/index.md#authentication)).
 
-## 8. Document it
+## Document it
 
 Each resource gets a user-facing page; a resource without one is not
 finished.
@@ -234,7 +234,7 @@ finished.
 5. Link only to pages inside `docs/registry/` or to `https` URLs from
    registry pages; the registry drops other links.
 
-## 9. Record what was hard
+## Record what was hard
 
 If the API spec, the SAKURA Cloud docs, sakumock or Carina made the
 resource harder than it should be, add a dated entry with references to

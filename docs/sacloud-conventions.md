@@ -15,7 +15,7 @@ Sources (read 2026-12-13):
   `common/saclient` (`parameter.go`, `profile.go`, `rfc7523.go`), the
   reference implementation the guide points to
 
-## 1. One shared configuration: profiles
+## One shared configuration: profiles
 
 - A profile is `<dir>/<name>/config.yaml` (v1). `<dir>` is
   `SAKURA_PROFILE_DIR`, else `$XDG_CONFIG_HOME/sakura`, else
@@ -30,7 +30,7 @@ Sources (read 2026-12-13):
 - v0 (`config.json`, keys like `ServicePrincipalID`) is still what most
   tools read; v1 support is spreading.
 
-## 2. Precedence
+## Precedence
 
 A tool's own explicit configuration beats environment variables, which
 beat the profile, which beats the tool's default. For Terraform: `.tf`
@@ -38,7 +38,7 @@ file, then environment, then profile, then provider default. For
 choosing the profile itself, sacloud-sdk-go uses a CLI flag, then
 `SAKURA_PROFILE`, then the Terraform `profile` attribute, then `current`.
 
-## 3. Environment variables
+## Environment variables
 
 - The current prefix is `SAKURA_`: `SAKURA_SERVICE_PRINCIPAL_ID`,
   `SAKURA_SERVICE_PRINCIPAL_KEY_KID`, `SAKURA_PRIVATE_KEY`,
@@ -49,7 +49,7 @@ choosing the profile itself, sacloud-sdk-go uses a CLI flag, then
   same keys as the profile's `endpoints` section in upper case
   (`SAKURA_ENDPOINTS_SECURITY_CONTROL`).
 
-## 4. Authentication
+## Authentication
 
 - Two credential kinds: API keys (`access_token`, `access_token_secret`,
   HTTP Basic) and service principal keys (`service_principal_id`,
@@ -60,7 +60,7 @@ choosing the profile itself, sacloud-sdk-go uses a CLI flag, then
 - SAKURA Cloud is moving users to service principal keys; anywhere an API
   key works, a service principal key works.
 
-## 5. Service names and endpoints
+## Service names and endpoints
 
 - Services have stable snake_case keys, used in the profile's `endpoints`
   section and in `SAKURA_ENDPOINTS_*`: `security_control`, `iam`,
@@ -69,7 +69,7 @@ choosing the profile itself, sacloud-sdk-go uses a CLI flag, then
 - `endpoints` exists for sakumock and test environments. Production users
   do not set it.
 
-## 6. API definitions and testing
+## API definitions and testing
 
 - Each service's OpenAPI document is published on the
   [API portal](https://manual.sakura.ad.jp/api/cloud/portal/);

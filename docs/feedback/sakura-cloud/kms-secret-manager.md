@@ -6,11 +6,11 @@
 
 ## 提案
 
-ここにも当てはまる、複数の API にまたがる提案：[API ごとにエンドポイントを 1 つに定めて明記する](README.md#p12)、[1 件ずつ取得できる API](README.md#p14)、[妥当で一貫したスキーマにする](README.md#p19)。
+ここにも当てはまる、複数の API にまたがる提案：[API ごとにエンドポイントを 1 つに定めて明記する](README.md#one-endpoint)、[1 件ずつ取得できる API](README.md#single-item-reads)、[妥当で一貫したスキーマにする](README.md#valid-schemas)。
 
-<a id="p3"></a>
+<a id="secret-create-only"></a>
 
-### 3. シークレットの「新規作成のみ」の書き込み
+### シークレットの「新規作成のみ」の書き込み
 
 **問題**：`POST /secretmanager/vaults/{vault_resource_id}/secrets` は、シークレットの新規作成と、既存のシークレットへの新しいバージョンの書き込みを兼ねています。
 
@@ -18,9 +18,9 @@
 
 **提案**：このオペレーションで `If-None-Match: *`（名前がすでにあれば 409）と `If-Match: <バージョン>` を受け付けるか、作成専用のエンドポイントを用意してください。
 
-<a id="p11"></a>
+<a id="kms-destruction"></a>
 
-### 11. KMS の鍵破棄を設定可能にする、または仕様を明記する
+### KMS の鍵破棄を設定可能にする、または仕様を明記する
 
 **問題**：KMS の鍵は `schedule-destruction`（`PendingDays` は 7〜90）で削除し、その後 `pending_destruction` 状態になります。予約された鍵を元に戻せるか、予約し直せるか、破棄後も一覧に出るかが仕様に書かれていません。
 

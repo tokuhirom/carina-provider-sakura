@@ -8,7 +8,7 @@
 
 この API 固有の提案はまだありません。
 
-ここにも当てはまる、複数の API にまたがる提案：[作成リクエストでリソースの状態をすべて指定できるようにする](README.md#p7)、[`PUT` で省略したフィールドの扱いを定める](README.md#p8)、[絞り込みを通常のクエリパラメータにする](README.md#p13)、[フィールドの型を 1 つにし、送受信で揃える](README.md#p16)。
+ここにも当てはまる、複数の API にまたがる提案：[作成リクエストでリソースの状態をすべて指定できるようにする](README.md#full-state-on-create)、[`PUT` で省略したフィールドの扱いを定める](README.md#put-omitted-fields)、[絞り込みを通常のクエリパラメータにする](README.md#query-filters)、[フィールドの型を 1 つにし、送受信で揃える](README.md#one-type-per-field)。
 
 ## 観察記録
 
