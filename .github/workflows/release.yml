@@ -1,8 +1,12 @@
 name: Release
 
-# Builds the provider component and attaches it to a GitHub release when a
-# `v*` tag is pushed. Carina installs it with
+# Builds the provider component and attaches it to a GitHub release for a
+# `v*` tag. Carina installs it with
 # `source = 'github.com/tokuhirom/carina-provider-sakura'`.
+#
+# tagpr.yml dispatches this workflow on the tag it creates (ADR 0005). To
+# retry a failed release, run it again with "Use workflow from" set to the
+# tag. A tag pushed by hand also triggers it.
 #
 # The build and release steps come from carina-rs/provider-release, the
 # shared pipeline Carina's own providers use (ADR 0004). Registry
@@ -14,6 +18,7 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 # provider-release requires this group: its asset check and upload are not
 # atomic across concurrent runs for the same tag.
@@ -28,6 +33,11 @@ jobs:
     name: Verify tag and toolchain
     runs-on: ubuntu-latest
     steps:
+      - name: Require a tag ref
+        if: github.ref_type != 'tag'
+        run: |
+          echo "::error::Run this workflow on a v* tag, not ${GITHUB_REF}."
+          exit 1
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: ./scripts/check-release.sh "$GITHUB_REF_NAME"
 

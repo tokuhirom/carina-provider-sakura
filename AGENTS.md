@@ -30,9 +30,10 @@ mise run smoke file <wasm>  # drive a component through the carina CLI
 Add new developer commands as mise tasks. Keep the Rust version in
 `mise.toml`, `rust-toolchain.toml` and `.github/wasm-toolchain` equal.
 
-Releases: push a `v<version>` tag matching `[workspace.package] version`
-(ADR 0004). Never push a release tag or create a GitHub release without
-the maintainer's explicit go-ahead.
+Releases: tagpr's release pull request bumps the version and merging it
+tags and releases (ADR 0004, ADR 0005). Do not bump
+`[workspace.package] version`, edit `CHANGELOG.md`, push tags, or create
+GitHub releases yourself unless the maintainer asks.
 
 ## Rules
 

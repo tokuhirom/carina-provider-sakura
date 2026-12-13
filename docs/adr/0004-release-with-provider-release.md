@@ -64,9 +64,9 @@ parts can be used by any provider now.
 
 ## Consequences
 
-- Releasing is: bump `[workspace.package] version`, merge, push the
-  `vX.Y.Z` tag. The workflow builds, creates the release, and smoke-tests
-  it.
+- Releasing is: get a `vX.Y.Z` tag equal to the crate version onto
+  `main`; the workflow builds, creates the release, and smoke-tests it.
+  ADR 0005 automates the version bump and tag with tagpr.
 - Assets of a tag are never replaced. A broken release is fixed by a new
   version, not by re-running "all jobs" on the old tag.
 - provider-release is part of the release's trusted computing base. Bump
