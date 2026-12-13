@@ -499,3 +499,79 @@ fn a_policy_target_needs_a_matching_target_id() {
         );
     }
 }
+
+const MEMBERSHIP: &str = "iam.GroupMembership";
+
+fn strings(values: &[&str]) -> Value {
+    Value::List(values.iter().map(|v| string(v)).collect())
+}
+
+#[test]
+fn group_membership_lifecycle() {
+    let Some((_mock, provider)) = iam() else {
+        return;
+    };
+    let (group, _) = create(
+        &provider,
+        &resource_id(GROUP, "ops"),
+        attributes(&[("name", string("ops"))]),
+    );
+
+    let id = resource_id(MEMBERSHIP, "ops");
+    let (identifier, created) = create(
+        &provider,
+        &id,
+        attributes(&[
+            ("group_id", string(group.as_str())),
+            (
+                "compat_user_ids",
+                strings(&["111100000001", "111100000002"]),
+            ),
+        ]),
+    );
+    assert_eq!(identifier.as_str(), group.as_str());
+    assert_eq!(
+        created["compat_user_ids"],
+        strings(&["111100000001", "111100000002"])
+    );
+    assert_eq!(read(&provider, &id, &identifier), Some(created.clone()));
+
+    let updated = update(
+        &provider,
+        &id,
+        &identifier,
+        &created,
+        vec![PatchOp::Replace {
+            key: "compat_user_ids".into(),
+            value: strings(&["111100000003"]),
+        }],
+    )
+    .unwrap();
+    assert_eq!(
+        updated["compat_user_ids"],
+        PersistedValue::from(strings(&["111100000003"]))
+    );
+
+    // An empty list is refused: remove the membership instead.
+    assert!(
+        update(
+            &provider,
+            &id,
+            &identifier,
+            &created,
+            vec![PatchOp::Replace {
+                key: "compat_user_ids".into(),
+                value: strings(&[]),
+            }],
+        )
+        .is_err()
+    );
+
+    // Deleting the membership empties the group but keeps it.
+    delete_twice(&provider, &id, &identifier);
+    assert!(read(&provider, &resource_id(GROUP, "ops"), &group).is_some());
+    delete_twice(&provider, &resource_id(GROUP, "ops"), &group);
+    provider
+        .delete(&id, &identifier, DeleteRequest::default())
+        .unwrap();
+}

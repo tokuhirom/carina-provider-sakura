@@ -31,7 +31,8 @@ let ops = sakura.iam.Group {
 
 - **Delete** removes the group. A group that is already gone counts as
   deleted.
-- Members are not managed: add users to the group in the control panel.
+- Members are managed by
+  [sakura.iam.GroupMembership](iam_group_membership.md).
 - If the create request times out, the provider adopts the new group
   only when exactly one group has the requested name and description.
 

@@ -31,6 +31,12 @@ let ops = sakura.iam.Group {
   description = 'On-call engineers'
 }
 
+# Look up user IDs in the control panel.
+let ops_members = sakura.iam.GroupMembership {
+  group_id        = ops.group_id
+  compat_user_ids = ['111100000001', '111100000002']
+}
+
 let deployer = sakura.iam.ServicePrincipal {
   name        = 'deployer'
   description = 'CI deployments'

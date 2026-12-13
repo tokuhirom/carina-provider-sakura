@@ -28,6 +28,7 @@ fn resource_schemas_validate() {
             "iam.Project",
             "iam.Folder",
             "iam.Group",
+            "iam.GroupMembership",
             "iam.ServicePrincipal",
             "iam.ServicePrincipalKey",
             "iam.Policy",
