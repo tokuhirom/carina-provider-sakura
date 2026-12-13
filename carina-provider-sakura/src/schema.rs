@@ -1926,6 +1926,19 @@ pub(crate) const MONITORING_SUITE_TRACE_STORAGE: &str = "monitoring_suite.TraceS
 pub(crate) const MONITORING_SUITE_LOG_ROUTING: &str = "monitoring_suite.LogRouting";
 /// `sakura.monitoring_suite.MetricRouting`.
 pub(crate) const MONITORING_SUITE_METRIC_ROUTING: &str = "monitoring_suite.MetricRouting";
+/// `sakura.monitoring_suite.AlertProject`.
+pub(crate) const MONITORING_SUITE_ALERT_PROJECT: &str = "monitoring_suite.AlertProject";
+/// `sakura.monitoring_suite.AlertRule`.
+pub(crate) const MONITORING_SUITE_ALERT_RULE: &str = "monitoring_suite.AlertRule";
+/// `sakura.monitoring_suite.AlertLogMeasureRule`.
+pub(crate) const MONITORING_SUITE_ALERT_LOG_MEASURE_RULE: &str =
+    "monitoring_suite.AlertLogMeasureRule";
+/// `sakura.monitoring_suite.AlertNotificationTarget`.
+pub(crate) const MONITORING_SUITE_ALERT_NOTIFICATION_TARGET: &str =
+    "monitoring_suite.AlertNotificationTarget";
+/// `sakura.monitoring_suite.AlertNotificationRouting`.
+pub(crate) const MONITORING_SUITE_ALERT_NOTIFICATION_ROUTING: &str =
+    "monitoring_suite.AlertNotificationRouting";
 
 fn populated(name: &str, ty: AttributeType, d: &str) -> AttributeSchema {
     AttributeSchema::provider_populated(name, ty)
@@ -2122,5 +2135,282 @@ pub(crate) fn monitoring_suite_metric_routing() -> ValidatedResourceSchema {
         "metric",
         "metrics_storage_id",
         "metric storage (sakura.monitoring_suite.MetricStorage)",
+    )
+}
+
+fn alert_project_id() -> AttributeSchema {
+    AttributeSchema::required("project_id", AttributeType::string())
+        .with_description("ID of the alert project (sakura.monitoring_suite.AlertProject)")
+        .create_only()
+        .build()
+}
+
+pub(crate) fn monitoring_suite_alert_project() -> ValidatedResourceSchema {
+    expect_diagnostic(
+        ResourceSchema::new(MONITORING_SUITE_ALERT_PROJECT)
+            .with_description(
+                "Monitoring Suite alert project: holds alert rules, notification targets and \
+                 notification routings.",
+            )
+            .attribute(
+                AttributeSchema::required("name", AttributeType::string())
+                    .with_description("Name of the project, up to 64 characters")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("description", AttributeType::string())
+                    .with_description("Description, up to 512 characters")
+                    .build(),
+            )
+            .attribute(populated(
+                "project_id",
+                AttributeType::string(),
+                "Project ID assigned by SAKURA Cloud",
+            ))
+            .attribute(populated(
+                "resource_id",
+                AttributeType::string(),
+                "Resource ID of the project",
+            ))
+            .attribute(populated(
+                "created_at",
+                AttributeType::string(),
+                "Creation time (RFC 3339)",
+            ))
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn monitoring_suite_alert_rule() -> ValidatedResourceSchema {
+    let bool_off = |name: &str, d: &str| {
+        AttributeSchema::optional(name, AttributeType::bool())
+            .with_description(d)
+            .with_default(Value::Concrete(ConcreteValue::Bool(false)))
+            .build()
+    };
+    let duration = |name: &str, d: &str| {
+        AttributeSchema::optional(name, AttributeType::int())
+            .with_description(d)
+            .with_default(Value::Concrete(ConcreteValue::Int(0)))
+            .build()
+    };
+    let optional = |name: &str, d: &str| {
+        AttributeSchema::optional(name, AttributeType::string())
+            .with_description(d)
+            .build()
+    };
+    expect_diagnostic(
+        ResourceSchema::new(MONITORING_SUITE_ALERT_RULE)
+            .with_description(
+                "Monitoring Suite alert rule: a PromQL query on a metric storage, with warning \
+                 and critical thresholds.",
+            )
+            .attribute(alert_project_id())
+            .attribute(
+                AttributeSchema::required("metrics_storage_id", AttributeType::string())
+                    .with_description(
+                        "ID of the metric storage (sakura.monitoring_suite.MetricStorage) the \
+                         query runs on",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("query", AttributeType::string())
+                    .with_description("PromQL query, up to 2048 characters")
+                    .build(),
+            )
+            .attribute(optional("name", "Name of the rule, up to 64 characters"))
+            .attribute(optional("format", "Format of the value in notifications"))
+            .attribute(optional("template", "Template of the notification message"))
+            .attribute(bool_off(
+                "enabled_warning",
+                "Whether the warning threshold is checked",
+            ))
+            .attribute(bool_off(
+                "enabled_critical",
+                "Whether the critical threshold is checked",
+            ))
+            .attribute(optional(
+                "threshold_warning",
+                "Warning threshold, such as `>80`",
+            ))
+            .attribute(optional(
+                "threshold_critical",
+                "Critical threshold, such as `>90`",
+            ))
+            .attribute(duration(
+                "threshold_duration_warning",
+                "Seconds the warning threshold must be exceeded before an alert",
+            ))
+            .attribute(duration(
+                "threshold_duration_critical",
+                "Seconds the critical threshold must be exceeded before an alert",
+            ))
+            .attribute(populated(
+                "rule_id",
+                AttributeType::string(),
+                "Rule UID assigned by SAKURA Cloud",
+            ))
+            .attribute(populated(
+                "open",
+                AttributeType::bool(),
+                "Whether an alert of the rule is open",
+            ))
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn monitoring_suite_alert_log_measure_rule() -> ValidatedResourceSchema {
+    expect_diagnostic(
+        ResourceSchema::new(MONITORING_SUITE_ALERT_LOG_MEASURE_RULE)
+            .with_def(JSON_VALUE, json_value())
+            .with_description(
+                "Monitoring Suite log measure rule: counts the logs of a log storage that \
+                 match and writes the count to a metric storage, where alert rules can query \
+                 it.",
+            )
+            .attribute(alert_project_id())
+            .attribute(
+                AttributeSchema::required("log_storage_id", AttributeType::string())
+                    .with_description(
+                        "ID of the log storage (sakura.monitoring_suite.LogStorage) to read",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("metrics_storage_id", AttributeType::string())
+                    .with_description(
+                        "ID of the metric storage (sakura.monitoring_suite.MetricStorage) to \
+                         write the count to",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("name", AttributeType::string())
+                    .with_description("Name of the rule, up to 64 characters")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("description", AttributeType::string())
+                    .with_description("Description, up to 512 characters")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("version", AttributeType::string())
+                    .with_description("Version of the rule format; only `v1` exists")
+                    .with_default(Value::Concrete(ConcreteValue::String("v1".into())))
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required(
+                    "matchers",
+                    AttributeType::list(AttributeType::map(AttributeType::ref_(JSON_VALUE))),
+                )
+                .with_description(
+                    "Matchers a log must satisfy, written as maps in the API's form, such as \
+                     `{ type = \"string\", field = \"log_name\", operator = \"like\", value = \
+                     \"%error%\", value_list = [] }`. `and` and `or` matchers nest more matchers",
+                )
+                .build(),
+            )
+            .attribute(populated(
+                "log_measure_rule_id",
+                AttributeType::string(),
+                "Log measure rule UID assigned by SAKURA Cloud",
+            ))
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn monitoring_suite_alert_notification_target() -> ValidatedResourceSchema {
+    expect_diagnostic(
+        ResourceSchema::new(MONITORING_SUITE_ALERT_NOTIFICATION_TARGET)
+            .with_description(
+                "Monitoring Suite alert notification target: where the alerts of a project are \
+                 sent.",
+            )
+            .attribute(alert_project_id())
+            .attribute(
+                AttributeSchema::required("service_type", AttributeType::string())
+                    .with_description(
+                        "Service that receives the alerts: `SAKURA_SIMPLE_NOTICE` (Simple \
+                         Notification) or `SAKURA_EVENT_BUS` (EventBus)",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("url", AttributeType::string())
+                    .with_description("URL of the receiver, up to 2048 characters")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("description", AttributeType::string())
+                    .with_description("Description, up to 512 characters")
+                    .build(),
+            )
+            .attribute(populated(
+                "notification_target_id",
+                AttributeType::string(),
+                "Notification target UID assigned by SAKURA Cloud",
+            ))
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn monitoring_suite_alert_notification_routing() -> ValidatedResourceSchema {
+    let match_label = AttributeType::struct_(
+        "AlertMatchLabel",
+        vec![
+            StructField::required("name", AttributeType::string())
+                .with_description("Label name")
+                .build(),
+            StructField::required("value", AttributeType::string())
+                .with_description("Label value")
+                .build(),
+        ],
+    );
+    expect_diagnostic(
+        ResourceSchema::new(MONITORING_SUITE_ALERT_NOTIFICATION_ROUTING)
+            .with_description(
+                "Monitoring Suite alert notification routing: sends the alerts whose labels \
+                 match to a notification target.",
+            )
+            .attribute(alert_project_id())
+            .attribute(
+                AttributeSchema::required("notification_target_id", AttributeType::string())
+                    .with_description(
+                        "UID of the notification target \
+                         (sakura.monitoring_suite.AlertNotificationTarget)",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required("match_labels", AttributeType::list(match_label))
+                    .with_description(
+                        "Labels an alert must carry to be routed; `[]` routes every alert",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::optional("resend_interval_minutes", AttributeType::int())
+                    .with_description("Minutes before an open alert is sent again")
+                    .build(),
+            )
+            .attribute(populated(
+                "routing_id",
+                AttributeType::string(),
+                "Routing UID assigned by SAKURA Cloud",
+            ))
+            .attribute(populated(
+                "order",
+                AttributeType::int(),
+                "Position of the routing in the project (routings are tried in order)",
+            ))
+            .validate()
+            .map_err(ProviderDiagnostic::new),
     )
 }

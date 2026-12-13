@@ -49,6 +49,11 @@ fn resource_schemas_validate() {
             "monitoring_suite.TraceStorage",
             "monitoring_suite.LogRouting",
             "monitoring_suite.MetricRouting",
+            "monitoring_suite.AlertProject",
+            "monitoring_suite.AlertRule",
+            "monitoring_suite.AlertLogMeasureRule",
+            "monitoring_suite.AlertNotificationTarget",
+            "monitoring_suite.AlertNotificationRouting",
         ]
     );
 }

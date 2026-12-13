@@ -96,6 +96,11 @@ Monitoring Suite stores and routes logs, metrics and traces.
 | [sakura.monitoring_suite.TraceStorage](resources/monitoring_suite_trace_storage.md) | Where traces are kept, and for how long |
 | [sakura.monitoring_suite.LogRouting](resources/monitoring_suite_log_routing.md) | Which service's logs go to a log storage |
 | [sakura.monitoring_suite.MetricRouting](resources/monitoring_suite_metric_routing.md) | Which service's metrics go to a metric storage |
+| [sakura.monitoring_suite.AlertProject](resources/monitoring_suite_alert_project.md) | Holds alert rules, notification targets and routings |
+| [sakura.monitoring_suite.AlertRule](resources/monitoring_suite_alert_rule.md) | A PromQL query with warning and critical thresholds |
+| [sakura.monitoring_suite.AlertLogMeasureRule](resources/monitoring_suite_alert_log_measure_rule.md) | Counts matching logs into a metric storage |
+| [sakura.monitoring_suite.AlertNotificationTarget](resources/monitoring_suite_alert_notification_target.md) | Where alerts are sent |
+| [sakura.monitoring_suite.AlertNotificationRouting](resources/monitoring_suite_alert_notification_routing.md) | Which alerts go to a notification target |
 
 ## Installing
 

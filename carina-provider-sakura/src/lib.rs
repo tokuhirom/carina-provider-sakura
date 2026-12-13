@@ -22,6 +22,7 @@ mod iam_resource;
 pub mod kms;
 mod kms_key;
 pub mod monitoring_suite;
+mod monitoring_suite_alert;
 mod monitoring_suite_resource;
 mod object_storage_resource;
 pub mod objectstorage;
@@ -92,6 +93,11 @@ pub fn resource_schemas() -> Vec<ValidatedResourceSchema> {
         schema::monitoring_suite_trace_storage(),
         schema::monitoring_suite_log_routing(),
         schema::monitoring_suite_metric_routing(),
+        schema::monitoring_suite_alert_project(),
+        schema::monitoring_suite_alert_rule(),
+        schema::monitoring_suite_alert_log_measure_rule(),
+        schema::monitoring_suite_alert_notification_target(),
+        schema::monitoring_suite_alert_notification_routing(),
     ]
 }
 
@@ -415,6 +421,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         if let Some(kind) = monitoring_suite_resource::Kind::of(&id.resource_type) {
             return monitoring_suite_resource::read(self, kind, id, identifier);
         }
+        if let Some(kind) = monitoring_suite_alert::Kind::of(&id.resource_type) {
+            return monitoring_suite_alert::read(self, kind, id, identifier);
+        }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::read(self, id, identifier),
             schema::EVALUATION_RULE => evaluation_rule::read(self, id, identifier),
@@ -463,6 +472,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = monitoring_suite_resource::Kind::of(&id.resource_type) {
             return monitoring_suite_resource::create(self, kind, id, request, attempt);
+        }
+        if let Some(kind) = monitoring_suite_alert::Kind::of(&id.resource_type) {
+            return monitoring_suite_alert::create(self, kind, id, request, attempt);
         }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::create(self, id, request, attempt),
@@ -534,6 +546,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         if let Some(kind) = monitoring_suite_resource::Kind::of(&id.resource_type) {
             return monitoring_suite_resource::update(self, kind, id, identifier, request);
         }
+        if let Some(kind) = monitoring_suite_alert::Kind::of(&id.resource_type) {
+            return monitoring_suite_alert::update(self, kind, id, identifier, request);
+        }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::update(self, id, identifier, request),
             schema::EVALUATION_RULE => evaluation_rule::update(self, id, identifier, request),
@@ -592,6 +607,9 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         }
         if let Some(kind) = monitoring_suite_resource::Kind::of(&id.resource_type) {
             return monitoring_suite_resource::delete(self, kind, identifier);
+        }
+        if let Some(kind) = monitoring_suite_alert::Kind::of(&id.resource_type) {
+            return monitoring_suite_alert::delete(self, kind, identifier);
         }
         match id.resource_type.as_str() {
             schema::ACTIVATION => activation::delete(self, id, identifier, request),

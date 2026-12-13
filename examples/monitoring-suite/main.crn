@@ -1,5 +1,5 @@
-# Monitoring Suite: storages for logs, metrics and traces, and routings
-# that send an appliance's logs and metrics to them.
+# Monitoring Suite: storages for logs, metrics and traces, routings
+# that send an appliance's logs and metrics to them, and alerts.
 #
 # Build the provider with `mise run wasm` and fix the `source` path.
 # Look up publisher codes and variants with the API's publishers list.
@@ -34,4 +34,41 @@ let appliance_metrics = sakura.monitoring_suite.MetricRouting {
   metrics_storage_id = metrics.resource_id
   publisher_code     = 'appliance'
   variant            = 'metrics'
+}
+
+# Alerts: a rule on the metrics, a log measure rule that counts error
+# logs into the metric storage, and a routing of critical alerts to a
+# Simple Notification group.
+let alerts = sakura.monitoring_suite.AlertProject {
+  name = 'app-alerts'
+}
+
+let cpu = sakura.monitoring_suite.AlertRule {
+  project_id         = alerts.project_id
+  metrics_storage_id = metrics.resource_id
+  name               = 'cpu'
+  query              = 'avg(cpu_usage)'
+  enabled_critical   = true
+  threshold_critical = '>90'
+}
+
+let errors = sakura.monitoring_suite.AlertLogMeasureRule {
+  project_id         = alerts.project_id
+  log_storage_id     = logs.resource_id
+  metrics_storage_id = metrics.resource_id
+  name               = 'errors'
+  matchers = [
+    { type = 'string', field = 'log_name', operator = 'like', value = '%error%', value_list = [] },
+  ]
+}
+
+let ops = sakura.monitoring_suite.AlertNotificationTarget {
+  project_id   = alerts.project_id
+  service_type = 'SAKURA_SIMPLE_NOTICE'
+}
+
+let critical = sakura.monitoring_suite.AlertNotificationRouting {
+  project_id             = alerts.project_id
+  notification_target_id = ops.notification_target_id
+  match_labels           = [{ name = 'severity', value = 'critical' }]
 }

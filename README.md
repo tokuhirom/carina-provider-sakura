@@ -63,6 +63,11 @@ is verified against [sakumock](https://github.com/sacloud/sakumock).
 | [`sakura.monitoring_suite.TraceStorage`](docs/registry/resources/monitoring_suite_trace_storage.md) | A Monitoring Suite trace storage and its retention |
 | [`sakura.monitoring_suite.LogRouting`](docs/registry/resources/monitoring_suite_log_routing.md) | Which service's logs go to a Monitoring Suite log storage |
 | [`sakura.monitoring_suite.MetricRouting`](docs/registry/resources/monitoring_suite_metric_routing.md) | Which service's metrics go to a Monitoring Suite metric storage |
+| [`sakura.monitoring_suite.AlertProject`](docs/registry/resources/monitoring_suite_alert_project.md) | A Monitoring Suite alert project |
+| [`sakura.monitoring_suite.AlertRule`](docs/registry/resources/monitoring_suite_alert_rule.md) | A PromQL alert rule with warning and critical thresholds |
+| [`sakura.monitoring_suite.AlertLogMeasureRule`](docs/registry/resources/monitoring_suite_alert_log_measure_rule.md) | Counts matching logs into a metric storage for alerting |
+| [`sakura.monitoring_suite.AlertNotificationTarget`](docs/registry/resources/monitoring_suite_alert_notification_target.md) | Where Monitoring Suite alerts are sent |
+| [`sakura.monitoring_suite.AlertNotificationRouting`](docs/registry/resources/monitoring_suite_alert_notification_routing.md) | Which alerts go to a notification target |
 
 Start with the [provider overview](docs/registry/index.md) (installing,
 authentication, endpoints) and the

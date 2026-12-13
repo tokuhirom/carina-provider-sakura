@@ -1352,7 +1352,58 @@ pub mod types {
     pub struct AndMatcher {
         pub matchers: ::std::vec::Vec<FieldMatcher>,
         #[serde(rename = "type")]
-        pub type_: Type,
+        pub type_: AndMatcherType,
+    }
+    ///`AndMatcherType`
+    #[derive(
+        ::serde::Deserialize,
+        ::serde::Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd
+    )]
+    pub enum AndMatcherType {
+        #[serde(rename = "and")]
+        And,
+    }
+    impl ::std::convert::TryFrom<&str> for AndMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for AndMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::fmt::Display for AndMatcherType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::And => f.write_str("and"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for AndMatcherType {
+        type Err = self::error::ConversionError;
+        fn from_str(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "and" => Ok(Self::And),
+                _ => Err("invalid value".into()),
+            }
+        }
     }
     ///`BoolMatcher`
     #[derive(
@@ -1371,8 +1422,59 @@ pub mod types {
         pub field: BooleanFieldName,
         pub operator: Operator2,
         #[serde(rename = "type")]
-        pub type_: Type,
+        pub type_: BoolMatcherType,
         pub value: bool,
+    }
+    ///`BoolMatcherType`
+    #[derive(
+        ::serde::Deserialize,
+        ::serde::Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd
+    )]
+    pub enum BoolMatcherType {
+        #[serde(rename = "boolean")]
+        Boolean,
+    }
+    impl ::std::convert::TryFrom<&str> for BoolMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for BoolMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::fmt::Display for BoolMatcherType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::Boolean => f.write_str("boolean"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for BoolMatcherType {
+        type Err = self::error::ConversionError;
+        fn from_str(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "boolean" => Ok(Self::Boolean),
+                _ => Err("invalid value".into()),
+            }
+        }
     }
     ///`BooleanFieldName`
     #[derive(
@@ -1913,8 +2015,59 @@ pub mod types {
     pub struct EnumMatcher {
         pub field: FieldModel,
         #[serde(rename = "type")]
-        pub type_: Type,
+        pub type_: EnumMatcherType,
         pub value: ::std::vec::Vec<ValueEnum>,
+    }
+    ///`EnumMatcherType`
+    #[derive(
+        ::serde::Deserialize,
+        ::serde::Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd
+    )]
+    pub enum EnumMatcherType {
+        #[serde(rename = "enum")]
+        Enum,
+    }
+    impl ::std::convert::TryFrom<&str> for EnumMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for EnumMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::fmt::Display for EnumMatcherType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::Enum => f.write_str("enum"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for EnumMatcherType {
+        type Err = self::error::ConversionError;
+        fn from_str(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "enum" => Ok(Self::Enum),
+                _ => Err("invalid value".into()),
+            }
+        }
     }
     ///`FieldMatcher`
     #[derive(
@@ -4206,7 +4359,58 @@ pub mod types {
         pub field: MapFieldName,
         pub key: ::std::string::String,
         #[serde(rename = "type")]
-        pub type_: Type,
+        pub type_: MapKeyExistsMatcherType,
+    }
+    ///`MapKeyExistsMatcherType`
+    #[derive(
+        ::serde::Deserialize,
+        ::serde::Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd
+    )]
+    pub enum MapKeyExistsMatcherType {
+        #[serde(rename = "map-key-exists")]
+        MapKeyExists,
+    }
+    impl ::std::convert::TryFrom<&str> for MapKeyExistsMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for MapKeyExistsMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::fmt::Display for MapKeyExistsMatcherType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::MapKeyExists => f.write_str("map-key-exists"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for MapKeyExistsMatcherType {
+        type Err = self::error::ConversionError;
+        fn from_str(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "map-key-exists" => Ok(Self::MapKeyExists),
+                _ => Err("invalid value".into()),
+            }
+        }
     }
     ///`MapKeyValueMatcher`
     #[derive(
@@ -4224,8 +4428,59 @@ pub mod types {
         pub field: MapFieldName,
         pub key: ::std::string::String,
         #[serde(rename = "type")]
-        pub type_: Type,
+        pub type_: MapKeyValueMatcherType,
         pub value: ::std::string::String,
+    }
+    ///`MapKeyValueMatcherType`
+    #[derive(
+        ::serde::Deserialize,
+        ::serde::Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd
+    )]
+    pub enum MapKeyValueMatcherType {
+        #[serde(rename = "map-key-value-matcher")]
+        MapKeyValueMatcher,
+    }
+    impl ::std::convert::TryFrom<&str> for MapKeyValueMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for MapKeyValueMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::fmt::Display for MapKeyValueMatcherType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::MapKeyValueMatcher => f.write_str("map-key-value-matcher"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for MapKeyValueMatcherType {
+        type Err = self::error::ConversionError;
+        fn from_str(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "map-key-value-matcher" => Ok(Self::MapKeyValueMatcher),
+                _ => Err("invalid value".into()),
+            }
+        }
     }
     ///`MapValueNumMatcher`
     #[derive(
@@ -4241,10 +4496,61 @@ pub mod types {
         pub key: ::std::string::String,
         pub operator: Operator4,
         #[serde(rename = "type")]
-        pub type_: Type,
+        pub type_: MapValueNumMatcherType,
         pub value: f64,
         ///use only multi-eq
         pub value_list: ::std::vec::Vec<f64>,
+    }
+    ///`MapValueNumMatcherType`
+    #[derive(
+        ::serde::Deserialize,
+        ::serde::Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd
+    )]
+    pub enum MapValueNumMatcherType {
+        #[serde(rename = "map-value-number")]
+        MapValueNumber,
+    }
+    impl ::std::convert::TryFrom<&str> for MapValueNumMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for MapValueNumMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::fmt::Display for MapValueNumMatcherType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::MapValueNumber => f.write_str("map-value-number"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for MapValueNumMatcherType {
+        type Err = self::error::ConversionError;
+        fn from_str(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "map-value-number" => Ok(Self::MapValueNumber),
+                _ => Err("invalid value".into()),
+            }
+        }
     }
     ///`MapValueStrMatcher`
     #[derive(
@@ -4263,9 +4569,60 @@ pub mod types {
         pub key: ::std::string::String,
         pub operator: Operator3,
         #[serde(rename = "type")]
-        pub type_: Type,
+        pub type_: MapValueStrMatcherType,
         pub value: ::std::string::String,
         pub value_list: ::std::vec::Vec<::std::string::String>,
+    }
+    ///`MapValueStrMatcherType`
+    #[derive(
+        ::serde::Deserialize,
+        ::serde::Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd
+    )]
+    pub enum MapValueStrMatcherType {
+        #[serde(rename = "map-value-string")]
+        MapValueString,
+    }
+    impl ::std::convert::TryFrom<&str> for MapValueStrMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for MapValueStrMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::fmt::Display for MapValueStrMatcherType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::MapValueString => f.write_str("map-value-string"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for MapValueStrMatcherType {
+        type Err = self::error::ConversionError;
+        fn from_str(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "map-value-string" => Ok(Self::MapValueString),
+                _ => Err("invalid value".into()),
+            }
+        }
     }
     ///`MatchLabelsItem`
     #[derive(
@@ -5930,10 +6287,61 @@ pub mod types {
         pub field: NumberFieldName,
         pub operator: Operator1,
         #[serde(rename = "type")]
-        pub type_: Type,
+        pub type_: NumMatcherType,
         pub value: f64,
         ///use only multi-eq
         pub value_list: ::std::vec::Vec<f64>,
+    }
+    ///`NumMatcherType`
+    #[derive(
+        ::serde::Deserialize,
+        ::serde::Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd
+    )]
+    pub enum NumMatcherType {
+        #[serde(rename = "number")]
+        Number,
+    }
+    impl ::std::convert::TryFrom<&str> for NumMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for NumMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::fmt::Display for NumMatcherType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::Number => f.write_str("number"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for NumMatcherType {
+        type Err = self::error::ConversionError;
+        fn from_str(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "number" => Ok(Self::Number),
+                _ => Err("invalid value".into()),
+            }
+        }
     }
     ///`NumberFieldName`
     #[derive(
@@ -6409,7 +6817,58 @@ pub mod types {
     pub struct OrMatcher {
         pub matchers: ::std::vec::Vec<FieldMatcher>,
         #[serde(rename = "type")]
-        pub type_: Type,
+        pub type_: OrMatcherType,
+    }
+    ///`OrMatcherType`
+    #[derive(
+        ::serde::Deserialize,
+        ::serde::Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd
+    )]
+    pub enum OrMatcherType {
+        #[serde(rename = "or")]
+        Or,
+    }
+    impl ::std::convert::TryFrom<&str> for OrMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for OrMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::fmt::Display for OrMatcherType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::Or => f.write_str("or"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for OrMatcherType {
+        type Err = self::error::ConversionError;
+        fn from_str(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "or" => Ok(Self::Or),
+                _ => Err("invalid value".into()),
+            }
+        }
     }
     ///`PaginatedAlertProjectList`
     #[derive(
@@ -10248,9 +10707,60 @@ pub mod types {
         pub field: StringFieldName,
         pub operator: Operator,
         #[serde(rename = "type")]
-        pub type_: Type,
+        pub type_: StrMatcherType,
         pub value: ::std::string::String,
         pub value_list: ::std::vec::Vec<::std::string::String>,
+    }
+    ///`StrMatcherType`
+    #[derive(
+        ::serde::Deserialize,
+        ::serde::Serialize,
+        Clone,
+        Copy,
+        Debug,
+        Eq,
+        Hash,
+        Ord,
+        PartialEq,
+        PartialOrd
+    )]
+    pub enum StrMatcherType {
+        #[serde(rename = "string")]
+        String,
+    }
+    impl ::std::convert::TryFrom<&str> for StrMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::convert::TryFrom<::std::string::String> for StrMatcherType {
+        type Error = self::error::ConversionError;
+        fn try_from(
+            value: ::std::string::String,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            value.parse()
+        }
+    }
+    impl ::std::fmt::Display for StrMatcherType {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            match *self {
+                Self::String => f.write_str("string"),
+            }
+        }
+    }
+    impl ::std::str::FromStr for StrMatcherType {
+        type Err = self::error::ConversionError;
+        fn from_str(
+            value: &str,
+        ) -> ::std::result::Result<Self, self::error::ConversionError> {
+            match value {
+                "string" => Ok(Self::String),
+                _ => Err("invalid value".into()),
+            }
+        }
     }
     ///`StringFieldName`
     #[derive(
@@ -11249,57 +11759,6 @@ pub mod types {
                 .map_err(|e: self::error::ConversionError| {
                     <D::Error as ::serde::de::Error>::custom(e.to_string())
                 })
-        }
-    }
-    ///`Type`
-    #[derive(
-        ::serde::Deserialize,
-        ::serde::Serialize,
-        Clone,
-        Copy,
-        Debug,
-        Eq,
-        Hash,
-        Ord,
-        PartialEq,
-        PartialOrd
-    )]
-    pub enum Type {
-        #[serde(rename = "and")]
-        And,
-    }
-    impl ::std::convert::TryFrom<&str> for Type {
-        type Error = self::error::ConversionError;
-        fn try_from(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
-            value.parse()
-        }
-    }
-    impl ::std::convert::TryFrom<::std::string::String> for Type {
-        type Error = self::error::ConversionError;
-        fn try_from(
-            value: ::std::string::String,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
-            value.parse()
-        }
-    }
-    impl ::std::fmt::Display for Type {
-        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-            match *self {
-                Self::And => f.write_str("and"),
-            }
-        }
-    }
-    impl ::std::str::FromStr for Type {
-        type Err = self::error::ConversionError;
-        fn from_str(
-            value: &str,
-        ) -> ::std::result::Result<Self, self::error::ConversionError> {
-            match value {
-                "and" => Ok(Self::And),
-                _ => Err("invalid value".into()),
-            }
         }
     }
     ///`User`

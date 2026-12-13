@@ -1369,7 +1369,90 @@ async fn monitoring_suite(host: &Host) {
     let (traces_identifier, created) = host.create(traces).await;
     assert!(attribute(&created, "ingester_address").contains("Some"));
 
+    // An alert project with a rule on the metric storage, a log measure
+    // rule, a notification target and a routing to it.
+    let project = resource(
+        "monitoring_suite.AlertProject",
+        "app",
+        &[("name", string("app-alerts"))],
+    );
+    let project_id = project.id.clone();
+    let (project_identifier, _) = host.create(project).await;
+    let project_ref = string(project_identifier.as_str());
+    let in_project = |extra: &[(&'static str, Value)]| -> Vec<(&'static str, Value)> {
+        let mut attributes = vec![("project_id", project_ref.clone())];
+        attributes.extend(extra.iter().cloned());
+        attributes
+    };
+    let rule = resource(
+        "monitoring_suite.AlertRule",
+        "cpu",
+        &in_project(&[
+            ("metrics_storage_id", string(metrics_identifier.as_str())),
+            ("query", string("avg(cpu_usage)")),
+            ("enabled_critical", boolean(true)),
+            ("threshold_critical", string(">90")),
+        ]),
+    );
+    let rule_id = rule.id.clone();
+    let (rule_identifier, created) = host.create(rule).await;
+    assert!(attribute(&created, "threshold_critical").contains(">90"));
+    let measure = resource(
+        "monitoring_suite.AlertLogMeasureRule",
+        "errors",
+        &in_project(&[
+            ("log_storage_id", string(logs_identifier.as_str())),
+            ("metrics_storage_id", string(metrics_identifier.as_str())),
+            (
+                "matchers",
+                Value::Concrete(ConcreteValue::List(vec![block(&[
+                    ("type", string("string")),
+                    ("field", string("log_name")),
+                    ("operator", string("like")),
+                    ("value", string("%error%")),
+                    ("value_list", strings(&[])),
+                ])])),
+            ),
+        ]),
+    );
+    let measure_id = measure.id.clone();
+    let (measure_identifier, created) = host.create(measure).await;
+    assert!(attribute(&created, "matchers").contains("%error%"));
+    let target = resource(
+        "monitoring_suite.AlertNotificationTarget",
+        "notice",
+        &in_project(&[
+            ("service_type", string("SAKURA_SIMPLE_NOTICE")),
+            ("url", string("https://example.com/hook")),
+        ]),
+    );
+    let target_id = target.id.clone();
+    let (target_identifier, created) = host.create(target).await;
+    let target_uid = target_identifier
+        .as_str()
+        .rsplit('/')
+        .next()
+        .unwrap()
+        .to_string();
+    assert!(attribute(&created, "notification_target_id").contains(&target_uid));
+    let alert_routing = resource(
+        "monitoring_suite.AlertNotificationRouting",
+        "all",
+        &in_project(&[
+            ("notification_target_id", string(&target_uid)),
+            ("match_labels", Value::Concrete(ConcreteValue::List(vec![]))),
+        ]),
+    );
+    let alert_routing_id = alert_routing.id.clone();
+    let (alert_routing_identifier, created) = host.create(alert_routing).await;
+    assert!(attribute(&created, "order").contains('1'));
+
     for (id, identifier) in [
+        (&alert_routing_id, &alert_routing_identifier),
+        (&target_id, &target_identifier),
+        (&measure_id, &measure_identifier),
+        (&rule_id, &rule_identifier),
+        (&project_id, &project_identifier),
         (&routing_id, &routing_identifier),
         (&logs_id, &logs_identifier),
         (&metrics_id, &metrics_identifier),
