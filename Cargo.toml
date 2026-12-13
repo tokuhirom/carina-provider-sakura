@@ -6,7 +6,7 @@ default-members = ["carina-provider-sakura"]
 resolver = "3"
 
 [workspace.package]
-version = "0.1.2"
+version = "0.2.0"
 
 [workspace.dependencies]
 # Carina v0.18.0 (protocol 28). Keep both crates on the same revision.
