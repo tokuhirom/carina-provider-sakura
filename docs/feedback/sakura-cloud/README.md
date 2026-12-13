@@ -12,6 +12,7 @@
 | [simple-notification.md](simple-notification.md) | シンプル通知 |
 | [eventbus.md](eventbus.md) | イベントバス |
 | [iam.md](iam.md) | IAM |
+| [object-storage.md](object-storage.md) | オブジェクトストレージ |
 | [tooling.md](tooling.md) | sakumock、sacloud/guide、sacloud-sdk-go |
 
 各ファイルは 2 部構成です。
@@ -40,13 +41,14 @@
 | [KMS の鍵破棄を設定可能にする、または仕様を明記する](kms-secret-manager.md#kms-destruction) | KMS | P2 |
 | [API ごとにエンドポイントを 1 つに定めて明記する](#one-endpoint) | セキュリティコントロール、KMS、シークレットマネージャ、`/cloud/1.1` | P2 |
 | [絞り込みを通常のクエリパラメータにする](#query-filters) | `/commonserviceitem` | P2 |
-| [1 件ずつ取得できる API](#single-item-reads) | IAM、シークレットマネージャ | P2 |
+| [1 件ずつ取得できる API](#single-item-reads) | IAM、シークレットマネージャ、オブジェクトストレージ | P2 |
 | [文字列に埋め込んだ JSON をやめ、構造化したフィールドにする](#structured-fields) | イベントバス、セキュリティコントロール | P2 |
 | [フィールドの型を 1 つにし、送受信で揃える](#one-type-per-field) | イベントバス、`/commonserviceitem`、IAM | P2 |
 | [「すべて」の表現を 1 つに決める](security-control.md#canonical-all) | セキュリティコントロール | P2 |
 | [判別子付きの union にする](#discriminated-unions) | セキュリティコントロール、シンプル通知 | P3 |
 | [妥当で一貫したスキーマにする](#valid-schemas) | IAM、KMS、シークレットマネージャ、エラー | P3 |
 | [バージョン管理された、OpenAPI のバージョンを揃えた仕様の配布](#spec-distribution) | すべて | P3 |
+| [フェデレーション API とサイト API の使い分けを機械可読にする](object-storage.md#object-storage-bases) | オブジェクトストレージ | P3 |
 | [sakumock で Bearer トークンを受け付ける](tooling.md#sakumock-bearer) | sakumock | P3 |
 
 ## 複数の API にまたがる提案
@@ -115,7 +117,7 @@
 
 ### 1 件ずつ取得できる API
 
-**問題**：IAM には `GET /service-principals/{id}/keys/{key_id}` がなく、シークレットマネージャには値を返さずにメタデータだけを返す `GET .../secrets/{name}` がありません。
+**問題**：IAM には `GET /service-principals/{id}/keys/{key_id}` がなく、シークレットマネージャには値を返さずにメタデータだけを返す `GET .../secrets/{name}` がありません。オブジェクトストレージには `GET /buckets/{name}` がありません。
 
 **IaC への影響**：状態の確認のたびに一覧を全ページたどる必要があります。
 

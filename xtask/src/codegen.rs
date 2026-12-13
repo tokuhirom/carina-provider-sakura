@@ -35,6 +35,7 @@ const APIS: &[(&str, &str)] = &[
     ("simple_notification", "simple-notification-api.yaml"),
     ("eventbus", "eventbus-api.yaml"),
     ("iam", "iam-api.yaml"),
+    ("objectstorage", "objectstorage-api.yaml"),
 ];
 
 const METHODS: &[&str] = &["get", "put", "post", "delete", "patch"];

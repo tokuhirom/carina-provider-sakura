@@ -32,6 +32,10 @@ fn resource_schemas_validate() {
             "iam.ServicePrincipalKey",
             "iam.Policy",
             "iam.OrganizationIdPolicy",
+            "object_storage.Bucket",
+            "object_storage.BucketEncryptionConfig",
+            "object_storage.BucketReplicationConfig",
+            "object_storage.Permission",
         ]
     );
 }

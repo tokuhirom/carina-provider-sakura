@@ -1119,3 +1119,177 @@ pub(crate) fn iam_organization_id_policy() -> ValidatedResourceSchema {
             .map_err(ProviderDiagnostic::new),
     )
 }
+
+/// `sakura.object_storage.Bucket`.
+pub(crate) const OBJECT_STORAGE_BUCKET: &str = "object_storage.Bucket";
+/// `sakura.object_storage.BucketEncryptionConfig`.
+pub(crate) const OBJECT_STORAGE_BUCKET_ENCRYPTION_CONFIG: &str =
+    "object_storage.BucketEncryptionConfig";
+/// `sakura.object_storage.BucketReplicationConfig`.
+pub(crate) const OBJECT_STORAGE_BUCKET_REPLICATION_CONFIG: &str =
+    "object_storage.BucketReplicationConfig";
+/// `sakura.object_storage.Permission`.
+pub(crate) const OBJECT_STORAGE_PERMISSION: &str = "object_storage.Permission";
+
+fn site_id_attribute(what: &str) -> AttributeSchema {
+    AttributeSchema::required("site_id", AttributeType::string())
+        .create_only()
+        .with_description(format!(
+            "Object Storage site, for example isk01, tky01 or arc02. Changing it replaces \
+             the {what}"
+        ))
+        .build()
+}
+
+fn bucket_name_attribute(what: &str) -> AttributeSchema {
+    AttributeSchema::required("bucket_name", AttributeType::string())
+        .create_only()
+        .with_description(format!(
+            "Name of the bucket. Changing it replaces the {what}"
+        ))
+        .build()
+}
+
+pub(crate) fn object_storage_bucket() -> ValidatedResourceSchema {
+    expect_diagnostic(
+        ResourceSchema::new(OBJECT_STORAGE_BUCKET)
+            .with_description(
+                "Object Storage bucket in a site. Deleting it fails while it holds objects.",
+            )
+            .attribute(site_id_attribute("bucket"))
+            .attribute(
+                AttributeSchema::required("name", AttributeType::string())
+                    .create_only()
+                    .with_description(
+                        "Bucket name, unique across SAKURA Cloud: 3 to 64 lowercase letters, \
+                         digits and hyphens. Changing it replaces the bucket",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("resource_id", AttributeType::string())
+                    .with_description("Resource ID assigned by SAKURA Cloud")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("plan", AttributeType::string())
+                    .with_description("Plan of the bucket: standard or archive")
+                    .build(),
+            )
+            .default_prevent_destroy()
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn object_storage_bucket_encryption_config() -> ValidatedResourceSchema {
+    expect_diagnostic(
+        ResourceSchema::new(OBJECT_STORAGE_BUCKET_ENCRYPTION_CONFIG)
+            .with_description(
+                "Server-side encryption of an Object Storage bucket with a KMS key. Deleting \
+                 it turns the bucket's encryption configuration off.",
+            )
+            .attribute(site_id_attribute("configuration"))
+            .attribute(bucket_name_attribute("configuration"))
+            .attribute(
+                AttributeSchema::required("kms_key_id", AttributeType::string())
+                    .with_description("ID of the KMS key that encrypts new objects")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("configured_at", AttributeType::string())
+                    .with_description("When the configuration was written (RFC 3339)")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn object_storage_bucket_replication_config() -> ValidatedResourceSchema {
+    expect_diagnostic(
+        ResourceSchema::new(OBJECT_STORAGE_BUCKET_REPLICATION_CONFIG)
+            .with_description(
+                "Replication of an Object Storage bucket to a bucket in another site.",
+            )
+            .attribute(site_id_attribute("configuration"))
+            .attribute(bucket_name_attribute("configuration"))
+            .attribute(
+                AttributeSchema::required("dest_bucket", AttributeType::string())
+                    .create_only()
+                    .with_description(
+                        "Name of the bucket objects are replicated to, in another site. \
+                         Changing it replaces the configuration",
+                    )
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("dest_site_id", AttributeType::string())
+                    .with_description("Site of the destination bucket")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("config_status", AttributeType::string())
+                    .with_description("creating while the sites apply it, then created")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("created_at", AttributeType::string())
+                    .with_description("Creation time (RFC 3339)")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}
+
+pub(crate) fn object_storage_permission() -> ValidatedResourceSchema {
+    let control = AttributeType::struct_(
+        "BucketControl",
+        vec![
+            StructField::required("bucket_name", AttributeType::string())
+                .with_description("Name of a bucket in the same site")
+                .build(),
+            StructField::optional("can_read", AttributeType::bool())
+                .with_description("Whether keys of the permission can read the bucket")
+                .build(),
+            StructField::optional("can_write", AttributeType::bool())
+                .with_description("Whether keys of the permission can write the bucket")
+                .build(),
+        ],
+    );
+    expect_diagnostic(
+        ResourceSchema::new(OBJECT_STORAGE_PERMISSION)
+            .with_description(
+                "Object Storage permission: which buckets of a site its access keys can read \
+                 or write. Access keys are not managed here, so their secrets stay out of the \
+                 state; issue them in the control panel.",
+            )
+            .attribute(site_id_attribute("permission"))
+            .attribute(
+                AttributeSchema::required("display_name", AttributeType::string())
+                    .with_description("Name of the permission")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::required(
+                    "bucket_controls",
+                    AttributeType::unordered_list(control),
+                )
+                .with_description("Access to each bucket")
+                .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("permission_id", AttributeType::string())
+                    .with_description("Resource ID assigned by SAKURA Cloud")
+                    .build(),
+            )
+            .attribute(
+                AttributeSchema::provider_populated("created_at", AttributeType::string())
+                    .with_description("Creation time (RFC 3339)")
+                    .build(),
+            )
+            .validate()
+            .map_err(ProviderDiagnostic::new),
+    )
+}

@@ -64,6 +64,16 @@ principals are the identities tools such as `carina-sakura` sign in as.
 | [sakura.iam.Policy](resources/iam_policy.md) | Who holds which IAM roles on a project, folder or the organization |
 | [sakura.iam.OrganizationIdPolicy](resources/iam_organization_id_policy.md) | Who holds the organization's ID roles |
 
+Object Storage stores objects in buckets per site, reachable with
+S3-compatible tools.
+
+| Resource | What it manages |
+| -------- | --------------- |
+| [sakura.object_storage.Bucket](resources/object_storage_bucket.md) | A bucket in a site |
+| [sakura.object_storage.BucketEncryptionConfig](resources/object_storage_bucket_encryption_config.md) | Encryption of a bucket with a KMS key |
+| [sakura.object_storage.BucketReplicationConfig](resources/object_storage_bucket_replication_config.md) | Replication of a bucket to another site |
+| [sakura.object_storage.Permission](resources/object_storage_permission.md) | Which buckets a permission's access keys can use |
+
 ## Installing
 
 Install a release from
@@ -187,6 +197,7 @@ Things to know:
 | Simple Notification | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_SIMPLE_NOTIFICATION` |
 | EventBus | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/cloud/1.1` | `SAKURA_ENDPOINTS_EVENTBUS` |
 | IAM | `https://secure.sakura.ad.jp/cloud/api/iam/1.0` | `SAKURA_ENDPOINTS_IAM` |
+| Object Storage | `https://secure.sakura.ad.jp/cloud/zone/is1a/api/objectstorage/1.0` (plus `/fed/v1` or `/<site>/v2`) | `SAKURA_ENDPOINTS_OBJECT_STORAGE` |
 
 The override variables are honoured only when the provider runs
 outside Carina (its tests). Carina passes no environment variables to
