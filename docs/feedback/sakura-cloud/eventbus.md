@@ -1,60 +1,37 @@
-# Feedback for SAKURA Cloud: EventBus (`/commonserviceitem`)
+# さくらのクラウドへのフィードバック：イベントバス（`/commonserviceitem`）
 
-Part of the [SAKURA Cloud feedback](README.md). Proposals give the
-problem, its impact on infrastructure as code and the suggested change;
-observations are the dated log (JST) behind them.
+> **注記**：このフィードバックは、このプロバイダの開発中の観察をもとに AI（Claude）が作成したものです。誤りや推測が含まれている可能性があります。
 
-## Proposals
+[さくらのクラウドへのフィードバック](README.md)の一部です。提案には「問題」「IaC への影響」「提案」を、観察記録にはその元になった日付（JST）付きの記録を書いています。
 
-Cross-cutting proposals that also apply here: [Defined `PUT` semantics for omitted fields](README.md#8-defined-put-semantics-for-omitted-fields), [Filters as real query parameters](README.md#13-filters-as-real-query-parameters), [Structured fields instead of JSON in strings](README.md#15-structured-fields-instead-of-json-in-strings), [One type per field, in both directions](README.md#16-one-type-per-field-in-both-directions).
+## 提案
 
-### 5. Service principal credentials for EventBus
+ここにも当てはまる、複数の API にまたがる提案：[`PUT` で省略したフィールドの扱いを定める](README.md#p8)、[絞り込みを通常のクエリパラメータにする](README.md#p13)、[文字列に埋め込んだ JSON をやめ、構造化したフィールドにする](README.md#p15)、[フィールドの型を 1 つにし、送受信で揃える](README.md#p16)。
 
-**Problem.** `set-secret` (`SetSecretRequest`) accepts an API key pair
-(`SacloudAPISecret`) or a SimpleMQ API key only.
+<a id="p5"></a>
 
-**Impact on IaC.** Organisations that use service principal keys
-exclusively, as this provider does, cannot configure EventBus processes
-that call SAKURA Cloud.
+### 5. イベントバスでサービスプリンシパルの認証情報を使えるようにする
 
-**Proposal.** Accept a service principal (ID and public key ID, with the
-platform holding the private key, or a reference to an IAM service
-principal the process acts as), so no long-lived secret has to be
-copied into EventBus.
+**問題**：`set-secret`（`SetSecretRequest`）が受け付けるのは、API キーの組（`SacloudAPISecret`）か、シンプル MQ の API キーだけです。
 
-### 6. Readable, clearable write-only credentials
+**IaC への影響**：このプロバイダのようにサービスプリンシパルの鍵だけを使う組織では、さくらのクラウドを呼び出すイベントバスの処理を設定できません。
 
-**Problem.** An EventBus process configuration's secret can be set but
-not cleared, and the API does not say whether one is set.
+**提案**：サービスプリンシパルを受け付けてください（プラットフォーム側が秘密鍵を持つ形でのサービスプリンシパル ID と公開鍵 ID、または処理が代理で動く IAM サービスプリンシパルの参照など）。そうすれば、長期間有効な秘密情報をイベントバスにコピーせずに済みます。
 
-**Impact on IaC.** A tool cannot converge to "no credentials", and
-cannot detect that credentials were removed or never set.
+<a id="p6"></a>
 
-**Proposal.** Add `DELETE .../set-secret` (or accept an empty body), and
-report `HasSecret: true|false` (never the value) on read.
+### 6. 書き込み専用の認証情報を、有無の確認と削除ができるようにする
 
-## Observations
+**問題**：イベントバスの処理設定の秘密情報は、設定はできても消すことができず、設定されているかどうかも API からわかりません。
 
-- **`StartsAt` changes type between request and response
-  (2026-12-13).** `ScheduleSettings.StartsAt` in
-  `openapi/eventbus-api.yaml` is `oneOf: [integer, string]`, and the
-  description says requests must send an integer while responses return
-  a string. One type (an integer, or an RFC 3339 string) in both
-  directions would avoid per-client conversions.
-- **`Parameters` is JSON inside a string (2026-12-13).**
-  `ProcessConfigurationSettings.Parameters` holds a JSON document as a
-  string, and its keys per destination (`group_id`/`message`,
-  `queue_name`/`content`, `action`/`resource_id`) appear only in the
-  description and the Terraform docs. A per-destination object schema
-  would document and validate them.
-- **`set-secret` takes API keys only (2026-12-13).** `SetSecretRequest`
-  accepts `SacloudAPISecret` (access token and secret) or a SimpleMQ API
-  key. Organisations that use service principal keys everywhere have no
-  way to give EventBus one.
-- **Credentials cannot be unset or read (2026-12-13).** There is no
-  call to clear a process configuration's secret, or to tell whether one
-  is set, so a declarative tool cannot converge "no credentials".
-- **`PUT` with empty `Tags` (2026-12-13).** The update request marks
-  `Tags` optional, and generated clients omit an empty list, so whether
-  omitting `Tags` keeps or clears them matters. The spec does not say;
-  the provider always sends the list (`[]` to clear).
+**IaC への影響**：ツールは「認証情報なし」の状態に収束させられず、認証情報が消されたことや、最初から設定されていないことも検知できません。
+
+**提案**：`DELETE .../set-secret`（または空のボディの受け付け）を追加し、取得時に（値ではなく）`HasSecret: true|false` を返してください。
+
+## 観察記録
+
+- **`StartsAt` の型がリクエストとレスポンスで変わる（2026-12-13）**：`openapi/eventbus-api.yaml` の `ScheduleSettings.StartsAt` は `oneOf: [integer, string]` で、説明にはリクエストでは整数を送り、レスポンスでは文字列が返るとあります。送受信で 1 つの型（整数か RFC 3339 の文字列）にすれば、クライアントごとの変換が不要になります。
+- **`Parameters` が文字列に埋め込まれた JSON（2026-12-13）**：`ProcessConfigurationSettings.Parameters` は JSON を文字列として持ち、送信先ごとのキー（`group_id` / `message`、`queue_name` / `content`、`action` / `resource_id`）は説明文と Terraform のドキュメントにしか書かれていません。送信先ごとのオブジェクトのスキーマがあれば、文書化と検証が両方できます。
+- **`set-secret` が API キーしか受け付けない（2026-12-13）**：`SetSecretRequest` が受け付けるのは `SacloudAPISecret`（アクセストークンとシークレット）か、シンプル MQ の API キーです。すべてでサービスプリンシパルの鍵を使う組織は、イベントバスにそれを渡す方法がありません。
+- **認証情報を消すことも確認することもできない（2026-12-13）**：処理設定の秘密情報を消す呼び出しも、設定されているかどうかを知る方法もないので、宣言的なツールは「認証情報なし」に収束できません。
+- **空の `Tags` での `PUT`（2026-12-13）**：更新のリクエストでは `Tags` が省略可能で、生成クライアントは空の配列を省略するため、`Tags` を省略したときに残るのか消えるのかが重要です。仕様には書かれていないので、プロバイダは常に配列を送っています（消すときは `[]`）。

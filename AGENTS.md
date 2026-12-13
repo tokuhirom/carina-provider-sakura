@@ -61,6 +61,12 @@ section to `CHANGELOG.md` on tagpr's release branch before merging it.
 ## Rules
 
 - Docs, code comments, commit messages and PR text are written in English.
+  Exception: feedback for SAKURA internet (`docs/feedback/sakura-cloud/`)
+  is written in Japanese, because their staff read Japanese. Carina
+  feedback stays in English.
+- Every feedback file starts with a disclaimer that it was drafted by AI
+  (Claude) and may contain mistakes or guesses: in Japanese for the
+  SAKURA Cloud files, in English for Carina. Keep it when you edit them.
 - When Carina or SAKURA Cloud docs/specs make something hard, add a dated
   entry with concrete references to `docs/feedback/carina.md` or to the
   API's file under `docs/feedback/sakura-cloud/` (one file per API;

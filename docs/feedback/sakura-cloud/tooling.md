@@ -1,66 +1,33 @@
-# Feedback for SAKURA Cloud: sakumock, sacloud/guide and sacloud-sdk-go
+# さくらのクラウドへのフィードバック：sakumock、sacloud/guide、sacloud-sdk-go
 
-Part of the [SAKURA Cloud feedback](README.md). Proposals give the
-problem, its impact on infrastructure as code and the suggested change;
-observations are the dated log (JST) behind them.
+> **注記**：このフィードバックは、このプロバイダの開発中の観察をもとに AI（Claude）が作成したものです。誤りや推測が含まれている可能性があります。
 
-## Proposals
+[さくらのクラウドへのフィードバック](README.md)の一部です。提案には「問題」「IaC への影響」「提案」を、観察記録にはその元になった日付（JST）付きの記録を書いています。
 
-### 21. Bearer tokens in sakumock
+## 提案
 
-**Problem.** sakumock v0.17.0 accepts only HTTP Basic on the SimpleMQ
-control plane (`simplemq/route.go`, `basicAuthMiddleware`). NoSQL and
-dedicated storage specs exist in sacloud-sdk-go but have no mock.
+<a id="p21"></a>
 
-**Impact on IaC.** Clients that use service principal keys cannot test
-against sakumock without rewriting headers.
+### 21. sakumock で Bearer トークンを受け付ける
 
-**Proposal.** Accept any non-empty bearer token wherever Basic is
-accepted, and add mocks for the remaining services.
+**問題**：sakumock v0.17.0 のシンプル MQ のコントロールプレーンは HTTP Basic しか受け付けません（`simplemq/route.go` の `basicAuthMiddleware`）。NoSQL と専用ストレージの仕様は sacloud-sdk-go にありますが、モックがありません。
 
-## Observations
+**IaC への影響**：サービスプリンシパルの鍵を使うクライアントは、ヘッダを書き換えないと sakumock で試験できません。
 
-### sakumock coverage
+**提案**：Basic を受け付けるところでは、空でない Bearer トークンも受け付けてください。残りのサービスのモックも追加していただけると助かります。
 
-- **The SimpleMQ control plane accepts only HTTP Basic (2026-12-13).**
-  sakumock v0.17.0 wraps every `/commonserviceitem` route in
-  `basicAuthMiddleware` (`simplemq/route.go`), which answers `401` to
-  `Authorization: Bearer ...`. A client that authenticates with a
-  service principal key sends a bearer token, so it cannot use sakumock's
-  SimpleMQ control plane as it is; the Security Control mock checks no
-  credentials at all. This repository's end-to-end test rewrites the
-  header in a proxy. Accepting any non-empty bearer token, as the
-  data plane does, would let service-principal clients test unchanged.
+## 観察記録
 
-- **sacloud-sdk-go has specs that sakumock does not serve (2026-12-13).**
-  sacloud-sdk-go v0.9.0 vendors OpenAPI documents for NoSQL
-  (`api/nosql/openapi`) and dedicated storage (`api/dedicated-storage`),
-  which have no sakumock service. Resources for them could only be
-  tested against hand-written fakes.
+### sakumock の対応範囲
 
-### sacloud/guide (profile spec)
+- **シンプル MQ のコントロールプレーンが HTTP Basic しか受け付けない（2026-12-13）**：sakumock v0.17.0 は `/commonserviceitem` のすべてのルートを `basicAuthMiddleware`（`simplemq/route.go`）で包んでいて、`Authorization: Bearer ...` には `401` を返します。サービスプリンシパルの鍵で認証するクライアントは Bearer トークンを送るので、そのままでは sakumock のシンプル MQ のコントロールプレーンを使えません。セキュリティコントロールのモックは認証情報を一切確認しません。このリポジトリの E2E テストはプロキシでヘッダを書き換えています。データプレーンと同じく空でない Bearer トークンを受け付けるようにすれば、サービスプリンシパルを使うクライアントもそのまま試験できます。
+- **sacloud-sdk-go にあって sakumock にない仕様（2026-12-13）**：sacloud-sdk-go v0.9.0 には NoSQL（`api/nosql/openapi`）と専用ストレージ（`api/dedicated-storage`）の OpenAPI ドキュメントがありますが、sakumock のサービスはありません。これらのリソースは手書きのフェイクでしか試験できません。
 
-- **Typos and a key-name mismatch in the profile spec (2026-12-13).**
-  `profile/README.md` in <https://github.com/sacloud/guide> writes
-  `~/config/sakura/current` (missing the leading dot of `.config`) and
-  "profila-name". The v0 table names the key `ServicePrincipalKeyKID`,
-  while the v0 example `profile/v0.json` uses
-  `ServicePrincipalKeyID`.
-- **Profile selection precedence is not specified (2026-12-13).** The
-  guide defines where profiles live and the `current` file, but not how
-  `SAKURA_PROFILE`, a tool flag or a tool attribute rank against
-  `current`. We followed sacloud-sdk-go `common/saclient` (flag >
-  `SAKURA_PROFILE` > tool attribute > `current` > `default`); stating
-  this in the guide would keep third-party tools consistent.
+### sacloud/guide（プロファイルの仕様）
+
+- **プロファイルの仕様の誤字とキー名の不一致（2026-12-13）**：<https://github.com/sacloud/guide> の `profile/README.md` には `~/config/sakura/current`（`.config` の先頭のドットが抜けている）と「profila-name」という誤記があります。v0 の表ではキー名が `ServicePrincipalKeyKID` ですが、v0 の例 `profile/v0.json` では `ServicePrincipalKeyID` になっています。
+- **プロファイルの選択の優先順位が定められていない（2026-12-13）**：ガイドはプロファイルの置き場所と `current` ファイルを定めていますが、`SAKURA_PROFILE`、ツールのフラグ、ツールの設定項目が `current` に対してどの順で優先されるかは書かれていません。このプロバイダは sacloud-sdk-go の `common/saclient` に従っています（フラグ > `SAKURA_PROFILE` > ツールの設定項目 > `current` > `default`）。ガイドに明記していただければ、サードパーティのツールも揃えられます。
 
 ### sacloud-sdk-go
 
-- **No `current` file means no profile, not `default` (2026-12-13).**
-  The profile guide says the default profile name is `default`, but
-  sacloud-sdk-go v0.9.1 (`common/saclient/parameter.go`,
-  `populateProfileName`) loads a profile only when a flag,
-  `SAKURA_PROFILE`, a Terraform attribute or a `current` file names one.
-  A user with only `~/.config/sakura/default/config.yaml` gets no
-  credentials. `carina-sakura` works around it by setting
-  `SAKURA_PROFILE=default` for the SDK when `default` exists and nothing
-  else selects a profile.
+- **`current` ファイルがないとプロファイルなしになり、`default` が使われない（2026-12-13）**：プロファイルのガイドは既定のプロファイル名を `default` としていますが、sacloud-sdk-go v0.9.1（`common/saclient/parameter.go` の `populateProfileName`）は、フラグ、`SAKURA_PROFILE`、Terraform の設定項目、`current` ファイルのいずれかで指定されたときにしかプロファイルを読みません。`~/.config/sakura/default/config.yaml` だけを持つ利用者は認証情報を得られません。`carina-sakura` は、`default` があって他に何も指定されていないときに SDK へ `SAKURA_PROFILE=default` を渡して回避しています。

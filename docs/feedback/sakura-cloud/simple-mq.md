@@ -1,45 +1,20 @@
-# Feedback for SAKURA Cloud: SimpleMQ queues (`/commonserviceitem`)
+# さくらのクラウドへのフィードバック：シンプル MQ のキュー（`/commonserviceitem`）
 
-Part of the [SAKURA Cloud feedback](README.md). Proposals give the
-problem, its impact on infrastructure as code and the suggested change;
-observations are the dated log (JST) behind them.
+> **注記**：このフィードバックは、このプロバイダの開発中の観察をもとに AI（Claude）が作成したものです。誤りや推測が含まれている可能性があります。
 
-## Proposals
+[さくらのクラウドへのフィードバック](README.md)の一部です。提案には「問題」「IaC への影響」「提案」を、観察記録にはその元になった日付（JST）付きの記録を書いています。
 
-No proposals specific to this API yet.
+## 提案
 
-Cross-cutting proposals that also apply here: [Full resource state in create requests](README.md#7-full-resource-state-in-create-requests), [Defined `PUT` semantics for omitted fields](README.md#8-defined-put-semantics-for-omitted-fields), [Filters as real query parameters](README.md#13-filters-as-real-query-parameters), [One type per field, in both directions](README.md#16-one-type-per-field-in-both-directions).
+この API 固有の提案はまだありません。
 
-## Observations
+ここにも当てはまる、複数の API にまたがる提案：[作成リクエストでリソースの状態をすべて指定できるようにする](README.md#p7)、[`PUT` で省略したフィールドの扱いを定める](README.md#p8)、[絞り込みを通常のクエリパラメータにする](README.md#p13)、[フィールドの型を 1 つにし、送受信で揃える](README.md#p16)。
 
-- **Create cannot set the queue settings (2026-12-13).**
-  `CreateQueueRequest` takes only `Name`, `Description`, `Tags` and
-  `Icon`; `VisibilityTimeoutSeconds` and `ExpireSeconds` can only be set
-  by a following `PUT` (`ConfigQueueRequest`). IaC needs two requests,
-  and has to record a queue whose second request failed. Accepting
-  `Settings` on create would make it one atomic step.
-- **The defaults are not stated (2026-12-13).** The spec gives `30` and
-  `345600` only as `example` values of `VisibilityTimeoutSeconds` and
-  `ExpireSeconds`. The provider uses them as defaults because sakumock
-  does; a `default` keyword would make that authoritative.
-- **The list filter cannot be expressed in OpenAPI (2026-12-13).**
-  `listQueues` says to call `/commonserviceitem?{"Filter":{"Provider.Class":"simplemq"}}`,
-  a bare JSON query string with no parameter name. Without it the list
-  can include other services' common service items, which do not match
-  the `CommonServiceItem` schema. Generated clients cannot send it;
-  sacloud-sdk-go patches its generated code
-  (`api/simplemq/patch/01_list_filter.patch`) and this provider hand-writes
-  the request. A named query parameter, or a `/simplemq/queues` path,
-  would fix both.
-- **`PUT` semantics for omitted fields are not stated (2026-12-13).**
-  `ConfigQueueRequest` marks only `Settings` as required. The spec does
-  not say whether an omitted `Description` or `Tags` keeps or clears the
-  current value. sakumock clears them; the provider always sends
-  `Description` (empty to clear) but can only omit an empty `Tags` list
-  because the generated type skips empty arrays.
-- **`ID` is `oneOf: [string, integer]` (2026-12-13).**
-  `CommonServiceItem.ID` may be either type, while the path parameter is a
-  string. One type would remove a union from every client.
-- **Another error format (2026-12-13).** The `/cloud/1.1` APIs answer with
-  `is_fatal`, `serial`, `status`, `error_code` and `error_msg`, unlike the
-  RFC 7807 bodies of Security Control. Clients need both decoders.
+## 観察記録
+
+- **作成時にキューの設定を指定できない（2026-12-13）**：`CreateQueueRequest` が受け付けるのは `Name`、`Description`、`Tags`、`Icon` だけで、`VisibilityTimeoutSeconds` と `ExpireSeconds` は続く `PUT`（`ConfigQueueRequest`）でしか設定できません。IaC には 2 回のリクエストが必要で、2 回目が失敗したキューを記録しておく必要があります。作成時に `Settings` を受け付ければ 1 回で済みます。
+- **既定値が明記されていない（2026-12-13）**：仕様では `30` と `345600` が `VisibilityTimeoutSeconds` と `ExpireSeconds` の `example` として書かれているだけです。プロバイダは sakumock に合わせてこれを既定値にしていますが、`default` キーワードがあれば確かなものになります。
+- **一覧の絞り込みを OpenAPI で表現できない（2026-12-13）**：`listQueues` の説明は `/commonserviceitem?{"Filter":{"Provider.Class":"simplemq"}}` を呼ぶよう書いていますが、これはパラメータ名のない JSON をそのままクエリ文字列にしたものです。付けないと他のサービスの項目が一覧に混ざり、`CommonServiceItem` のスキーマに合いません。生成クライアントでは送れないため、sacloud-sdk-go は生成コードにパッチを当て（`api/simplemq/patch/01_list_filter.patch`）、このプロバイダはリクエストを手書きしています。名前付きのクエリパラメータか、`/simplemq/queues` のようなパスがあれば両方解決します。
+- **`PUT` で省略したフィールドの扱いが書かれていない（2026-12-13）**：`ConfigQueueRequest` で必須なのは `Settings` だけです。`Description` や `Tags` を省略したときに現在の値が残るのか消えるのかが書かれていません。sakumock では消えます。プロバイダは `Description` を常に送り（消すときは空文字列）、`Tags` は生成された型が空の配列を省略するため、空のときは省略するしかありません。
+- **`ID` が `oneOf: [string, integer]`（2026-12-13）**：`CommonServiceItem.ID` はどちらの型にもなりえますが、パスパラメータは文字列です。型が 1 つなら、すべてのクライアントから union が 1 つ減ります。
+- **別のエラー形式（2026-12-13）**：`/cloud/1.1` の API は `is_fatal`、`serial`、`status`、`error_code`、`error_msg` で応答し、セキュリティコントロールの RFC 7807 形式とは異なります。クライアントは両方のデコーダが必要です。

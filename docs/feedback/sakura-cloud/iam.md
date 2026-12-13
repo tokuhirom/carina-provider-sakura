@@ -1,82 +1,33 @@
-# Feedback for SAKURA Cloud: IAM (`/cloud/api/iam/1.0`)
+# さくらのクラウドへのフィードバック：IAM（`/cloud/api/iam/1.0`）
 
-Part of the [SAKURA Cloud feedback](README.md). Proposals give the
-problem, its impact on infrastructure as code and the suggested change;
-observations are the dated log (JST) behind them.
+> **注記**：このフィードバックは、このプロバイダの開発中の観察をもとに AI（Claude）が作成したものです。誤りや推測が含まれている可能性があります。
 
-## Proposals
+[さくらのクラウドへのフィードバック](README.md)の一部です。提案には「問題」「IaC への影響」「提案」を、観察記録にはその元になった日付（JST）付きの記録を書いています。
 
-Cross-cutting proposals that also apply here: [Idempotent creates](README.md#2-idempotent-creates), [Full resource state in create requests](README.md#7-full-resource-state-in-create-requests), [Single-item reads](README.md#14-single-item-reads), [One type per field, in both directions](README.md#16-one-type-per-field-in-both-directions), [Valid, consistent schemas](README.md#19-valid-consistent-schemas).
+## 提案
 
-### 4. Per-binding writes, or concurrency control, for IAM policies
+ここにも当てはまる、複数の API にまたがる提案：[作成を冪等にする](README.md#p2)、[作成リクエストでリソースの状態をすべて指定できるようにする](README.md#p7)、[1 件ずつ取得できる API](README.md#p14)、[フィールドの型を 1 つにし、送受信で揃える](README.md#p16)、[妥当で一貫したスキーマにする](README.md#p19)。
 
-**Problem.** Project, folder and organization policies
-(`/projects/{id}/iam-policy`, `/folders/{id}/iam-policy`,
-`/organization-iam-policy`, `/organization-id-policy`) can only be read
-and replaced as a whole document. There is no etag and no `DELETE`.
+<a id="p4"></a>
 
-**Impact on IaC.** A configuration must own the target's whole policy:
-two configurations (or a configuration and the control panel) that each
-grant one role overwrite each other without noticing. Removing the
-resource can only empty the policy, which can lock out the credentials
-the tool runs with.
+### 4. IAM ポリシーのバインディング単位の更新、または同時更新の制御
 
-**Proposal.** Add `POST .../iam-policy/bindings` and
-`DELETE .../iam-policy/bindings` (add or remove one role-principal
-pair), and return an `etag` that `PUT` checks (`If-Match`) so whole
-document writes cannot silently drop concurrent changes.
+**問題**：プロジェクト、フォルダ、組織のポリシー（`/projects/{id}/iam-policy`、`/folders/{id}/iam-policy`、`/organization-iam-policy`、`/organization-id-policy`）は、文書全体の取得と置き換えしかできません。etag も `DELETE` もありません。
 
-## Observations
+**IaC への影響**：1 つの設定が対象のポリシー全体を所有するしかありません。それぞれ 1 つのロールを付与する 2 つの設定（または設定とコントロールパネル）は、気づかないまま互いを上書きします。リソースを削除してもポリシーを空にすることしかできず、ツール自身が使っている認証情報まで締め出してしまう恐れがあります。
 
-References are to `iam/openapi/openapi.yaml` of sakumock v0.17.0, vendored
-as `openapi/iam-api.yaml`.
+**提案**：`POST .../iam-policy/bindings` と `DELETE .../iam-policy/bindings`（ロールとプリンシパルの組を 1 つ追加・削除）を追加してください。また `etag` を返し、`PUT` で `If-Match` を確認するようにして、文書全体の書き込みが同時に行われた変更を黙って消さないようにしてください。
 
-- **`Folder` requires a property it never declares (2026-12-13).** The
-  `Folder` schema lists `type` under `required` but has no `type`
-  property, and the API (as modelled by sakumock) does not send one. A
-  generator treats it as a required field of unknown shape and rejects
-  every folder response. Our generator now drops required names that an
-  object does not declare (`xtask/src/codegen.rs`, `normalize_schema`).
-- **`default: null` on nullable fields (2026-12-13).** `Folder.parent_id`
-  and the create body's `parent_id` say `nullable: true, default: null`.
-  JSON Schema tools (typify) reject a default that is not of the
-  declared type before nullability is applied; the default adds nothing
-  over nullable. We drop null defaults.
-- **The project create body rejects a null parent (2026-12-13).**
-  `CreateProject.parent_folder_id` is not nullable, so a top-level
-  project must omit the field, while the move body
-  (`MoveProjects.parent_folder_id`) uses `null` for the top level and
-  folders accept `null` everywhere. One convention for "top level" would
-  be easier to drive.
-- **A project's and a folder's parent are read-only outside the move
-  APIs (2026-12-13).** `Project.parent_folder_id` is `readOnly`, and
-  `PUT /projects/{id}` and `PUT /folders/{id}` cannot change the parent:
-  callers must notice the change and call `move-projects` /
-  `move-folders` separately. Accepting the parent in `PUT` would make
-  "update to the desired state" one call.
-- **No way to read one service principal key (2026-12-13).** There is no
-  `GET /service-principals/{id}/keys/{key_id}`; the provider pages
-  through the key list to read one key.
-- **The token endpoint is the only form-encoded operation
-  (2026-12-13).** `issueServicePrincipalToken` takes
-  `application/x-www-form-urlencoded` (RFC 7523), which every other
-  operation does not. That is standard for OAuth, but a note in the spec
-  would help generators that expect JSON throughout; ours skips the
-  operation (the token exchange lives in `cmd/carina-sakura`).
-- **Policy schemas make every field optional (2026-12-13).** `IamPolicy`,
-  `IdPolicy` and `Principal` declare no `required` fields, so a binding
-  without a role or a principal without an ID passes spec validation;
-  only `role.type` is an enum (`preset`). The provider checks these
-  itself. The role and principal-type vocabularies (`iam-roles`,
-  `id-roles`, `user` / `group` / `service-principal`) are not tied to
-  the policy schema either.
-- **A policy cannot be removed, only emptied (2026-12-13).** Policies
-  exist as long as their target and have no `DELETE`; whole-document
-  `PUT` is the only write, so two tools that each grant one role
-  overwrite each other. A per-binding add/remove operation (or an etag
-  for optimistic concurrency) would let configurations own just their
-  grants.
-- **IDs are integers while other APIs use strings (2026-12-13).** IAM
-  IDs are JSON integers, while `/cloud/1.1` resources and most other
-  APIs return string IDs. The provider reports every ID as a string so
-  that references between services look the same.
+## 観察記録
+
+参照先は sakumock v0.17.0 の `iam/openapi/openapi.yaml`（このリポジトリでは `openapi/iam-api.yaml`）です。
+
+- **`Folder` が定義していないプロパティを必須にしている（2026-12-13）**：`Folder` スキーマは `required` に `type` を挙げていますが、`type` プロパティは定義されておらず、API も（sakumock での再現では）返しません。生成器はこれを形のわからない必須フィールドとして扱い、フォルダのレスポンスをすべて拒否します。このリポジトリの生成器は、オブジェクトが定義していない必須名を取り除くようにしました（`xtask/src/codegen.rs` の `normalize_schema`）。
+- **nullable なフィールドの `default: null`（2026-12-13）**：`Folder.parent_id` と作成リクエストの `parent_id` は `nullable: true, default: null` です。JSON Schema のツール（typify）は、nullable を適用する前の型に合わない既定値として拒否します。この既定値は nullable 以上の意味を持たないので、生成器では null の既定値を取り除いています。
+- **プロジェクト作成のリクエストが null の親を受け付けない（2026-12-13）**：`CreateProject.parent_folder_id` は nullable ではないので、最上位のプロジェクトではフィールドを省略する必要があります。一方、移動のリクエスト（`MoveProjects.parent_folder_id`）は最上位を `null` で表し、フォルダはどこでも `null` を受け付けます。「最上位」の表し方が 1 つなら扱いやすくなります。
+- **プロジェクトとフォルダの親は、移動 API 以外では変更できない（2026-12-13）**：`Project.parent_folder_id` は `readOnly` で、`PUT /projects/{id}` と `PUT /folders/{id}` では親を変更できません。呼び出し側は変更を検知して、`move-projects` / `move-folders` を別に呼ぶ必要があります。`PUT` で親を受け付ければ、「あるべき状態への更新」が 1 回で済みます。
+- **サービスプリンシパルの鍵を 1 件だけ取得する方法がない（2026-12-13）**：`GET /service-principals/{id}/keys/{key_id}` がないので、プロバイダは鍵の一覧をページングして 1 件を探しています。
+- **フォームエンコードのオペレーションはトークンのエンドポイントだけ（2026-12-13）**：`issueServicePrincipalToken` は `application/x-www-form-urlencoded`（RFC 7523）で、他のオペレーションとは異なります。OAuth としては標準的ですが、すべて JSON だと想定する生成器のために仕様に一言あると助かります。このリポジトリの生成器はこのオペレーションを飛ばしています（トークン交換は `cmd/carina-sakura` で行います）。
+- **ポリシーのスキーマはすべてのフィールドが省略可能（2026-12-13）**：`IamPolicy`、`IdPolicy`、`Principal` には `required` がないので、ロールのないバインディングや ID のないプリンシパルも仕様の検証を通ります。enum なのは `role.type`（`preset`）だけです。プロバイダが自前で確認しています。ロールとプリンシパルの種類の語彙（`iam-roles`、`id-roles`、`user` / `group` / `service-principal`）もポリシーのスキーマと結び付いていません。
+- **ポリシーは削除できず、空にすることしかできない（2026-12-13）**：ポリシーは対象が存在する限り存在し、`DELETE` がありません。書き込みは文書全体の `PUT` だけなので、それぞれ 1 つのロールを付与する 2 つのツールは互いを上書きします。バインディング単位の追加・削除（または楽観的な同時更新制御のための etag）があれば、設定が自分の付与だけを所有できます。
+- **ID が整数で、他の API は文字列（2026-12-13）**：IAM の ID は JSON の整数ですが、`/cloud/1.1` のリソースや他の多くの API は文字列の ID を返します。プロバイダは、サービスをまたぐ参照の見た目を揃えるため、すべての ID を文字列として扱っています。

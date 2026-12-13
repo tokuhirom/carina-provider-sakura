@@ -8,7 +8,11 @@ file issues or contact upstream itself.
 - [sakura-cloud/](sakura-cloud/README.md): SAKURA Cloud documentation
   and API specifications, from the point of view of building IaC. One
   file per API, with concrete proposals (problem, impact on IaC,
-  suggested change) ahead of the dated observations.
+  suggested change) ahead of the dated observations. Written in
+  Japanese, because SAKURA internet's staff read Japanese.
+
+Every file starts with a disclaimer that it was drafted by AI (Claude);
+keep it.
 
 These are living documents. Add an entry when you hit something, with a
 concrete reference (file path and revision, spec path, or reproduction),

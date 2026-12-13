@@ -1,73 +1,38 @@
-# Feedback for SAKURA Cloud: KMS and Secret Manager
+# さくらのクラウドへのフィードバック：KMS とシークレットマネージャ
 
-Part of the [SAKURA Cloud feedback](README.md). Proposals give the
-problem, its impact on infrastructure as code and the suggested change;
-observations are the dated log (JST) behind them.
+> **注記**：このフィードバックは、このプロバイダの開発中の観察をもとに AI（Claude）が作成したものです。誤りや推測が含まれている可能性があります。
 
-## Proposals
+[さくらのクラウドへのフィードバック](README.md)の一部です。提案には「問題」「IaC への影響」「提案」を、観察記録にはその元になった日付（JST）付きの記録を書いています。
 
-Cross-cutting proposals that also apply here: [One documented endpoint per API](README.md#12-one-documented-endpoint-per-api), [Single-item reads](README.md#14-single-item-reads), [Valid, consistent schemas](README.md#19-valid-consistent-schemas).
+## 提案
 
-### 3. Create-only writes for secrets
+ここにも当てはまる、複数の API にまたがる提案：[API ごとにエンドポイントを 1 つに定めて明記する](README.md#p12)、[1 件ずつ取得できる API](README.md#p14)、[妥当で一貫したスキーマにする](README.md#p19)。
 
-**Problem.** `POST /secretmanager/vaults/{vault_resource_id}/secrets`
-both creates a secret and writes a new version of an existing one.
+<a id="p3"></a>
 
-**Impact on IaC.** A tool cannot create a secret without risking
-overwriting someone else's; it must list the vault first, which races
-with other writers.
+### 3. シークレットの「新規作成のみ」の書き込み
 
-**Proposal.** Support `If-None-Match: *` (fail with 409 when the name
-exists) and `If-Match: <version>` on that operation, or a separate
-create endpoint.
+**問題**：`POST /secretmanager/vaults/{vault_resource_id}/secrets` は、シークレットの新規作成と、既存のシークレットへの新しいバージョンの書き込みを兼ねています。
 
-### 11. Configurable or documented KMS destruction
+**IaC への影響**：ツールは、他人のシークレットを上書きする危険なしにシークレットを作成できません。先にボールトの一覧を確認する必要がありますが、他の書き込みとの競合は防げません。
 
-**Problem.** KMS keys are deleted through `schedule-destruction` with
-`PendingDays` 7 to 90 and then sit in `pending_destruction`. The spec
-does not say whether a scheduled key can be restored, rescheduled or is
-listed after destruction.
+**提案**：このオペレーションで `If-None-Match: *`（名前がすでにあれば 409）と `If-Match: <バージョン>` を受け付けるか、作成専用のエンドポイントを用意してください。
 
-**Impact on IaC.** Tools cannot reliably treat a key as deleted, or
-recreate one with the same name.
+<a id="p11"></a>
 
-**Proposal.** Document the states and transitions (restore, reschedule,
-visibility after destruction), and expose restore as an operation.
+### 11. KMS の鍵破棄を設定可能にする、または仕様を明記する
 
-## Observations
+**問題**：KMS の鍵は `schedule-destruction`（`PendingDays` は 7〜90）で削除し、その後 `pending_destruction` 状態になります。予約された鍵を元に戻せるか、予約し直せるか、破棄後も一覧に出るかが仕様に書かれていません。
 
-- **Which zone serves these APIs is unclear (2026-12-13).** The KMS and
-  Secret Manager specs list five servers, one per zone, with `is1a`
-  first. sacloud-sdk-go (`api/kms/client.go`, `api/secretmanager/client.go`)
-  and terraform-provider-sakura use `tk1a`, and neither takes a zone. The
-  docs do not say whether keys and vaults are per zone or global. The
-  provider follows the SDK; a single documented endpoint, or a statement
-  that the resources are global, would settle it.
-- **Fields are titled in Japanese (2026-12-13).** Properties carry
-  `title: 名前`, `title: 鍵の状態` and so on. JSON Schema generators use
-  `title` to name types, so generated code gets Japanese identifiers
-  (`名前`, `Kms鍵id`). This repository's generator drops non-ASCII titles.
-  English titles, with Japanese in `description`, would avoid it.
-- **`CreateVault.ID` is optional (2026-12-13).** The create response marks
-  only `KmsKeyID` and `Name` as required, so a client cannot rely on
-  getting the new vault's ID back. The provider treats a missing ID as an
-  error that asks the user to import the vault.
-- **Keys cannot be deleted directly (2026-12-13).** Deleting means
-  `schedule-destruction` with `PendingDays` 7 to 90, after which the key
-  sits in `pending_destruction`. This is a sound safety net, but the spec
-  does not say whether a scheduled key can be scheduled again, restored
-  (through `status`?) or listed after destruction, which IaC needs to
-  know to treat "deleted" consistently.
+**IaC への影響**：ツールは鍵を確実に「削除済み」として扱えず、同じ名前で作り直せるかもわかりません。
 
-- **Creating a secret on an existing name adds a version (2026-12-13).**
-  `POST /secretmanager/vaults/{vault_resource_id}/secrets` in
-  `openapi/secretmanager-api.json` is both "create" and "write a new
-  version", and secrets have no ID of their own, only a name in the vault.
-  A declarative tool cannot tell "create" from "overwrite someone else's
-  secret" without listing the vault first, which races with other
-  writers. A create-only flag (or `If-None-Match: *`) would make this
-  safe. The provider lists first and refuses existing names.
-- **Secret listing pages by `Count`/`From` only (2026-12-13).** Finding
-  one secret by name means walking the vault's list; a
-  `GET .../secrets/{name}` that returns metadata without unveiling the
-  value would make reads cheap.
+**提案**：状態と遷移（復元、予約のやり直し、破棄後の見え方）を明記し、復元をオペレーションとして公開してください。
+
+## 観察記録
+
+- **どのゾーンでこれらの API が提供されているかが不明（2026-12-13）**：KMS とシークレットマネージャの仕様には、ゾーンごとに 5 つのサーバが並び、先頭は `is1a` です。一方、sacloud-sdk-go（`api/kms/client.go`、`api/secretmanager/client.go`）と terraform-provider-sakura は `tk1a` を使い、どちらもゾーンを受け取りません。鍵やボールトがゾーンごとなのか全体で共通なのかもドキュメントにありません。プロバイダは SDK に合わせていますが、エンドポイントを 1 つ明記するか、リソースが全体で共通だと書いていただければ解決します。
+- **フィールドの `title` が日本語（2026-12-13）**：プロパティに `title: 名前`、`title: 鍵の状態` などが付いています。JSON Schema の生成器は `title` を型名に使うため、生成コードに日本語の識別子（`名前`、`Kms鍵id`）ができます。このリポジトリの生成器は ASCII 以外の `title` を捨てています。`title` を英語にし、日本語は `description` に書いていただければ避けられます。
+- **`CreateVault.ID` が省略可能（2026-12-13）**：作成のレスポンスで必須なのは `KmsKeyID` と `Name` だけなので、クライアントは新しいボールトの ID が返ることを前提にできません。プロバイダは ID がないことをエラーとし、ボールトの取り込み（import）を促しています。
+- **鍵を直接削除できない（2026-12-13）**：削除は `PendingDays` 7〜90 の `schedule-destruction` で行い、その後鍵は `pending_destruction` になります。安全策としては妥当ですが、予約済みの鍵を予約し直せるか、（`status` で？）復元できるか、破棄後も一覧に出るかが仕様に書かれておらず、IaC が「削除済み」を一貫して扱うにはそれを知る必要があります。
+- **既存の名前でシークレットを作成するとバージョンが追加される（2026-12-13）**：`openapi/secretmanager-api.json` の `POST /secretmanager/vaults/{vault_resource_id}/secrets` は「作成」と「新しいバージョンの書き込み」を兼ねていて、シークレットには固有の ID がなく、ボールト内の名前しかありません。宣言的なツールは、先にボールトの一覧を確認しない限り「作成」と「他人のシークレットの上書き」を区別できず、一覧の確認も他の書き込みと競合します。作成専用のフラグ（または `If-None-Match: *`）があれば安全になります。プロバイダは一覧を確認し、既存の名前なら作成を拒否しています。
+- **シークレットの一覧が `Count` / `From` でしかページングできない（2026-12-13）**：名前で 1 つのシークレットを探すには、ボールトの一覧をたどる必要があります。値を開示せずにメタデータを返す `GET .../secrets/{name}` があれば、取得が軽くなります。
