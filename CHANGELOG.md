@@ -1,5 +1,27 @@
 # Changelog
 
+## [v0.3.0](https://github.com/tokuhirom/carina-provider-sakura/compare/v0.2.0...v0.3.0) - 2026-12-14
+
+### New services
+- Add API Gateway: subscriptions, services and routes by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/38
+- Support Monitoring Suite: add sakura.monitoring_suite.LogStorage, MetricStorage, TraceStorage, LogRouting and MetricRouting by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/42
+- Add Networking Suite support (sakura.networking_suite.SubnetGroup, Subnet, Address) by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/63
+- Add CloudHSM support: cloudhsm.CloudHSM, Client, Peer and License by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/64
+- Add Add-on support: addon.Ai, Datalake, Dwh, Etl, Query, Search and Streaming by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/66
+### New resources and features
+- Add sakura.apigw.Group and sakura.apigw.User, and authorized_group_ids on sakura.apigw.Route by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/40
+- Add sakura.apigw.Domain and sakura.apigw.Cert (API Gateway custom domains and certificates) by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/41
+- Add sakura.iam.GroupMembership to manage the users in an IAM group by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/58
+- Add Monitoring Suite alert resources (AlertProject, AlertRule, AlertLogMeasureRule, AlertNotificationTarget, AlertNotificationRouting) by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/59
+- Add sakura.monitoring_suite.Dashboard by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/60
+- Add sakura.apigw.Oidc and OIDC authentication (oidc_id) for sakura.apigw.Service by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/61
+- Add request_transformation and response_transformation to sakura.apigw.Route by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/62
+- Add Add-on Front Door resources: addon.Cdn, addon.Ddos and addon.Waf by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/67
+### Documentation
+- Record that IaaS is not supported for now (ADR 0011) by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/57
+- Document that Workflows are not supported (ADR 0010) by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/65
+- Add a review guideline for IaC-friendly APIs (Japanese) by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/69
+
 ## [v0.2.0](https://github.com/tokuhirom/carina-provider-sakura/compare/v0.1.2...v0.2.0) - 2026-12-13
 
 ### New services
