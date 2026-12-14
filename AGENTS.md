@@ -62,8 +62,10 @@ section to `CHANGELOG.md` on tagpr's release branch before merging it.
 
 - Docs, code comments, commit messages and PR text are written in English.
   Exception: feedback for SAKURA internet (`docs/feedback/sakura-cloud/`)
-  is written in Japanese, because their staff read Japanese. Carina
-  feedback stays in English.
+  is written in Japanese, because their staff read Japanese, and so is
+  the API review guideline distilled from it
+  (`docs/guidelines/iac-friendly-api-review.md`). Carina feedback stays
+  in English.
 - Do not number Markdown section headings (`## 1. Foo`): numbers drift
   when sections move. Link to sections by heading or by an explicit
   `<a id="...">` with a descriptive name. (ADR file numbers are fine.)
