@@ -10,6 +10,11 @@ file issues or contact upstream itself.
   file per API, with concrete proposals (problem, impact on IaC,
   suggested change) ahead of the dated observations. Written in
   Japanese, because SAKURA internet's staff read Japanese.
+- [../guidelines/iac-friendly-api-review.md](../guidelines/iac-friendly-api-review.md):
+  the same findings distilled into general review criteria for
+  IaC-friendly APIs (Japanese), written so an AI reviewer can apply
+  them to a new API or spec. When you add a finding, link it from the
+  matching criterion.
 
 Every file starts with a disclaimer that it was drafted by AI (Claude);
 keep it.
