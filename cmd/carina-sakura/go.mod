@@ -2,7 +2,7 @@ module github.com/tokuhirom/carina-provider-sakura/cmd/carina-sakura
 
 go 1.26.0
 
-require github.com/sacloud/sacloud-sdk-go v0.9.1
+require github.com/sacloud/sacloud-sdk-go v0.10.0
 
 require (
 	github.com/benbjohnson/clock v1.3.5 // indirect
