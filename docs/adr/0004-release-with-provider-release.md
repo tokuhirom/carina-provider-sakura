@@ -1,7 +1,13 @@
 # ADR 0004: Release through GitHub releases with carina-rs/provider-release
 
-- Status: Accepted
+- Status: Accepted (release step amended by ADR 0013)
 - Date: 2026-12-13
+
+> **Update (2026-12-19).** The GitHub release is no longer created by
+> provider-release's `github-release` action but by `release.yml` itself,
+> as a draft published after every asset is attached, because the
+> repository uses Immutable Releases. See
+> [ADR 0013](0013-immutable-releases.md). The build is unchanged.
 
 ## Context
 

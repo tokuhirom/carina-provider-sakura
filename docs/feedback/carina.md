@@ -294,6 +294,23 @@ loading the result with the `carina` v0.18.0 release binary.
   `EvaluationRuleId.server_no_public_ip` reports "Undefined identifier
   `sakura`". None of them points at the schema.
 
+### provider-release cannot release to a repository with Immutable Releases (2026-12-19)
+
+Observed with `carina-rs/provider-release@23f693069e0481ce3d49a6d55d1a0658ea113917`.
+
+- **`github-release` publishes on creation.** `github-release/action.yml`
+  calls `softprops/action-gh-release` without `draft`, so the release is
+  public as soon as the component and docs bundle are attached. With
+  GitHub's Immutable Releases enabled, nothing can be attached after
+  that, so a provider that ships more than those two assets (we also ship
+  the `carina-sakura` wrapper archives) cannot use the action. We create
+  the release ourselves instead (`docs/adr/0013-immutable-releases.md`).
+- **Proposal:** a `draft` input (or a separate `publish-release` step)
+  so a caller can attach its own assets to the draft and publish once.
+  With Immutable Releases the existing "never replace a tag's assets"
+  check also becomes something GitHub enforces for published releases,
+  which may simplify `scripts/release-assets.sh`.
+
 ### Server-generated secrets end up in state as plain text (2026-12-13)
 
 Some SAKURA Cloud APIs create a secret on the server and return it once:
