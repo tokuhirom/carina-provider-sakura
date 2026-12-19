@@ -42,7 +42,9 @@ jobs:
       # `on: pull_request`, so CI would never run on the release pull request
       # (which bumps Cargo.toml and Cargo.lock). Run it on the branch instead.
       - name: Run CI on the release pull request
-        if: steps.tagpr.outputs.pull_request != ''
+        # On the run that tags a merged release PR, tagpr still reports that PR,
+        # but its branch is gone, so dispatching CI fails and skips the release.
+        if: steps.tagpr.outputs.tag == '' && steps.tagpr.outputs.pull_request != ''
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ fromJSON(steps.tagpr.outputs.pull_request).head.ref }}

@@ -144,13 +144,15 @@ tagpr keeps a release pull request open that bumps the version in
 `tagpr:minor` or `tagpr:major` for a bigger bump (default: patch). Merging
 it tags the merge commit and starts `release.yml` on that tag, which
 checks that the tag matches the crate version, builds and optimizes the
-component, attaches `carina-provider-sakura-v<version>.wasm` and the docs
-bundle to a GitHub release, then installs that release with the Carina CLI
-and runs `scripts/smoke-carina.sh` against it.
+component and the `carina-sakura` wrapper, attaches
+`carina-provider-sakura-v<version>.wasm`, the docs bundle and the wrapper
+archives to a draft GitHub release, publishes it, then installs that
+release with the Carina CLI and runs `scripts/smoke-carina.sh` against it.
 
-A tag's assets are never replaced; fix a bad release with a new version.
+Releases are immutable ([ADR 0013](docs/adr/0013-immutable-releases.md)):
+a tag's assets are never replaced; fix a bad release with a new version.
 To retry a failed run, run `release.yml` again from the Actions tab on the
-tag.
+tag while its release is still a draft.
 
 `mise run release-check` runs the pre-release checks locally, and
 `mise run smoke file <path.wasm>` (or `github <version>`) runs the smoke
