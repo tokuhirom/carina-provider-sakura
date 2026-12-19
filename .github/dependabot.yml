@@ -20,6 +20,11 @@ updates:
     groups:
       cargo:
         update-types: [minor, patch]
+    ignore:
+      # xtask hands schemars schemas to typify, which still depends on
+      # schemars 0.8 (typify 0.11). Drop this once typify moves to 1.x.
+      - dependency-name: schemars
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: gomod
     directory: /cmd/carina-sakura
