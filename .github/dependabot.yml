@@ -1,0 +1,31 @@
+# Weekly dependency updates. Every pull request needs a release notes label
+# (release-label.yml), so Dependabot's are labelled `internal`, which keeps
+# them out of the generated release notes.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    labels: [internal]
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    labels: [internal]
+    groups:
+      cargo:
+        update-types: [minor, patch]
+
+  - package-ecosystem: gomod
+    directory: /cmd/carina-sakura
+    schedule:
+      interval: weekly
+    labels: [internal]
+    groups:
+      gomod:
+        update-types: [minor, patch]
