@@ -17,6 +17,11 @@ updates:
     schedule:
       interval: weekly
     labels: [internal]
+    ignore:
+      # xtask hands schemars schemas to typify, so schemars has to stay on
+      # the major version typify uses (0.8 as of typify 0.11).
+      - dependency-name: schemars
+        update-types: [version-update:semver-major]
     groups:
       cargo:
         update-types: [minor, patch]
