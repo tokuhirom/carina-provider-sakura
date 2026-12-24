@@ -4,25 +4,27 @@ use crate::automated_action::{SIMPLE_NOTIFICATION, WORKFLOW};
 use carina_plugin_sdk::core::provider_text::ProviderDiagnostic;
 use carina_plugin_sdk::core::resource::{ConcreteValue, Value};
 use carina_plugin_sdk::core::schema::{
-    AttributeSchema, AttributeType, FieldGroup, FieldGroupKind, ResourceSchema, StructField,
-    TypeIdentity, ValidatedConfigSchema, ValidatedResourceSchema,
+    AttributeSchema, AttributeType, FieldGroup, FieldGroupKind, ResourceSchema, SecretRequirement,
+    StructField, TypeIdentity, ValidatedConfigSchema, ValidatedResourceSchema,
 };
 use carina_plugin_sdk::expect_diagnostic;
 
 /// Attributes of the `provider sakura { ... }` block.
 ///
 /// `bearer_token` is the SAKURA Cloud access token that `carina-sakura`
-/// obtains from a service principal key (ADR 0007).
+/// obtains from a service principal key (ADR 0007). It is a secret: Carina
+/// accepts only a direct `env('NAME')`, reads the variable only when it
+/// runs the provider, and keeps the value out of plans and diagnostics. It
+/// is optional so that `plan` with no state works without credentials.
 pub(crate) fn provider_config() -> ValidatedConfigSchema {
-    ValidatedConfigSchema::validate(
-        [(
-            crate::ATTR_BEARER_TOKEN.to_string(),
+    ValidatedConfigSchema::builder()
+        .secret_attribute(
+            crate::ATTR_BEARER_TOKEN,
             AttributeType::string(),
-        )]
-        .into_iter()
-        .collect(),
-    )
-    .expect("the provider config schema is valid")
+            SecretRequirement::Optional,
+        )
+        .build()
+        .expect("the provider config schema is valid")
 }
 
 /// `sakura.security_control.Activation`.

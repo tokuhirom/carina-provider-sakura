@@ -123,13 +123,16 @@ fn walk(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
+/// The access token the provider block reads in these tests.
+const ACCESS_TOKEN: &str = "docs-access-token";
+
 fn run(carina: &Path, dir: &Path, args: &[&str]) -> Result<String, String> {
     let output = Command::new(carina)
         .args(args)
         .current_dir(dir)
         .env("CARINA_ACCEPT_EGRESS", "file://provider.wasm")
         // What `carina-sakura` exports; documented provider blocks read them.
-        .env("SAKURA_BEARER_TOKEN", "docs-access-token")
+        .env("SAKURA_BEARER_TOKEN", ACCESS_TOKEN)
         .env("NO_COLOR", "1")
         // Snippets read secrets with `secret(env('...'))`; Carina
         // rejects an unset variable at validate time.
@@ -196,4 +199,37 @@ fn docs_and_examples_validate_and_plan_with_the_carina_cli() {
         snippets.len(),
         failures.join("\n\n")
     );
+}
+
+/// The access token is a secret provider attribute, so neither the JSON
+/// plan nor a saved plan may contain it, and it must come from `env()`.
+#[test]
+fn plans_do_not_contain_the_access_token() {
+    let carina = env_path("CARINA_BIN");
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::copy(
+        env_path("SAKURA_RELEASE_WASM"),
+        dir.path().join("provider.wasm"),
+    )
+    .unwrap();
+    let write = |token: &str| {
+        let source = format!(
+            "provider sakura {{\n  source       = 'file://provider.wasm'\n  bearer_token = {token}\n}}\n\n\
+             sakura.security_control.Activation {{\n  service_principal_id = '113700000000'\n}}\n"
+        );
+        std::fs::write(dir.path().join("main.crn"), source).unwrap();
+    };
+
+    write("env('SAKURA_BEARER_TOKEN')");
+    run(&carina, dir.path(), &["init"]).unwrap();
+    let json = run(&carina, dir.path(), &["plan", "--json"]).unwrap();
+    assert!(json.contains("SAKURA_BEARER_TOKEN"), "{json}");
+    assert!(!json.contains(ACCESS_TOKEN), "{json}");
+    run(&carina, dir.path(), &["plan", "--out", "saved.plan"]).unwrap();
+    let saved = std::fs::read(dir.path().join("saved.plan")).unwrap();
+    assert!(!String::from_utf8_lossy(&saved).contains(ACCESS_TOKEN));
+
+    write("'a-literal-token'");
+    let error = run(&carina, dir.path(), &["validate"]).unwrap_err();
+    assert!(error.contains("provider-secret-form"), "{error}");
 }

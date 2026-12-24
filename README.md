@@ -5,7 +5,7 @@ SAKURA Cloud provider for [Carina](https://github.com/carina-rs/carina).
 ## Status
 
 Pre-release. The provider ships as a `wasm32-wasip2` component built with
-the Carina plugin SDK (Carina v0.18.0, protocol 28). See
+the Carina plugin SDK (Carina v0.22.0, protocol 30). See
 [`docs/design.md`](docs/design.md) for the design and
 [`docs/adr/`](docs/adr/) for recorded decisions.
 
@@ -17,10 +17,6 @@ to the provider block as `bearer_token = env('SAKURA_BEARER_TOKEN')`
 ([ADR 0007](docs/adr/0007-credentials-through-provider-block.md),
 [Authentication](docs/registry/index.md#authentication)). The provider
 is verified against [sakumock](https://github.com/sacloud/sakumock).
-
-> [!WARNING]
-> Until Carina protects provider block values, `carina plan --json` and
-> saved plans contain the access token in plain text.
 
 ## Resources
 

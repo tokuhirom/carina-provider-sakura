@@ -2,10 +2,14 @@
 
 > **Note:** This feedback was drafted by AI (Claude) from observations made while building this provider. It may contain mistakes or guesses.
 
-Observed while building this provider against Carina v0.18.0
-(`carina-rs/carina` at `eabef884e1930c70041b9140c5ea9a7d3346fde0`,
-provider protocol 28), using `carina-rs/carina-provider-github` as the
-template. Entries are dated (JST).
+Observed while building this provider, using
+`carina-rs/carina-provider-github` as the template. Entries are dated
+(JST). Those dated 2026-12-13 and 2026-12-19 were observed with Carina
+v0.18.0 (`carina-rs/carina` at `eabef884e1930c70041b9140c5ea9a7d3346fde0`,
+provider protocol 28). The provider moved to v0.22.0
+(`e5a04e76499e9d14018baec70cb7fe1d366f81c4`, protocol 30) on 2026-12-24;
+entries that v0.22.0 resolves say so in an **Update** note. Entries
+without a note were not all re-checked.
 
 ## What worked well
 
@@ -29,7 +33,43 @@ template. Entries are dated (JST).
 
 ## What was hard
 
+### Saved plans and short-lived credentials (2026-12-24)
+
+Since protocol 29 a saved plan stores an Argon2id hash of each secret
+provider attribute, and `carina apply <plan>` refuses the plan when the
+current value differs (`site/src/content/reference/cli/apply.md`, "Secret
+provider configuration"; checked with the v0.22.0 CLI: `saved plan provider
+sakura: secret attribute bearer_token changed since the plan was created;
+run carina plan again`).
+
+- **Problem:** the check treats a changed credential as a changed
+  configuration. A short-lived credential differs on every run by design:
+  `carina-sakura` exchanges a service principal key for a new access token
+  each time, and the AWS session tokens Carina's sandbox guide recommends
+  behave the same way.
+- **Impact:** `plan --out` in one CI job and `apply` in a later one, the
+  usual reviewed-plan flow, cannot work with such credentials unless the
+  same token is carried between the jobs, which is what hiding it from the
+  plan was meant to avoid.
+- **Proposal:** let a provider declare that a secret attribute is a
+  credential whose value may change between plan and apply (for example a
+  flag on `secret_attribute`), and compare only the variable name for it.
+  The provider can still check that both runs act on the same account.
+
+### Lock format 5 needs an intermediate Carina release (2026-12-24)
+
+Carina v0.22.0 rejects `carina-providers.lock` format 5, which v0.18.0
+writes, and asks the user to run `init` with v0.21.0 first. The message is
+clear, but anyone upgrading by more than one release has to install an
+extra Carina version. Converting the previous format for a few more
+releases would make upgrades a single step.
+
 ### Credentials: no way for a third party to add a credential kind (2026-12-13)
+
+> **Update (2026-12-24, v0.22.0).** Largely resolved. `SecretMaterial` is
+> generic, with `authorize_bearer` and `authorize_header`, and
+> `export_provider!` accepts `credentials:` with default variable names.
+> Host-side token exchange and refresh (idea 1) remain open.
 
 > **Update (2026-12-13).** Carina's author pointed out that a provider can
 > take a token from provider block attributes today, and
@@ -71,6 +111,14 @@ keys) or HTTP Basic. Ideas, in order of preference:
    change, so authors know before starting.
 
 ### Credentials through the provider block: remaining rough edges (2026-12-13)
+
+> **Update (2026-12-24, v0.22.0).** Resolved: provider block values in
+> plain text (`secret_attribute`; the provider now uses it, see
+> `docs/adr/0014-bearer-token-is-a-secret-attribute.md`), the material named
+> after GitHub (`SecretMaterial`), and requests without `Authorization`
+> (`wasi_http::send_unregistered`). `validate` no longer needs the
+> variable, but `plan` still fails when a named variable is unset. Refresh
+> during a run and access to the user's tool configuration remain open.
 
 Found while implementing ADR 0007 at `eabef88`. The provider now takes a
 SAKURA Cloud access token in the provider block
@@ -197,6 +245,10 @@ work, would have saved a broken example.
 
 ### Third-party providers get no environment variables (2026-12-13)
 
+> **Update (2026-12-24, v0.22.0).** Documented: the new "Provider Sandbox"
+> guide says every provider sees only `HOME` and `RUST_LOG`, and the
+> first-party allowlists are gone.
+
 `build_sandboxed_wasi_ctx_for_store` in
 `carina-plugin-host/src/wasm_factory.rs` gives an untrusted (third-party)
 component only `SHARED_ENV_ALLOWLIST` (`HOME`, `RUST_LOG`); the AWS and
@@ -247,6 +299,12 @@ EvaluationRule docs used a spelling Carina rejects.
   `test_utils::provider_text` binding machinery.
 
 ### Upgrade cadence (2026-12-13)
+
+> **Update (2026-12-24, v0.22.0).** The "Versioning and Compatibility" page
+> now has a table of releases and protocol versions, which answered which
+> Carina releases can load a build. The minimum still equals the current
+> version (30), so the point below stands: from v0.18.0 to v0.22.0 the
+> protocol changed twice in 11 days.
 
 The minimum supported provider protocol equals the current one (28), so
 every protocol bump requires every provider to rebuild against a new SDK
