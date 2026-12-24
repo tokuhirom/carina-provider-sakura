@@ -155,7 +155,21 @@ access (`secure.sakura.ad.jp`); in CI, pass
 `--accept-egress github.com/tokuhirom/carina-provider-sakura` instead.
 `carina-providers.lock` records the exact release and checksum, and
 `carina init --upgrade` moves to the newest release that matches
-`version`. Releases require Carina v0.18.0.
+`version`.
+
+Each provider release works with the Carina releases that speak the same
+provider protocol:
+
+| Provider | Carina |
+| -------- | ------ |
+| later than v0.3.0 | v0.21.0 or v0.22.0 (protocol 30) |
+| v0.3.0 and earlier | v0.14.0 to v0.19.0 (protocol 28) |
+
+To upgrade an existing project from Carina v0.18.0, first run
+`carina init --upgrade` with Carina v0.21.0, then upgrade Carina to
+v0.22.0. Carina v0.22.0 refuses the lock file format v0.18.0 wrote, and
+v0.21.0 is the last release that converts it. Saved plans must be made
+again.
 
 To use an unreleased build, build the component from source and point
 `source` at it:
@@ -201,7 +215,7 @@ provider sakura {
 
 | Attribute | Meaning |
 | --------- | ------- |
-| `bearer_token` | A SAKURA Cloud access token, normally set by `carina-sakura` |
+| `bearer_token` | A SAKURA Cloud access token, normally set by `carina-sakura`. A secret: only a direct `env('NAME')` is accepted |
 
 `carina-sakura` reads the key from (sacloud-sdk-go decides the details):
 
@@ -241,14 +255,25 @@ Things to know:
 - **The token expires.** `carina-sakura` prints when. A run that outlives
   it (a very long `apply`, or a saved plan applied later) fails with an
   error asking you to run `carina-sakura` again.
-- **`env()` needs its variable.** `carina validate` and `carina plan`
-  fail if `SAKURA_BEARER_TOKEN` is unset, so run them through
-  `carina-sakura` too. Without `bearer_token` in the block they work
-  without credentials, and the first API call fails with a message.
-- **Plans show the token.** Carina does not hide provider block values
-  yet: `carina plan --json` and saved plan files contain the access token
-  in plain text (the normal `carina plan` output does not). Do not share
-  or commit them. Carina plans to protect these values.
+- **`env()` needs its variable.** `carina plan` fails if
+  `SAKURA_BEARER_TOKEN` is unset, so run it through `carina-sakura` too.
+  `carina validate` does not read the variable. Without `bearer_token` in
+  the block, `plan` works without credentials until the first API call,
+  which fails with a message.
+- **Plans do not contain the token.** `carina plan --json` and saved plan
+  files record only the variable name and a hash of the token.
+- **A saved plan needs the same token.** `carina apply <plan file>` refuses
+  a plan made with another token, and every `carina-sakura` run obtains a
+  new one. To apply a saved plan, run both steps in one `carina-sakura`
+  run, for example through a shell:
+
+  ```bash
+  CARINA_BIN=bash carina-sakura -c \
+    'carina plan --out plan.json && carina apply plan.json'
+  ```
+
+  Or obtain a token yourself and set `SAKURA_BEARER_TOKEN` to it for both
+  steps.
 
 ## Endpoints
 

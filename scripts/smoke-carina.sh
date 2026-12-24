@@ -6,12 +6,11 @@
 #   scripts/smoke-carina.sh github <version>    # e.g. 0.1.0 or v0.1.0, from GitHub releases
 #
 # Needs `carina` on PATH (or CARINA=/path/to/carina) at the Carina version
-# the SDK is pinned to (Carina v0.18.0). Runs in a throwaway directory.
+# the SDK is pinned to (Carina v0.22.0). Runs in a throwaway directory.
 #
-# Carina cannot pass SAKURA Cloud credentials to the provider yet, so apply
-# is expected to fail with the provider's "credentials cannot be registered"
-# error. That still proves Carina instantiated the component and called
-# its create operation. Update the expectation once authentication lands.
+# The configuration has no credentials, so apply is expected to fail with
+# the provider's "no SAKURA Cloud credentials" error. That still proves
+# Carina instantiated the component and called its create operation.
 set -euo pipefail
 
 usage() {
@@ -89,8 +88,8 @@ status=$?
 set -e
 cat apply.txt
 if [[ $status -eq 0 ]]; then
-  echo "smoke: apply unexpectedly succeeded; update this script now that authentication works" >&2
+  echo "smoke: apply unexpectedly succeeded without credentials" >&2
   exit 1
 fi
-grep -q 'SAKURA Cloud credentials cannot be registered' apply.txt
+grep -q 'no SAKURA Cloud credentials: set' apply.txt
 echo "smoke: OK ($mode $arg)"

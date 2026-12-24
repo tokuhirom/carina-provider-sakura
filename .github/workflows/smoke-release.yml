@@ -24,7 +24,7 @@ permissions:
 
 env:
   # The Carina release the SDK in Cargo.toml is pinned to.
-  CARINA_VERSION: 0.18.0
+  CARINA_VERSION: 0.22.0
 
 jobs:
   smoke:

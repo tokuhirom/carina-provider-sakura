@@ -183,22 +183,19 @@ impl Default for HostTransport {
 
 /// Sends through the SDK's wasi:http transport, registering the bearer
 /// value with the host first.
-///
-/// The SDK's only bearer material kind is named after GitHub tokens; it is
-/// a generic `Authorization: Bearer` value whose only effect is redaction.
 #[cfg(target_arch = "wasm32")]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct WasiBearerSender;
 
 #[cfg(target_arch = "wasm32")]
 impl BearerSender for WasiBearerSender {
-    type Protected = carina_plugin_sdk::protected_material::RegisteredGithubToken;
+    type Protected = carina_plugin_sdk::protected_material::RegisteredSecret;
 
     fn protect(&self, value: String) -> Result<Self::Protected, TransportError> {
         use carina_plugin_sdk::ProviderDiagnostics;
-        use carina_plugin_sdk::protected_material::GithubTokenMaterial;
+        use carina_plugin_sdk::protected_material::SecretMaterial;
         ProviderDiagnostics::guest()
-            .register_github_token(GithubTokenMaterial::new(value))
+            .register_secret(SecretMaterial::new(value))
             .map_err(|error| TransportError::NotSent(error.to_string()))
     }
 
@@ -209,7 +206,7 @@ impl BearerSender for WasiBearerSender {
     ) -> Result<Response<Vec<u8>>, TransportError> {
         use carina_plugin_sdk::wasi_http::{SendPhase, send_request};
         let registered = bearer
-            .authorize(request)
+            .authorize_bearer(request)
             .map_err(|error| TransportError::NotSent(error.to_string()))?;
         send_request(registered).map_err(|failure| match failure.phase() {
             SendPhase::NotSent => TransportError::NotSent(format!("{failure:?}")),
