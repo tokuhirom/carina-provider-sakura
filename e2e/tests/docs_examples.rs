@@ -123,7 +123,7 @@ fn walk(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// The access token the provider block reads in these tests.
+/// The access token the provider gets in these tests.
 const ACCESS_TOKEN: &str = "docs-access-token";
 
 fn run(carina: &Path, dir: &Path, args: &[&str]) -> Result<String, String> {
@@ -131,7 +131,9 @@ fn run(carina: &Path, dir: &Path, args: &[&str]) -> Result<String, String> {
         .args(args)
         .current_dir(dir)
         .env("CARINA_ACCEPT_EGRESS", "file://provider.wasm")
-        // What `carina-sakura` exports; documented provider blocks read them.
+        .env("CARINA_ACCEPT_CREDENTIALS", "file://provider.wasm")
+        // What `carina-sakura` exports; the provider declares it as the default
+        // of `bearer_token`.
         .env("SAKURA_BEARER_TOKEN", ACCESS_TOKEN)
         .env("NO_COLOR", "1")
         // Snippets read secrets with `secret(env('...'))`; Carina
@@ -212,24 +214,27 @@ fn plans_do_not_contain_the_access_token() {
         dir.path().join("provider.wasm"),
     )
     .unwrap();
-    let write = |token: &str| {
+    let write = |bearer_token: &str| {
         let source = format!(
-            "provider sakura {{\n  source       = 'file://provider.wasm'\n  bearer_token = {token}\n}}\n\n\
+            "provider sakura {{\n  source       = 'file://provider.wasm'\n{bearer_token}}}\n\n\
              sakura.security_control.Activation {{\n  service_principal_id = '113700000000'\n}}\n"
         );
         std::fs::write(dir.path().join("main.crn"), source).unwrap();
     };
 
-    write("env('SAKURA_BEARER_TOKEN')");
-    run(&carina, dir.path(), &["init"]).unwrap();
-    let json = run(&carina, dir.path(), &["plan", "--json"]).unwrap();
-    assert!(json.contains("SAKURA_BEARER_TOKEN"), "{json}");
-    assert!(!json.contains(ACCESS_TOKEN), "{json}");
-    run(&carina, dir.path(), &["plan", "--out", "saved.plan"]).unwrap();
-    let saved = std::fs::read(dir.path().join("saved.plan")).unwrap();
-    assert!(!String::from_utf8_lossy(&saved).contains(ACCESS_TOKEN));
+    // Omitted (the declared default variable), then named explicitly.
+    for bearer_token in ["", "  bearer_token = env('SAKURA_BEARER_TOKEN')\n"] {
+        write(bearer_token);
+        run(&carina, dir.path(), &["init"]).unwrap();
+        let json = run(&carina, dir.path(), &["plan", "--json"]).unwrap();
+        assert!(json.contains("SAKURA_BEARER_TOKEN"), "{json}");
+        assert!(!json.contains(ACCESS_TOKEN), "{json}");
+        run(&carina, dir.path(), &["plan", "--out", "saved.plan"]).unwrap();
+        let saved = std::fs::read(dir.path().join("saved.plan")).unwrap();
+        assert!(!String::from_utf8_lossy(&saved).contains(ACCESS_TOKEN));
+    }
 
-    write("'a-literal-token'");
+    write("  bearer_token = 'a-literal-token'\n");
     let error = run(&carina, dir.path(), &["validate"]).unwrap_err();
     assert!(error.contains("provider-secret-form"), "{error}");
 }

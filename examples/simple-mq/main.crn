@@ -2,11 +2,9 @@
 # two weeks.
 #
 # Build the provider with `mise run wasm` and fix the `source` path.
-
+# Run carina through `carina-sakura`, which signs in with your SAKURA profile.
 provider sakura {
-  source       = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
-  # Run carina through `carina-sakura` to set this from your SAKURA profile.
-  bearer_token = env('SAKURA_BEARER_TOKEN')
+  source = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
 }
 
 let jobs = sakura.simple_mq.Queue {

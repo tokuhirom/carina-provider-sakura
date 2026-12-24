@@ -4,11 +4,9 @@
 # Set EVENTBUS_ACCESS_TOKEN and EVENTBUS_ACCESS_TOKEN_SECRET before
 # running `carina apply`. Build the provider with `mise run wasm` and fix
 # the `source` path.
-
+# Run carina through `carina-sakura`, which signs in with your SAKURA profile.
 provider sakura {
-  source       = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
-  # Run carina through `carina-sakura` to set this from your SAKURA profile.
-  bearer_token = env('SAKURA_BEARER_TOKEN')
+  source = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
 }
 
 let ops_mail = sakura.simple_notification.Destination {
@@ -25,7 +23,8 @@ let ops = sakura.simple_notification.Group {
 let notify = sakura.eventbus.ProcessConfiguration {
   name        = 'notify ops'
   destination = simplenotification
-  parameters  = {
+
+  parameters = {
     group_id = ops.group_id
     message  = 'EventBus fired'
   }

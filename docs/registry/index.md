@@ -151,8 +151,15 @@ provider sakura {
 ```
 
 Then run `carina init`. It asks you to allow the provider's network
-access (`secure.sakura.ad.jp`); in CI, pass
-`--accept-egress github.com/tokuhirom/carina-provider-sakura` instead.
+access (`secure.sakura.ad.jp`) and to let it read the access token from
+`SAKURA_BEARER_TOKEN`. In CI, answer both with flags:
+
+```bash
+carina init \
+  --accept-egress github.com/tokuhirom/carina-provider-sakura \
+  --accept-credentials github.com/tokuhirom/carina-provider-sakura
+```
+
 `carina-providers.lock` records the exact release and checksum, and
 `carina init --upgrade` moves to the newest release that matches
 `version`.
@@ -203,19 +210,20 @@ carina-sakura apply
 SAKURA_PROFILE=staging carina-sakura plan
 ```
 
-The provider block passes the token on:
+The provider reads the token from that variable, so the provider block
+needs no credentials. To use another variable, name it:
 
 ```crn
 provider sakura {
   source       = 'github.com/tokuhirom/carina-provider-sakura'
   version      = '~0.1'
-  bearer_token = env('SAKURA_BEARER_TOKEN')
+  bearer_token = env('STAGING_SAKURA_TOKEN')
 }
 ```
 
 | Attribute | Meaning |
 | --------- | ------- |
-| `bearer_token` | A SAKURA Cloud access token, normally set by `carina-sakura`. A secret: only a direct `env('NAME')` is accepted |
+| `bearer_token` | A SAKURA Cloud access token. Default: `SAKURA_BEARER_TOKEN`, which `carina-sakura` sets. A secret: only a direct `env('NAME')` is accepted |
 
 `carina-sakura` reads the key from (sacloud-sdk-go decides the details):
 
@@ -255,17 +263,26 @@ Things to know:
 - **The token expires.** `carina-sakura` prints when. A run that outlives
   it (a very long `apply`, or a saved plan applied later) fails with an
   error asking you to run `carina-sakura` again.
-- **`env()` needs its variable.** `carina plan` fails if
-  `SAKURA_BEARER_TOKEN` is unset, so run it through `carina-sakura` too.
-  `carina validate` does not read the variable. Without `bearer_token` in
-  the block, `plan` works without credentials until the first API call,
-  which fails with a message.
+- **Working without credentials.** `carina validate` never reads the
+  variable. `carina plan` works without it until the first API call, which
+  fails with a message. If the block names a variable with `env()`, `plan`
+  fails when it is unset.
 - **Plans do not contain the token.** `carina plan --json` and saved plan
   files record only the variable name and a hash of the token.
 - **A saved plan needs the same token.** `carina apply <plan file>` refuses
-  a plan made with another token, and every `carina-sakura` run obtains a
-  new one. To apply a saved plan, run both steps in one `carina-sakura`
-  run, for example through a shell:
+  a plan made with another token. Whether two `carina-sakura` runs get the
+  same one depends on where the key comes from:
+
+  | Key from | Token |
+  | -------- | ----- |
+  | A SAKURA Cloud profile | Cached in the profile directory and reused until shortly before it expires |
+  | `SAKURA_*` variables only, with no profile | A new token on every run |
+
+  So with a profile, `carina-sakura plan --out plan.json` and
+  `carina-sakura apply plan.json` work as separate commands until the token
+  expires; after that, plan again. Without a profile, which is common in
+  CI, or on another machine, the apply is refused. Run both steps in one
+  `carina-sakura` run there, for example through a shell:
 
   ```bash
   CARINA_BIN=bash carina-sakura -c \

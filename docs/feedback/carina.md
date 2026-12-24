@@ -43,14 +43,18 @@ sakura: secret attribute bearer_token changed since the plan was created;
 run carina plan again`).
 
 - **Problem:** the check treats a changed credential as a changed
-  configuration. A short-lived credential differs on every run by design:
-  `carina-sakura` exchanges a service principal key for a new access token
-  each time, and the AWS session tokens Carina's sandbox guide recommends
-  behave the same way.
+  configuration. Short-lived credentials change by design. With a SAKURA
+  profile on one machine, `carina-sakura` reuses a cached access token
+  until it expires, so `plan --out` and `apply` work as separate commands
+  within that time. With a key from environment variables only, it gets a
+  new token on every run. AWS session tokens obtained per CI job, which
+  Carina's sandbox guide recommends, should behave the same way (not
+  tested).
 - **Impact:** `plan --out` in one CI job and `apply` in a later one, the
   usual reviewed-plan flow, cannot work with such credentials unless the
   same token is carried between the jobs, which is what hiding it from the
-  plan was meant to avoid.
+  plan was meant to avoid. Locally, a plan reviewed for longer than the
+  token lives must be made again.
 - **Proposal:** let a provider declare that a secret attribute is a
   credential whose value may change between plan and apply (for example a
   flag on `secret_attribute`), and compare only the variable name for it.

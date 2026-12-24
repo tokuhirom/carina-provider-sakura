@@ -4,6 +4,8 @@
 - Date: 2026-12-24
 - Amends: [ADR 0007](0007-credentials-through-provider-block.md) (its
   "plain text in plans" consequence no longer applies)
+- Amended by: [ADR 0015](0015-default-variable-for-bearer-token.md)
+  (declares a default variable)
 
 ## Context
 
@@ -22,9 +24,14 @@ Checked with the Carina v0.22.0 CLI and this provider:
 - `validate` no longer reads the variable. `plan` still fails when a
   variable named in the block is unset.
 - **`apply <saved plan>` recomputes the hash and refuses the plan when the
-  value changed.** `carina-sakura` obtains a new access token on every run,
-  so a plan saved by one run cannot be applied by the next
-  (`secret attribute bearer_token changed since the plan was created`).
+  value changed** (`secret attribute bearer_token changed since the plan
+  was created`). Corrected 2026-12-25: this ADR first said that
+  `carina-sakura` obtains a new token on every run. That holds only when
+  the key comes from environment variables with no profile. With a SAKURA
+  profile, sacloud-sdk-go caches the token in the profile directory and
+  reuses it until 30 seconds before it expires, so separate `plan --out`
+  and `apply` runs work until then
+  (`TestTokenAcrossRuns` in `cmd/carina-sakura/main_test.go`).
 
 Carina can also read declared default variables when the attribute is
 omitted (`credentials:` in `export_provider!`), after a separate consent at

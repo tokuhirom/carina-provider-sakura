@@ -5,11 +5,11 @@
 // (SAKURA_* environment variables, then the selected SAKURA profile; see
 // https://github.com/sacloud/guide/blob/main/profile/README.md), exchanges
 // it for an access token with sacloud-sdk-go, and runs carina with the
-// token in SAKURA_BEARER_TOKEN. The provider block passes it on with
+// token in SAKURA_BEARER_TOKEN, the provider's default source for
+// bearer_token.
 //
-//	bearer_token = env('SAKURA_BEARER_TOKEN')
-//
-// Every argument goes to carina unchanged. CARINA_BIN selects the carina
+// When a profile is in use, sacloud-sdk-go caches the token in the profile
+// directory, so runs share it until it expires. Every argument goes to carina unchanged. CARINA_BIN selects the carina
 // binary. See docs/adr/0007-credentials-through-provider-block.md.
 package main
 
