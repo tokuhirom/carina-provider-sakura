@@ -56,6 +56,32 @@ run carina plan again`).
   flag on `secret_attribute`), and compare only the variable name for it.
   The provider can still check that both runs act on the same account.
 
+### Components built with Rust 1.100 cannot be loaded (2026-12-24)
+
+- **Problem:** the `wasm32-wasip2` standard library of Rust 1.100.1 imports
+  the WASI interfaces at 0.2.12, including `exit-with-code` of
+  `wasi:cli/exit`. Carina v0.22.0 refuses such a component: `component
+  imports instance wasi:cli/exit@0.2.12, but a matching implementation was
+  not found in the linker`, caused by `instance export exit-with-code has
+  the wrong type`.
+- **Cause:** not the 0.2.x version difference. wasmtime 43, which Carina
+  uses, implements `exit-with-code` but links it only when the
+  `cli-exit-with-code` option is on, and `carina-plugin-host/src/wasm_factory.rs`
+  passes `cli::exit::LinkOptions::default()`, which leaves it off. The
+  same code is on `main` at `f31bb5e`.
+- **Impact:** every provider is held at Rust 1.99.x. This provider's
+  update to 1.100.1 (#81) is blocked by it.
+- **Proposal:** turn the option on:
+
+  ```rust
+  let mut exit_opts = cli::exit::LinkOptions::default();
+  exit_opts.cli_exit_with_code(true);
+  ```
+
+  We checked this on v0.22.0: with only that change, this provider built
+  with Rust 1.100.1 passes `e2e/tests/carina_host.rs` (every resource
+  created, read, updated and deleted against sakumock).
+
 ### Lock format 5 needs an intermediate Carina release (2026-12-24)
 
 Carina v0.22.0 rejects `carina-providers.lock` format 5, which v0.18.0
