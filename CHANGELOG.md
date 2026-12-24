@@ -1,5 +1,14 @@
 # Changelog
 
+## [v0.4.0](https://github.com/tokuhirom/carina-provider-sakura/compare/v0.3.0...v0.4.0) - 2026-12-24
+
+### Breaking changes
+- Support Carina v0.22.0 (protocol 30) and keep bearer_token out of plans; Carina v0.21.0 or later is required by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/85
+### New resources and features
+- Read the access token from SAKURA_BEARER_TOKEN by default: bearer_token can be omitted, and carina init asks for consent by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/87
+### Documentation
+- Record why components built with Rust 1.100 cannot be loaded by Carina by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/86
+
 ## [v0.3.0](https://github.com/tokuhirom/carina-provider-sakura/compare/v0.2.0...v0.3.0) - 2026-12-14
 
 ### New services
