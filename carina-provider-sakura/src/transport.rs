@@ -114,10 +114,9 @@ pub struct BearerTokenTransport<S: BearerSender> {
 }
 
 /// The message requests fail with when the provider block has no token.
-pub const MISSING_CREDENTIALS: &str = "no SAKURA Cloud credentials: set `bearer_token` in \
-     the `provider sakura` block, normally `bearer_token = env('SAKURA_BEARER_TOKEN')` \
-     with carina started by `carina-sakura` (see the provider documentation, \
-     Authentication)";
+pub const MISSING_CREDENTIALS: &str = "no SAKURA Cloud credentials: run carina through \
+     `carina-sakura`, which sets SAKURA_BEARER_TOKEN, or set `bearer_token` in the \
+     `provider sakura` block (see the provider documentation, Authentication)";
 
 /// The message a `401` turns into.
 pub const TOKEN_REJECTED: &str = "SAKURA Cloud rejected the access token (401); it may \

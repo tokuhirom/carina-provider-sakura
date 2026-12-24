@@ -14,8 +14,9 @@ use carina_plugin_sdk::expect_diagnostic;
 /// `bearer_token` is the SAKURA Cloud access token that `carina-sakura`
 /// obtains from a service principal key (ADR 0007). It is a secret: Carina
 /// accepts only a direct `env('NAME')`, reads the variable only when it
-/// runs the provider, and keeps the value out of plans and diagnostics. It
-/// is optional so that `plan` with no state works without credentials.
+/// runs the provider, and keeps the value out of plans and diagnostics.
+/// When it is omitted, Carina reads `SAKURA_BEARER_TOKEN`, declared in
+/// `main.rs` (ADR 0015). It is optional so that `plan` with no state works without credentials.
 pub(crate) fn provider_config() -> ValidatedConfigSchema {
     ValidatedConfigSchema::builder()
         .secret_attribute(

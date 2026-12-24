@@ -67,16 +67,17 @@ sakura.security_control.AutomatedAction {
 CRN
 
 cd "$work"
+unset SAKURA_BEARER_TOKEN
 "$carina" --version
 
-# Egress consent is keyed by the source as Carina spells it, which for a
+# Consent (egress and credential variables) is keyed by the source as Carina spells it, which for a
 # file:// source is a path relative to this directory. Accepting every
 # source this script wrote is fine: the directory holds nothing else.
 source_key=$(sed -n "s/^ *source *= *'\(.*\)'$/\1/p" main.crn)
 if [[ "$mode" == file ]]; then
   source_key="file://$(python3 -c 'import os,sys; print(os.path.relpath(sys.argv[1]))' "$wasm")"
 fi
-CARINA_ACCEPT_EGRESS=$source_key "$carina" init
+CARINA_ACCEPT_EGRESS=$source_key CARINA_ACCEPT_CREDENTIALS=$source_key "$carina" init
 
 "$carina" validate
 "$carina" plan | tee plan.txt
@@ -91,5 +92,5 @@ if [[ $status -eq 0 ]]; then
   echo "smoke: apply unexpectedly succeeded without credentials" >&2
   exit 1
 fi
-grep -q 'no SAKURA Cloud credentials: set' apply.txt
+grep -q 'no SAKURA Cloud credentials: run' apply.txt
 echo "smoke: OK ($mode $arg)"
