@@ -2,7 +2,6 @@
 # sends production alerts from Monitoring Suite to the group.
 #
 # Build the provider with `mise run wasm` and fix the `source` path.
-
 # Run carina through `carina-sakura`, which signs in with your SAKURA profile.
 provider sakura {
   source = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
