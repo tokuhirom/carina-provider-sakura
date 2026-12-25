@@ -9,6 +9,13 @@
 ### Documentation
 - Record why components built with Rust 1.100 cannot be loaded by Carina by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/86
 
+### Upgrade notes
+- This release requires Carina v0.21.0 or v0.22.0.
+- A `version` constraint such as `'~0.1'` or `'~0.3'` does not match this release. Change it to `'~0.4'`.
+- Coming from Carina v0.18.0, run `carina init --upgrade` with Carina v0.21.0 first, then move to v0.22.0, which cannot read the older `carina-providers.lock` format. Make saved plans again.
+- `carina init` now asks to let the provider read `SAKURA_BEARER_TOKEN`. Non-interactive runs also need `--accept-credentials github.com/tokuhirom/carina-provider-sakura`.
+- The `bearer_token` line in the provider block can be removed when it reads `SAKURA_BEARER_TOKEN`.
+
 ## [v0.3.0](https://github.com/tokuhirom/carina-provider-sakura/compare/v0.2.0...v0.3.0) - 2026-12-14
 
 ### New services
