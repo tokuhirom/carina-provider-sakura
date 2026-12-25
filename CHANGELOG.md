@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.4.1](https://github.com/tokuhirom/carina-provider-sakura/compare/v0.4.0...v0.4.1) - 2026-12-25
+
+### Documentation
+- Add v0.4.0 upgrade notes and fix the provider version in the install example by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/88
+
 ## [v0.4.0](https://github.com/tokuhirom/carina-provider-sakura/compare/v0.3.0...v0.4.0) - 2026-12-24
 
 ### Breaking changes
