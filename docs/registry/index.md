@@ -146,7 +146,7 @@ Install a release from
 ```crn
 provider sakura {
   source  = 'github.com/tokuhirom/carina-provider-sakura'
-  version = '~0.1'
+  version = '~0.4'
 }
 ```
 
@@ -169,10 +169,11 @@ provider protocol:
 
 | Provider | Carina |
 | -------- | ------ |
-| later than v0.3.0 | v0.21.0 or v0.22.0 (protocol 30) |
+| v0.4.0 | v0.21.0 or v0.22.0 (protocol 30) |
 | v0.3.0 and earlier | v0.14.0 to v0.19.0 (protocol 28) |
 
-To upgrade an existing project from Carina v0.18.0, first run
+To upgrade an existing project from Carina v0.18.0, first set `version`
+to `'~0.4'` (`'~0.1'` matches v0.1.x only), run
 `carina init --upgrade` with Carina v0.21.0, then upgrade Carina to
 v0.22.0. Carina v0.22.0 refuses the lock file format v0.18.0 wrote, and
 v0.21.0 is the last release that converts it. Saved plans must be made
@@ -216,7 +217,7 @@ needs no credentials. To use another variable, name it:
 ```crn
 provider sakura {
   source       = 'github.com/tokuhirom/carina-provider-sakura'
-  version      = '~0.1'
+  version      = '~0.4'
   bearer_token = env('STAGING_SAKURA_TOKEN')
 }
 ```
