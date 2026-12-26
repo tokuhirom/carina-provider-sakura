@@ -7,7 +7,7 @@ lockfile = true
 
 [tools]
 # Keep in sync with rust-toolchain.toml, which rustup reads.
-rust = { version = "1.99.1", profile = "minimal", components = "clippy,rustfmt", targets = "wasm32-wasip2" }
+rust = { version = "1.100.1", profile = "minimal", components = "clippy,rustfmt", targets = "wasm32-wasip2" }
 # carina-sakura (cmd/carina-sakura) is Go, on sacloud-sdk-go (ADR 0008).
 go = "1.27.5"
 "github:sacloud/sakumock" = "0.17.0"
