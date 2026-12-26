@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.4.2](https://github.com/tokuhirom/carina-provider-sakura/compare/v0.4.1...v0.4.2) - 2026-12-26
+
+### Documentation
+- Re-check the Carina feedback against v0.23.0 by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/90
+
 ## [v0.4.1](https://github.com/tokuhirom/carina-provider-sakura/compare/v0.4.0...v0.4.1) - 2026-12-25
 
 ### Documentation
