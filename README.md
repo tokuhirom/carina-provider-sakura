@@ -5,7 +5,7 @@ SAKURA Cloud provider for [Carina](https://github.com/carina-rs/carina).
 ## Status
 
 Pre-release. The provider ships as a `wasm32-wasip2` component built with
-the Carina plugin SDK (Carina v0.22.0, protocol 30). See
+the Carina plugin SDK (Carina v0.23.1, protocol 30). See
 [`docs/design.md`](docs/design.md) for the design and
 [`docs/adr/`](docs/adr/) for recorded decisions.
 

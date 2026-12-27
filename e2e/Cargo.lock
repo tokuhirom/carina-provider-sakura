@@ -395,8 +395,8 @@ dependencies = [
 
 [[package]]
 name = "carina-core"
-version = "0.22.0"
-source = "git+https://github.com/carina-rs/carina?rev=e5a04e76499e9d14018baec70cb7fe1d366f81c4#e5a04e76499e9d14018baec70cb7fe1d366f81c4"
+version = "0.23.1"
+source = "git+https://github.com/carina-rs/carina?rev=7057ebd9c3624889f8fe5170ee7360361ae66820#7057ebd9c3624889f8fe5170ee7360361ae66820"
 dependencies = [
  "argon2",
  "carina-provider-protocol",
@@ -432,8 +432,8 @@ dependencies = [
 
 [[package]]
 name = "carina-plugin-host"
-version = "0.22.0"
-source = "git+https://github.com/carina-rs/carina?rev=e5a04e76499e9d14018baec70cb7fe1d366f81c4#e5a04e76499e9d14018baec70cb7fe1d366f81c4"
+version = "0.23.1"
+source = "git+https://github.com/carina-rs/carina?rev=7057ebd9c3624889f8fe5170ee7360361ae66820#7057ebd9c3624889f8fe5170ee7360361ae66820"
 dependencies = [
  "carina-core",
  "carina-provider-protocol",
@@ -462,7 +462,7 @@ dependencies = [
 [[package]]
 name = "carina-provider-protocol"
 version = "0.3.0"
-source = "git+https://github.com/carina-rs/carina?rev=e5a04e76499e9d14018baec70cb7fe1d366f81c4#e5a04e76499e9d14018baec70cb7fe1d366f81c4"
+source = "git+https://github.com/carina-rs/carina?rev=7057ebd9c3624889f8fe5170ee7360361ae66820#7057ebd9c3624889f8fe5170ee7360361ae66820"
 dependencies = [
  "psl",
  "serde",
@@ -471,8 +471,8 @@ dependencies = [
 
 [[package]]
 name = "carina-provider-resolver"
-version = "0.22.0"
-source = "git+https://github.com/carina-rs/carina?rev=e5a04e76499e9d14018baec70cb7fe1d366f81c4#e5a04e76499e9d14018baec70cb7fe1d366f81c4"
+version = "0.23.1"
+source = "git+https://github.com/carina-rs/carina?rev=7057ebd9c3624889f8fe5170ee7360361ae66820#7057ebd9c3624889f8fe5170ee7360361ae66820"
 dependencies = [
  "base64 0.22.1",
  "carina-core",
@@ -510,8 +510,8 @@ dependencies = [
 
 [[package]]
 name = "carina-sigstore-tlog"
-version = "0.22.0"
-source = "git+https://github.com/carina-rs/carina?rev=e5a04e76499e9d14018baec70cb7fe1d366f81c4#e5a04e76499e9d14018baec70cb7fe1d366f81c4"
+version = "0.23.1"
+source = "git+https://github.com/carina-rs/carina?rev=7057ebd9c3624889f8fe5170ee7360361ae66820#7057ebd9c3624889f8fe5170ee7360361ae66820"
 dependencies = [
  "base64 0.22.1",
  "p256 0.13.2",

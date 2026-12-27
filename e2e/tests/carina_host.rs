@@ -28,8 +28,8 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use carina_core::executor::{
-    ModuleConstraintGate, ProviderPreparationContext, dispatch_create_for_writeback,
-    dispatch_delete, dispatch_update, prepare_create_request, prepare_update_request,
+    ModuleConstraintGate, ProviderPreparationContext, dispatch_delete, dispatch_update,
+    prepare_create_request, prepare_update_request,
 };
 use carina_core::managed_read::read_managed_resource_once;
 use carina_core::provider::{
@@ -307,8 +307,10 @@ impl Host {
             .expect("the host prepares the create request");
         let permit =
             carina_core::replacement::create_permit_with_schemas_for_test(request, &self.schemas);
-        let (create, _cancellation) = dispatch_create_for_writeback(self.provider(), permit);
-        let writeback = create.await.expect("create succeeds through the host");
+        let writeback =
+            carina_core::test_utils::prepared_write::dispatch_create(self.provider(), permit)
+                .await
+                .expect("create succeeds through the host");
         (writeback.identifier, writeback.state)
     }
 

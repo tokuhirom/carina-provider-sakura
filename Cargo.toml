@@ -9,6 +9,6 @@ resolver = "3"
 version = "0.4.1"
 
 [workspace.dependencies]
-# Carina v0.22.0 (protocol 30). Keep both crates on the same revision.
-carina-plugin-sdk = { git = "https://github.com/carina-rs/carina", rev = "e5a04e76499e9d14018baec70cb7fe1d366f81c4" }
-carina-core = { git = "https://github.com/carina-rs/carina", rev = "e5a04e76499e9d14018baec70cb7fe1d366f81c4" }
+# Carina v0.23.1 (protocol 30). Keep both crates on the same revision.
+carina-plugin-sdk = { git = "https://github.com/carina-rs/carina", rev = "7057ebd9c3624889f8fe5170ee7360361ae66820" }
+carina-core = { git = "https://github.com/carina-rs/carina", rev = "7057ebd9c3624889f8fe5170ee7360361ae66820" }

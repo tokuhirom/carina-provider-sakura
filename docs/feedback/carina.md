@@ -6,40 +6,11 @@ Every entry was re-checked on 2026-12-26 (JST) against Carina v0.23.0
 (`cf873aabbf5873b8d4802ab0124c5d881e326565`, also `main` that day) and
 `carina-rs/provider-release@23f693069e0481ce3d49a6d55d1a0658ea113917`,
 its latest commit. "CLI" means the released v0.23.0 binary; other checks
-were made by reading the source and docs. The date in a heading is when we
-first hit the problem.
+were made by reading the source and docs. Entries that v0.23.1 changed say
+so. The date in a heading is when we first hit the problem.
 
 The open entries come first, most important first. Entries that Carina has
 since resolved, and those we withdrew, are listed at the end.
-
-## Blocks us now
-
-### Components built with Rust 1.100 cannot be loaded (2026-12-24)
-
-- **Problem:** the `wasm32-wasip2` standard library of Rust 1.100.1 imports
-  `exit-with-code` of `wasi:cli/exit`. Carina refuses such a component:
-  `component imports instance wasi:cli/exit@0.2.12, but a matching
-  implementation was not found in the linker`, caused by `instance export
-  exit-with-code has the wrong type`.
-- **Cause:** wasmtime 43, which Carina uses, implements `exit-with-code`
-  but links it only when the `cli-exit-with-code` option is on.
-  `carina-plugin-host/src/wasm_factory.rs` passes
-  `cli::exit::LinkOptions::default()`, which leaves it off. The 0.2.x
-  version difference is not the cause.
-- **Impact:** a provider cannot move past Rust 1.99.x. This provider's
-  update to 1.100.1 (#81) is blocked by it.
-- **Proposal:** turn the option on:
-
-  ```rust
-  let mut exit_opts = cli::exit::LinkOptions::default();
-  exit_opts.cli_exit_with_code(true);
-  ```
-
-- **Checked:** the v0.23.0 CLI refuses this provider built with Rust 1.100.1.
-  On v0.22.0, whose code here is the same, with only the change above
-  such a build passes `e2e/tests/carina_host.rs` (resources created, read,
-  updated and deleted against sakumock). We did not repeat that on
-  v0.23.0.
 
 ## Design questions
 
@@ -253,6 +224,7 @@ Nothing to do here; kept so that older references make sense.
 
 | Entry | Outcome |
 | ----- | ------- |
+| Components built with Rust 1.100 cannot be loaded | Resolved in v0.23.1 (carina-rs/carina#4869), which links `exit-with-code`; checked with the CLI |
 | No credential kind for third-party providers | Resolved by v0.22.0: `SecretMaterial`, `authorize_bearer`, `authorize_header` and `credentials:` in `export_provider!` |
 | Provider block values in plain text in plans | Resolved by v0.22.0: `secret_attribute` |
 | `plan` fails when the token variable is unset | Resolved by v0.22.0: omit the attribute and declare a default variable |

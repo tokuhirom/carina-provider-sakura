@@ -6,7 +6,7 @@
 #   scripts/smoke-carina.sh github <version>    # e.g. 0.1.0 or v0.1.0, from GitHub releases
 #
 # Needs `carina` on PATH (or CARINA=/path/to/carina) at the Carina version
-# the SDK is pinned to (Carina v0.22.0). Runs in a throwaway directory.
+# the SDK is pinned to (Carina v0.23.1). Runs in a throwaway directory.
 #
 # The configuration has no credentials, so apply is expected to fail with
 # the provider's "no SAKURA Cloud credentials" error. That still proves
