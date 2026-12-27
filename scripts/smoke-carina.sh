@@ -6,12 +6,11 @@
 #   scripts/smoke-carina.sh github <version>    # e.g. 0.1.0 or v0.1.0, from GitHub releases
 #
 # Needs `carina` on PATH (or CARINA=/path/to/carina) at the Carina version
-# the SDK is pinned to (Carina v0.18.0). Runs in a throwaway directory.
+# the SDK is pinned to (Carina v0.22.0). Runs in a throwaway directory.
 #
-# Carina cannot pass SAKURA Cloud credentials to the provider yet, so apply
-# is expected to fail with the provider's "credentials cannot be registered"
-# error. That still proves Carina instantiated the component and called
-# its create operation. Update the expectation once authentication lands.
+# The configuration has no credentials, so apply is expected to fail with
+# the provider's "no SAKURA Cloud credentials" error. That still proves
+# Carina instantiated the component and called its create operation.
 set -euo pipefail
 
 usage() {
@@ -68,16 +67,17 @@ sakura.security_control.AutomatedAction {
 CRN
 
 cd "$work"
+unset SAKURA_BEARER_TOKEN
 "$carina" --version
 
-# Egress consent is keyed by the source as Carina spells it, which for a
+# Consent (egress and credential variables) is keyed by the source as Carina spells it, which for a
 # file:// source is a path relative to this directory. Accepting every
 # source this script wrote is fine: the directory holds nothing else.
 source_key=$(sed -n "s/^ *source *= *'\(.*\)'$/\1/p" main.crn)
 if [[ "$mode" == file ]]; then
   source_key="file://$(python3 -c 'import os,sys; print(os.path.relpath(sys.argv[1]))' "$wasm")"
 fi
-CARINA_ACCEPT_EGRESS=$source_key "$carina" init
+CARINA_ACCEPT_EGRESS=$source_key CARINA_ACCEPT_CREDENTIALS=$source_key "$carina" init
 
 "$carina" validate
 "$carina" plan | tee plan.txt
@@ -89,8 +89,8 @@ status=$?
 set -e
 cat apply.txt
 if [[ $status -eq 0 ]]; then
-  echo "smoke: apply unexpectedly succeeded; update this script now that authentication works" >&2
+  echo "smoke: apply unexpectedly succeeded without credentials" >&2
   exit 1
 fi
-grep -q 'SAKURA Cloud credentials cannot be registered' apply.txt
+grep -q 'no SAKURA Cloud credentials: run' apply.txt
 echo "smoke: OK ($mode $arg)"

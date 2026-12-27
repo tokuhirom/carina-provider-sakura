@@ -4,11 +4,9 @@
 #
 # Build the provider with `mise run wasm` and fix the `source` path.
 # Look up publisher codes and variants with the API's publishers list.
-
+# Run carina through `carina-sakura`, which signs in with your SAKURA profile.
 provider sakura {
-  source       = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
-  # Run carina through `carina-sakura` to set this from your SAKURA profile.
-  bearer_token = env('SAKURA_BEARER_TOKEN')
+  source = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
 }
 
 let logs = sakura.monitoring_suite.LogStorage {
@@ -58,8 +56,14 @@ let errors = sakura.monitoring_suite.AlertLogMeasureRule {
   log_storage_id     = logs.resource_id
   metrics_storage_id = metrics.resource_id
   name               = 'errors'
-  matchers = [
-    { type = 'string', field = 'log_name', operator = 'like', value = '%error%', value_list = [] },
+  matchers           = [
+    {
+      type       = 'string'
+      field      = 'log_name'
+      operator   = 'like'
+      value      = '%error%'
+      value_list = []
+    },
   ]
 }
 
@@ -71,7 +75,10 @@ let ops = sakura.monitoring_suite.AlertNotificationTarget {
 let critical = sakura.monitoring_suite.AlertNotificationRouting {
   project_id             = alerts.project_id
   notification_target_id = ops.notification_target_id
-  match_labels           = [{ name = 'severity', value = 'critical' }]
+  match_labels           = [{
+    name  = 'severity'
+    value = 'critical'
+  }]
 }
 
 let overview = sakura.monitoring_suite.Dashboard {

@@ -14,6 +14,6 @@
 	# service) or `breaking-change` (pre-1.0, breaking changes bump the
 	# minor version) makes the release a minor bump (ADR 0005).
 	minorLabels = minor,breaking-change
-	# release.yml (carina-rs/provider-release) creates the GitHub release
-	# with its assets.
+	# release.yml creates the GitHub release as a draft, attaches every
+	# asset and publishes it last (Immutable Releases, ADR 0013).
 	release = false

@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-13
+- Amended by: [ADR 0014](0014-bearer-token-is-a-secret-attribute.md)
+  (Carina now keeps the token out of plans)
 - Amends: [ADR 0002](0002-service-principal-keys-only.md),
   [ADR 0006](0006-credentials-from-sakura-profiles.md) (supersedes its
   "the host resolves credentials" and "secrets are never provider block

@@ -202,7 +202,7 @@ mise run wasm
 mkdir -p /tmp/try && cp examples/security-control/main.crn /tmp/try/
 # point `source` at file://$PWD/target/wasm32-wasip2/release/carina-provider-sakura.wasm
 cd /tmp/try
-carina init --accept-egress <the source printed by carina init>
+carina init --accept-egress <source> --accept-credentials <source>  # as carina init prints it
 carina validate .
 carina plan .
 carina fmt --check .

@@ -5,7 +5,7 @@ SAKURA Cloud provider for [Carina](https://github.com/carina-rs/carina).
 ## Status
 
 Pre-release. The provider ships as a `wasm32-wasip2` component built with
-the Carina plugin SDK (Carina v0.18.0, protocol 28). See
+the Carina plugin SDK (Carina v0.22.0, protocol 30). See
 [`docs/design.md`](docs/design.md) for the design and
 [`docs/adr/`](docs/adr/) for recorded decisions.
 
@@ -13,14 +13,10 @@ The provider authenticates with SAKURA Cloud service principal keys
 only ([ADR 0002](docs/adr/0002-service-principal-keys-only.md)). Run
 Carina through the `carina-sakura` wrapper (Go, sacloud-sdk-go): it reads
 your SAKURA profile, exchanges the key for an access token and passes it
-to the provider block as `bearer_token = env('SAKURA_BEARER_TOKEN')`
+to the provider in `SAKURA_BEARER_TOKEN`
 ([ADR 0007](docs/adr/0007-credentials-through-provider-block.md),
 [Authentication](docs/registry/index.md#authentication)). The provider
 is verified against [sakumock](https://github.com/sacloud/sakumock).
-
-> [!WARNING]
-> Until Carina protects provider block values, `carina plan --json` and
-> saved plans contain the access token in plain text.
 
 ## Resources
 
@@ -144,13 +140,15 @@ tagpr keeps a release pull request open that bumps the version in
 `tagpr:minor` or `tagpr:major` for a bigger bump (default: patch). Merging
 it tags the merge commit and starts `release.yml` on that tag, which
 checks that the tag matches the crate version, builds and optimizes the
-component, attaches `carina-provider-sakura-v<version>.wasm` and the docs
-bundle to a GitHub release, then installs that release with the Carina CLI
-and runs `scripts/smoke-carina.sh` against it.
+component and the `carina-sakura` wrapper, attaches
+`carina-provider-sakura-v<version>.wasm`, the docs bundle and the wrapper
+archives to a draft GitHub release, publishes it, then installs that
+release with the Carina CLI and runs `scripts/smoke-carina.sh` against it.
 
-A tag's assets are never replaced; fix a bad release with a new version.
+Releases are immutable ([ADR 0013](docs/adr/0013-immutable-releases.md)):
+a tag's assets are never replaced; fix a bad release with a new version.
 To retry a failed run, run `release.yml` again from the Actions tab on the
-tag.
+tag while its release is still a draft.
 
 `mise run release-check` runs the pre-release checks locally, and
 `mise run smoke file <path.wasm>` (or `github <version>`) runs the smoke

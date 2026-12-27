@@ -46,8 +46,8 @@ SAKURA_* variables / SAKURA profile
        │                                    signs and exchanges it, and
        │                                    sets SAKURA_BEARER_TOKEN;
        │                                    then execs carina
-       └─ carina CLI                        evaluates
-            │                               bearer_token = env('SAKURA_BEARER_TOKEN')
+       └─ carina CLI                        reads SAKURA_BEARER_TOKEN, the
+            │                               declared default of bearer_token
             └─ component: initialize(attrs)
                  └─ BearerTokenTransport (transport.rs)
                       registers the token with the host once,
@@ -57,14 +57,18 @@ SAKURA_* variables / SAKURA profile
 
 - `BearerTokenTransport<S: BearerSender>` owns the token. `BearerSender`
   is the seam to the SDK: in the component it registers the value with
-  the host (the SDK's GitHub-token material, its only bearer kind, whose
-  only effect is redaction) and sends over wasi:http. Native tests plug in
-  a plain HTTP client.
+  the host (which redacts it from diagnostics) and sends over wasi:http.
+  Native tests plug in a plain HTTP client.
 - The component never sees the private key and cannot refresh the
   token; a run that outlives the token fails with a clear message.
-- Provider block values are in plain text in `carina plan --json` and saved
-  plans until Carina protects them; `secret()` is not allowed in provider
-  configuration. See [feedback/carina.md](feedback/carina.md).
+- `bearer_token` is declared as a secret attribute, so Carina keeps it out
+  of plans and diagnostics. A saved plan can only be applied with the token
+  it was made with; `carina-sakura` reuses a token until it expires only
+  when a SAKURA profile is in use
+  ([ADR 0014](adr/0014-bearer-token-is-a-secret-attribute.md)).
+- `main.rs` declares `SAKURA_BEARER_TOKEN` as the default variable of
+  `bearer_token`, so users can omit the attribute
+  ([ADR 0015](adr/0015-default-variable-for-bearer-token.md)).
 
 Configuration follows SAKURA Cloud's shared conventions
 ([sacloud-conventions.md](sacloud-conventions.md)), implemented by

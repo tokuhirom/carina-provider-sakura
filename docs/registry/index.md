@@ -146,16 +146,38 @@ Install a release from
 ```crn
 provider sakura {
   source  = 'github.com/tokuhirom/carina-provider-sakura'
-  version = '~0.1'
+  version = '~0.4'
 }
 ```
 
 Then run `carina init`. It asks you to allow the provider's network
-access (`secure.sakura.ad.jp`); in CI, pass
-`--accept-egress github.com/tokuhirom/carina-provider-sakura` instead.
+access (`secure.sakura.ad.jp`) and to let it read the access token from
+`SAKURA_BEARER_TOKEN`. In CI, answer both with flags:
+
+```bash
+carina init \
+  --accept-egress github.com/tokuhirom/carina-provider-sakura \
+  --accept-credentials github.com/tokuhirom/carina-provider-sakura
+```
+
 `carina-providers.lock` records the exact release and checksum, and
 `carina init --upgrade` moves to the newest release that matches
-`version`. Releases require Carina v0.18.0.
+`version`.
+
+Each provider release works with the Carina releases that speak the same
+provider protocol:
+
+| Provider | Carina |
+| -------- | ------ |
+| v0.4.0 | v0.21.0 or v0.22.0 (protocol 30) |
+| v0.3.0 and earlier | v0.14.0 to v0.19.0 (protocol 28) |
+
+To upgrade an existing project from Carina v0.18.0, first set `version`
+to `'~0.4'` (`'~0.1'` matches v0.1.x only), run
+`carina init --upgrade` with Carina v0.21.0, then upgrade Carina to
+v0.22.0. Carina v0.22.0 refuses the lock file format v0.18.0 wrote, and
+v0.21.0 is the last release that converts it. Saved plans must be made
+again.
 
 To use an unreleased build, build the component from source and point
 `source` at it:
@@ -189,19 +211,20 @@ carina-sakura apply
 SAKURA_PROFILE=staging carina-sakura plan
 ```
 
-The provider block passes the token on:
+The provider reads the token from that variable, so the provider block
+needs no credentials. To use another variable, name it:
 
 ```crn
 provider sakura {
   source       = 'github.com/tokuhirom/carina-provider-sakura'
-  version      = '~0.1'
-  bearer_token = env('SAKURA_BEARER_TOKEN')
+  version      = '~0.4'
+  bearer_token = env('STAGING_SAKURA_TOKEN')
 }
 ```
 
 | Attribute | Meaning |
 | --------- | ------- |
-| `bearer_token` | A SAKURA Cloud access token, normally set by `carina-sakura` |
+| `bearer_token` | A SAKURA Cloud access token. Default: `SAKURA_BEARER_TOKEN`, which `carina-sakura` sets. A secret: only a direct `env('NAME')` is accepted |
 
 `carina-sakura` reads the key from (sacloud-sdk-go decides the details):
 
@@ -241,14 +264,34 @@ Things to know:
 - **The token expires.** `carina-sakura` prints when. A run that outlives
   it (a very long `apply`, or a saved plan applied later) fails with an
   error asking you to run `carina-sakura` again.
-- **`env()` needs its variable.** `carina validate` and `carina plan`
-  fail if `SAKURA_BEARER_TOKEN` is unset, so run them through
-  `carina-sakura` too. Without `bearer_token` in the block they work
-  without credentials, and the first API call fails with a message.
-- **Plans show the token.** Carina does not hide provider block values
-  yet: `carina plan --json` and saved plan files contain the access token
-  in plain text (the normal `carina plan` output does not). Do not share
-  or commit them. Carina plans to protect these values.
+- **Working without credentials.** `carina validate` never reads the
+  variable. `carina plan` works without it until the first API call, which
+  fails with a message. If the block names a variable with `env()`, `plan`
+  fails when it is unset.
+- **Plans do not contain the token.** `carina plan --json` and saved plan
+  files record only the variable name and a hash of the token.
+- **A saved plan needs the same token.** `carina apply <plan file>` refuses
+  a plan made with another token. Whether two `carina-sakura` runs get the
+  same one depends on where the key comes from:
+
+  | Key from | Token |
+  | -------- | ----- |
+  | A SAKURA Cloud profile | Cached in the profile directory and reused until shortly before it expires |
+  | `SAKURA_*` variables only, with no profile | A new token on every run |
+
+  So with a profile, `carina-sakura plan --out plan.json` and
+  `carina-sakura apply plan.json` work as separate commands until the token
+  expires; after that, plan again. Without a profile, which is common in
+  CI, or on another machine, the apply is refused. Run both steps in one
+  `carina-sakura` run there, for example through a shell:
+
+  ```bash
+  CARINA_BIN=bash carina-sakura -c \
+    'carina plan --out plan.json && carina apply plan.json'
+  ```
+
+  Or obtain a token yourself and set `SAKURA_BEARER_TOKEN` to it for both
+  steps.
 
 ## Endpoints
 

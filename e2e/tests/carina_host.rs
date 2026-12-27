@@ -22,20 +22,18 @@
 //! The component path comes from `SAKURA_E2E_WASM`, and sakumock from
 //! `SAKUMOCK_BIN` or `PATH`. `mise run e2e` builds and sets both.
 
-use std::collections::BTreeMap;
 use std::net::{SocketAddr, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use carina_core::executor::{
     ModuleConstraintGate, ProviderPreparationContext, dispatch_create_for_writeback,
     dispatch_delete, dispatch_update, prepare_create_request, prepare_update_request,
 };
+use carina_core::managed_read::read_managed_resource_once;
 use carina_core::provider::{
-    AppliedIdentifier, BoxFuture, HostProvider, InitializedProvider, ProviderFactory, ReadOutcome,
-    ReadRequest,
+    AppliedIdentifier, HostProvider, InitializedProvider, ProviderFactory,
 };
 use carina_core::resource::{
     ConcreteValue, Directives, Resource, ResourceId, SnapshotState as State, Value,
@@ -44,7 +42,7 @@ use carina_core::schema::SchemaRegistry;
 use carina_core::test_utils::provider_text::InitializeFixture;
 use carina_plugin_host::WasmProviderFactory;
 use carina_provider_resolver::{
-    LockFile, ProviderLoadIdentity, ProviderTrustClass, VerifiedEgressDeclaration, VerifiedLoad,
+    LockFile, ProviderLoadIdentity, VerifiedEgressDeclaration, VerifiedLoad,
 };
 
 const PROVIDER: &str = "sakura";
@@ -175,22 +173,6 @@ fn component_path() -> PathBuf {
         .expect("set SAKURA_E2E_WASM to a component built with --features sakumock-e2e")
 }
 
-struct NoAwsCredentials;
-
-impl carina_plugin_host::AwsCredentialProvisioner for NoAwsCredentials {
-    fn provision(
-        &self,
-    ) -> BoxFuture<
-        '_,
-        Result<
-            Arc<dyn carina_plugin_host::AwsCredentialSource>,
-            carina_plugin_host::AwsCredentialError,
-        >,
-    > {
-        Box::pin(async { panic!("the SAKURA provider must not ask for AWS credentials") })
-    }
-}
-
 /// Consent to the component's declared egress, as `carina init` would.
 fn consented_egress(
     load: &VerifiedLoad,
@@ -204,7 +186,7 @@ fn consented_egress(
         .collect::<Vec<_>>()
         .join("\n");
     let lock = format!(
-        "version = 5\n\n[[provider]]\nname = \"sakura\"\nsource = {:?}\nmode = \"file\"\nsha256 = {:?}\n\n[provider.egress]\nconsent = \"explicit\"\nhosts = [\n{hosts}\n]\n",
+        "version = 6\n\n[[provider]]\nname = \"sakura\"\nsource = {:?}\nmode = \"file\"\nsha256 = {:?}\n\n[provider.egress]\nconsent = \"explicit\"\nhosts = [\n{hosts}\n]\n",
         declaration.source().to_string(),
         declaration.sha256().as_str(),
     );
@@ -227,23 +209,19 @@ struct Host {
 async fn load_host(sakumock: SocketAddr) -> Host {
     let cache = tempfile::tempdir().expect("cache dir");
     let bytes = std::fs::read(component_path()).expect("read the component");
-    let load = VerifiedLoad::for_test(
-        &bytes,
-        ProviderLoadIdentity::for_test(PROVIDER, ProviderTrustClass::Untrusted),
-    );
+    let load = VerifiedLoad::for_test(&bytes, ProviderLoadIdentity::for_test(PROVIDER));
     let egress = consented_egress(&load, cache.path());
     let factory = WasmProviderFactory::from_bytes_with_cache_dir_and_egress(
         load,
         &carina_plugin_host::test_utils::compiled_wasm_cache_dir(cache.path()),
         Some(&egress),
-        &NoAwsCredentials,
         &mut carina_plugin_host::WasmLoadNoticeSink::new(|_| {}),
     )
     .await
     .expect("Carina's host loads the component")
     .with_http_test_route(ROUTED_HOST, sakumock);
 
-    let config = provider_config();
+    let config = provider_config(&factory);
     let ready = carina_core::executor::prepare_provider_ready_config(&factory, &config)
         .expect("provider config passes preparation");
     let provider = factory
@@ -260,36 +238,30 @@ async fn load_host(sakumock: SocketAddr) -> Host {
     }
 }
 
-fn provider_config() -> carina_core::parser::ResolvedProviderConfig {
-    let mut parsed = carina_core::parser::ExpandedInferredFile::default();
-    parsed.providers = vec![carina_core::parser::ProviderConfig {
-        name: PROVIDER.to_string(),
-        // The production credential path: the access token that
-        // `carina-sakura` would pass, registered by the component and sent
-        // as a bearer token.
-        attributes: indexmap::IndexMap::<String, Value>::from_iter([(
-            "bearer_token".to_string(),
-            string(E2E_TOKEN),
-        )])
-        .try_into()
-        .unwrap(),
-        default_tags: Default::default(),
-        source: None,
-        version: None,
-        revision: None,
-        unresolved_attributes: Default::default(),
-        binding: None,
-    }];
-    carina_core::validation::deferred_types::with_session_for_test(
-        &carina_core::parser::ProviderContext::new(carina_core::EnvironmentSnapshot::empty()),
-        |session| {
-            carina_core::parser::resolve_provider_attributes_with_remote(
-                &parsed,
-                &BTreeMap::new(),
-                session,
-            )
-        },
+/// The production credential path: the provider block names the variable
+/// `carina-sakura` sets, the host reads it as a secret and passes the value
+/// to the component, which registers it and sends it as a bearer token.
+fn provider_config(factory: &WasmProviderFactory) -> carina_core::parser::ResolvedProviderConfig {
+    let context = carina_core::parser::ProviderContext::new(carina_core::EnvironmentSnapshot::new(
+        [("SAKURA_BEARER_TOKEN".into(), E2E_TOKEN.into())],
+    ))
+    .with_config_schema(PROVIDER, factory.schema_witness().config().clone());
+    let parsed = carina_core::parser::parse_file_and_resolve(
+        "provider sakura { bearer_token = env('SAKURA_BEARER_TOKEN') }",
+        std::path::Path::new("providers.crn"),
+        &context,
     )
+    .expect("the provider block parses")
+    .into_expanded(&SchemaRegistry::new(), &context)
+    .expect("the provider block expands");
+    carina_core::validation::deferred_types::with_session_for_test(&context, |session| {
+        carina_core::parser::ResolvedProviderConfigs::resolve_with_remote(
+            &parsed,
+            &carina_core::upstream_exports::remote_bindings_for_test(Default::default()),
+            session,
+            &carina_core::parser::PreReadProviderSecrets::new([]),
+        )
+    })
     .expect("provider config resolves")
     .iter()
     .next()
@@ -341,15 +313,10 @@ impl Host {
     }
 
     async fn read(&self, id: &ResourceId, identifier: &AppliedIdentifier) -> Option<State> {
-        match self
-            .provider()
-            .read(id, identifier, ReadRequest)
+        let observation = read_managed_resource_once(self.provider(), id, identifier)
             .await
-            .expect("read succeeds through the host")
-        {
-            ReadOutcome::Found { state } => Some(state.into_state_for_writeback()),
-            ReadOutcome::NotFound { .. } => None,
-        }
+            .expect("read succeeds through the host");
+        (!observation.is_absent()).then(|| observation.into_state())
     }
 
     async fn update(

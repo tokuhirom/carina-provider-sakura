@@ -138,10 +138,15 @@ fn activation_rejects_foreign_identifiers() {
 }
 
 #[test]
-fn provider_config_declares_the_bearer_token() {
+fn provider_config_declares_the_bearer_token_as_an_optional_secret() {
+    use carina_plugin_sdk::core::schema::{ConfigSecrecy, SecretRequirement};
     let config = SakuraProvider::default().provider_config_attribute_types();
     let names: Vec<&String> = config.parts().keys().collect();
     assert_eq!(names, ["bearer_token"]);
+    assert_eq!(
+        config.parts()["bearer_token"].secrecy(),
+        ConfigSecrecy::Secret(SecretRequirement::Optional)
+    );
 }
 
 #[test]

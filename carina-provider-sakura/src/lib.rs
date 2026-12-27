@@ -45,13 +45,13 @@ mod simple_notification_resource;
 pub mod transport;
 
 use carina_plugin_sdk::core::schema::{
-    AssignabilityEdge, ReferenceForms, ValidatedConfigSchema, ValidatedResourceSchema,
+    AssignabilityEdge, ValidatedConfigSchema, ValidatedResourceSchema,
 };
 use carina_plugin_sdk::types::*;
 use carina_plugin_sdk::{
     CarinaProvider, CreateAttempt, CreateStep, CreateVerdict, DeleteOutcome, Never, Pending,
-    PendingDelete, PhasedToken, PlanOp, Poll, PollRequest, PollVerdict, Resume, ResumeStep,
-    ResumeVerdict, UpdateOutcome,
+    PendingDelete, PhasedToken, Poll, PollRequest, PollVerdict, Resume, ResumeStep, ResumeVerdict,
+    UpdateOutcome,
 };
 use std::collections::BTreeMap;
 use transport::{BearerToken, HostTransport, Transport};
@@ -432,10 +432,6 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         resource_schemas()
     }
 
-    fn reference_forms(&self) -> ReferenceForms {
-        ReferenceForms::new()
-    }
-
     fn assignability_edges(&self) -> Vec<AssignabilityEdge> {
         Vec::new()
     }
@@ -449,10 +445,7 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         Ok(())
     }
 
-    fn initialize(
-        &mut self,
-        attrs: &BTreeMap<String, Value>,
-    ) -> Result<ReferenceScope, ProviderError> {
+    fn initialize(&mut self, attrs: &BTreeMap<String, Value>) -> Result<(), ProviderError> {
         // Missing credentials are reported by the first request, so that
         // `validate` and `plan` without state work with no credentials.
         self.transport.configure(bearer_token(attrs)?);
@@ -498,7 +491,7 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
                 *endpoint = value;
             }
         }
-        Ok(ReferenceScope::Unavailable)
+        Ok(())
     }
 
     fn read(
@@ -800,14 +793,6 @@ impl<T: Transport> CarinaProvider for SakuraProvider<T> {
         pending: PendingDelete<Never>,
     ) -> Result<DeleteOutcome<Never>, ProviderError> {
         match pending.token {}
-    }
-
-    fn required_permissions(
-        &self,
-        _id: &ResourceId,
-        _op: PlanOp,
-    ) -> Result<Vec<String>, ProviderError> {
-        Ok(vec![])
     }
 }
 

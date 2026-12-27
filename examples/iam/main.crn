@@ -8,11 +8,9 @@
 #   openssl rsa -in deployer.pem -pubout -out deployer.pub
 #
 # Build the provider with `mise run wasm` and fix the `source` path.
-
+# Run carina through `carina-sakura`, which signs in with your SAKURA profile.
 provider sakura {
-  source       = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
-  # Run carina through `carina-sakura` to set this from your SAKURA profile.
-  bearer_token = env('SAKURA_BEARER_TOKEN')
+  source = 'file:///path/to/carina-provider-sakura/target/wasm32-wasip2/release/carina-provider-sakura.wasm'
 }
 
 let platform = sakura.iam.Folder {
@@ -64,13 +62,19 @@ let app_policy = sakura.iam.Policy {
     {
       role       = 'editor'
       principals = [
-        { type = service_principal, id = deployer.service_principal_id },
+        {
+          type = service_principal
+          id   = deployer.service_principal_id
+        },
       ]
     },
     {
       role       = 'viewer'
       principals = [
-        { type = group, id = ops.group_id },
+        {
+          type = group
+          id   = ops.group_id
+        },
       ]
     },
   ]

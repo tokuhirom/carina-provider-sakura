@@ -220,3 +220,63 @@ func TestDefaultProfileIsUsedWithoutCurrentFile(t *testing.T) {
 		t.Fatalf("leaked SAKURA_PROFILE: %v", got.environ)
 	}
 }
+
+// TestTokenAcrossRuns pins what the documentation says about saved plans:
+// separate carina-sakura processes get the same token when a profile is in
+// use, because sacloud-sdk-go caches it in the profile directory, and a new
+// token each time when the key comes from the environment alone.
+func TestTokenAcrossRuns(t *testing.T) {
+	endpoint := sakumockIAM(t)
+	dir := t.TempDir()
+	wrapper := filepath.Join(dir, "carina-sakura")
+	if out, err := exec.Command("go", "build", "-o", wrapper, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+	carina := filepath.Join(dir, "carina")
+	script := "#!/bin/sh\nprintf %s \"$" + TokenVariable + "\"\n"
+	if err := os.WriteFile(carina, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	runTwice := func(env []string) (string, string) {
+		t.Helper()
+		var tokens [2]string
+		for i := range tokens {
+			cmd := exec.Command(wrapper, "plan")
+			cmd.Env = append(env, "CARINA_BIN="+carina, "SAKURA_TOKEN_ENDPOINT="+endpoint)
+			out, err := cmd.Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			tokens[i] = string(out)
+			if !strings.HasPrefix(tokens[i], "mock-access-token-") {
+				t.Fatalf("token %q", tokens[i])
+			}
+		}
+		return tokens[0], tokens[1]
+	}
+
+	key := testKey(t)
+	env := append(baseEnv(t),
+		"SAKURA_SERVICE_PRINCIPAL_ID=100000000001",
+		"SAKURA_SERVICE_PRINCIPAL_KEY_KID=kid-1",
+		"SAKURA_PRIVATE_KEY="+key,
+	)
+	if first, second := runTwice(env); first == second {
+		t.Errorf("environment only: both runs got %q", first)
+	}
+
+	env = baseEnv(t)
+	profileDir := filepath.Join(lookup(env, "SAKURA_PROFILE_DIR"), "default")
+	profile := fmt.Sprintf("version: 1\ncredentials:\n  service_principal_id: \"100000000001\"\n"+
+		"  service_principal_key_kid: kid-1\n  private_key: |\n    %s\n",
+		strings.ReplaceAll(strings.TrimSpace(key), "\n", "\n    "))
+	if err := os.MkdirAll(profileDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(profileDir, "config.yaml"), []byte(profile), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if first, second := runTwice(env); first != second {
+		t.Errorf("profile: runs got %q and %q", first, second)
+	}
+}
