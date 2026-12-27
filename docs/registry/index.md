@@ -164,19 +164,25 @@ carina init \
 `carina init --upgrade` moves to the newest release that matches
 `version`.
 
-Each provider release works with the Carina releases that speak the same
-provider protocol:
+Each provider release needs a Carina release that speaks the same provider
+protocol and can load the component:
 
 | Provider | Carina |
 | -------- | ------ |
-| v0.4.0 | v0.21.0 or v0.22.0 (protocol 30) |
+| later than v0.4.1 | v0.23.1 (protocol 30) |
+| v0.4.0 and v0.4.1 | v0.21.0 to v0.23.1 (protocol 30) |
 | v0.3.0 and earlier | v0.14.0 to v0.19.0 (protocol 28) |
+
+Releases later than v0.4.1 are built with Rust 1.100, whose components
+Carina v0.23.0 and earlier cannot load: they fail with `component imports
+instance wasi:cli/exit@0.2.12, but a matching implementation was not found
+in the linker`. Upgrade Carina first, then the provider.
 
 To upgrade an existing project from Carina v0.18.0, first set `version`
 to `'~0.4'` (`'~0.1'` matches v0.1.x only), run
 `carina init --upgrade` with Carina v0.21.0, then upgrade Carina to
-v0.22.0. Carina v0.22.0 refuses the lock file format v0.18.0 wrote, and
-v0.21.0 is the last release that converts it. Saved plans must be made
+v0.23.1. Carina v0.22.0 and later refuse the lock file format v0.18.0
+wrote, and v0.21.0 is the last release that converts it. Saved plans must be made
 again.
 
 To use an unreleased build, build the component from source and point
