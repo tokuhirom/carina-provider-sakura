@@ -1,5 +1,17 @@
 # Changelog
 
+## [v0.5.0](https://github.com/tokuhirom/carina-provider-sakura/compare/v0.4.1...v0.5.0) - 2026-12-27
+
+### Breaking changes
+- Build with Rust 1.100.1; Carina v0.23.1 or later is required by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/81
+### Documentation
+- Re-check the Carina feedback against v0.23.0 by @tokuhirom in https://github.com/tokuhirom/carina-provider-sakura/pull/90
+
+### Upgrade notes
+- This release requires Carina v0.23.1 or later. Upgrade Carina first, then change the provider's `version` constraint to `'~0.5'` and run `carina init --upgrade`.
+- Projects that stay on Carina v0.21.0 to v0.23.0 should keep `'~0.4'`.
+- Coming from Carina v0.18.0 or v0.19.0, follow the upgrade notes of v0.4.0 first.
+
 ## [v0.4.1](https://github.com/tokuhirom/carina-provider-sakura/compare/v0.4.0...v0.4.1) - 2026-12-25
 
 ### Documentation
